@@ -169,8 +169,8 @@ workspace declares the ones it uses in `.winter/config.toml`.
   slices that build them
 - **[winter-lab](https://github.com/c5xlabs/winter-lab)**: A/B experiments over whole winter workspaces, for complex
   evaluations
-- **[winter-github](https://github.com/c5xlabs/winter-github)**: GitHub issue management, with an AI-native issue
-  format and skills that draft and file an issue against the right repo and refine an existing one
+- **[winter-github](https://github.com/c5xlabs/winter-github)**: GitHub issue management, with an AI-native issue format
+  and skills that draft and file an issue against the right repo and refine an existing one
 - **[winter-workflow](https://github.com/paul-gross/winter-workflow)**: agentic workflows tuned to different kinds of
   work, from one-shot fixes to coordinated team builds
 
@@ -183,9 +183,9 @@ workspace declares the ones it uses in `.winter/config.toml`.
 
 **External support**: tools built around Winter rather than extending it
 
-- **[winter-nvim](https://github.com/c5xlabs/winter-nvim)**: a feature-rich in-Neovim dashboard and winter workspace
-  and repository picker for streamlined local development: the state of every worktree and its services at a glance, a
-  jump into any of them that restores its session, and a cross-repo diff viewer
+- **[winter-nvim](https://github.com/c5xlabs/winter-nvim)**: a feature-rich in-Neovim dashboard and winter workspace and
+  repository picker for streamlined local development: the state of every worktree and its services at a glance, a jump
+  into any of them that restores its session, and a cross-repo diff viewer
 
 ## Contributing
 
