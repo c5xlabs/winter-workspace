@@ -146,6 +146,47 @@ What Winter Workspace is for and why it exists; [PRINCIPLES.md](./PRINCIPLES.md)
 - **Read-only views for humans, tools for agents**
 - **Local agentic development over distributed agentic development**
 
+## 🌲 Winter Ecosystem
+
+Winter is extensible by design. The framework and the extensions that add to it each ship as their own repository, and a
+workspace declares the ones it uses in `.winter/config.toml`.
+
+**The framework**
+
+- **[winter](https://github.com/c5xlabs/winter)**: the platform CLI, which installs the Winter components, Workspace
+  among them, and runs the version each project selects
+- **[winter-workspace](https://github.com/paul-gross/winter)**: this repository, the workspace framework, run as `winter
+  workspace`
+- **[winter-fleet](https://github.com/paul-gross/blizzard)**: orchestration for distributed runners working off a
+  central, deterministic hub. Work flows in from a backlog, the runners' agents build and review it in workspace
+  environments, and the hub lands it as merged code or pull requests, calling a person in only when an agent is blocked.
+  Run it as `winter hub` and `winter runner`
+
+**Extensions**: opinionated by the maintainer; adopt them as they are, or fork your own
+
+- **[winter-context-planning](https://github.com/c5xlabs/winter-context-planning)**: the planning framework, with rules
+  for a requirements repo, from the product charter, personas, epics and requirements to the engineering specs and
+  slices that build them
+- **[winter-lab](https://github.com/paul-gross/winter-lab)**: A/B experiments over whole winter workspaces, for complex
+  evaluations
+- **[winter-github](https://github.com/paul-gross/winter-github)**: GitHub issue management, with an AI-native issue
+  format and skills that draft and file an issue against the right repo and refine an existing one
+- **[winter-workflow](https://github.com/paul-gross/winter-workflow)**: agentic workflows tuned to different kinds of
+  work, from one-shot fixes to coordinated team builds
+
+**Building Winter**: the workspace and conventions Winter itself is developed with
+
+- **[winter-dev](https://github.com/c5xlabs/winter-dev)**: the meta workspace Winter is built in; a real, configured
+  workspace to study and adapt
+- **[winter-context](https://github.com/c5xlabs/winter-context)**: shared engineering conventions, the guidance an agent
+  builds against and a reviewer uses to judge the result
+
+**External support**: tools built around Winter rather than extending it
+
+- **[winter-nvim](https://github.com/paul-gross/winter-nvim)**: a feature-rich in-Neovim dashboard and winter workspace
+  and repository picker for streamlined local development: the state of every worktree and its services at a glance, a
+  jump into any of them that restores its session, and a cross-repo diff viewer
+
 ## Contributing
 
 Winter Workspace is built by the [Winter Fleet](https://github.com/paul-gross/blizzard). Its own agents write the code,
