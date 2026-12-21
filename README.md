@@ -155,8 +155,8 @@ workspace declares the ones it uses in `.winter/config.toml`.
 
 - **[winter](https://github.com/c5xlabs/winter)**: the platform CLI, which installs the Winter components, Workspace
   among them, and runs the version each project selects
-- **[winter-workspace](https://github.com/paul-gross/winter)**: this repository, the workspace framework, run as `winter
-  workspace`
+- **[winter-workspace](https://github.com/c5xlabs/winter-workspace)**: this repository, the workspace framework, run as
+  `winter workspace`
 - **[winter-fleet](https://github.com/paul-gross/blizzard)**: orchestration for distributed runners working off a
   central, deterministic hub. Work flows in from a backlog, the runners' agents build and review it in workspace
   environments, and the hub lands it as merged code or pull requests, calling a person in only when an agent is blocked.

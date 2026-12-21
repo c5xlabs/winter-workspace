@@ -93,5 +93,5 @@ Run the same pre-tag check against the fork. A fork's run never counts for promo
 The launcher pin is owned by [development.md](./development.md#clean-install-check). Each target's install record is in
 the tagged run's summary.
 
-`paul-gross/winter` cannot publish, so official releases wait for the transfer. A release shows that the package
-installs and runs; parity with the Python tool is reviewed separately.
+Only `c5xlabs/winter-workspace` publishes official releases; `paul-gross/winter`, its name before the transfer, never
+does. A release shows that the package installs and runs; parity with the Python tool is reviewed separately.
