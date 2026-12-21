@@ -1,0 +1,76 @@
+name: check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install          # reads rust-toolchain.toml
+      - run: cargo fetch --locked
+      - run: cargo dev gate full
+      - run: cargo dev notes check
+        if: ${{ !cancelled() }}
+  # The release tools stay out of the gate: this job alone bootstraps the pinned cargo-about, renders the
+  # dependency fixture with it, and compares a fresh rendering to the committed notices. It writes nothing back.
+  notices:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install          # reads rust-toolchain.toml
+      - run: cargo fetch --locked
+      - run: ./scripts/bootstrap-tools.sh       # checksum-verified against dev-tools.env
+      - run: cargo dev notices check
+
+  # Judges a pull request's commits, so a push has nothing to run it on.
+  notes-owed:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # The range needs both ends and their merge base, so the whole history.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: rustup toolchain install          # reads rust-toolchain.toml
+      - run: cargo fetch --locked
+      - run: cargo dev notes owed "$BASE" "$HEAD"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+
+  # The distribution job, which must pass on the exact commit before a maintainer tags it: the pinned cargo-dist
+  # compares the generated release.yml with its inputs, plans the release assets of the committed version, then builds the native archive, checks its files, and runs the package as the release smoke does. musl-tools
+  # supplies the C compiler of the musl build. It writes nothing back and holds no secret.
+  dist:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install          # reads rust-toolchain.toml
+      - run: sudo apt-get install --yes --no-install-recommends musl-tools
+      - run: cargo fetch --locked
+      - run: ./scripts/bootstrap-tools.sh       # checksum-verified against dev-tools.env
+      - run: cargo dev dist check
+      - run: cargo dev dist build
+      - run: cargo dev dist smoke
+
+  # Formatting stays out of the gate too: this job alone bootstraps the pinned dprint, whose plugins dprint.json pins by
+  # digest, and checks every file it covers. It writes nothing back.
+  format:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./scripts/bootstrap-tools.sh       # checksum-verified against dev-tools.env
+      - run: .tools/bin/dprint check

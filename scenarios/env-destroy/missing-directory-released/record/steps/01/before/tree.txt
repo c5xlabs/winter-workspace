@@ -1,0 +1,13 @@
+f - 89fbd3cff0c0ae16c92e2e63569c5c6f170cdfd2 gitconfig
+d home
+d home/.config
+d remotes
+d remotes/api.git
+d workspace
+d workspace/.winter
+f - 8c4d9654ec782f82ea669cec6d4f49bfdfdc5d87 workspace/.winter/config.toml
+f - df327498348bc4c4de0a7dba866a59d1e08ec085 workspace/.winter/state.toml
+d workspace/projects
+d workspace/projects/api
+d workspace/projects/api/.git
+f - c998aa1f9237caabbd4fac35daa3a48ce8ff4ba7 workspace/projects/api/README.md

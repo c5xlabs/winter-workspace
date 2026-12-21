@@ -1,0 +1,31 @@
+summary = "A glob selects the environments whose name it matches, in sorted order."
+
+[fixture]
+workspace_git = true
+
+[[fixture.remote]]
+name = "api"
+
+[[fixture.remote.commit]]
+message = "Initial api"
+files = { "README.md" = "api fixture\n" }
+
+[[fixture.checkout]]
+remote = "api"
+path = "projects/api"
+
+[[step]]
+args = ["env", "create", "beta"]
+
+[[step]]
+args = ["env", "create", "alto"]
+
+[[step]]
+args = ["env", "create", "alpha"]
+
+[[step]]
+args = ["provision", "a*"]
+
+[[step]]
+args = ["provision", "a*", "--json"]
+stdout = "json"

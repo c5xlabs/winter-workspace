@@ -1,0 +1,46 @@
+[package]
+name = "winter-workspace-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Parsing, commands, domain, and adapters of the winter-workspace binary."
+
+[package.metadata.dist]
+dist = false
+
+[dependencies]
+caseless = "0.2"
+clap = { version = "4.6", default-features = false, features = [
+  "std",
+  "help",
+  "usage",
+  "error-context",
+  "suggestions",
+] }
+fancy-regex = "0.17"
+fastrand = "2"
+libc = "0.2"
+ratatui-core = { version = "0.1", features = ["underline-color"] }
+ratatui-widgets = { version = "0.3", default-features = false }
+rustix = { version = "1.1", features = ["event", "fs", "process"] }
+serde = "1"
+serde_json = { version = "1", features = ["raw_value"] }
+sha1 = "0.10"
+sha2 = "0.10"
+thiserror = "2"
+time = { version = "0.3", features = ["formatting", "parsing"] }
+toml = { version = "1.2", features = ["preserve_order"] }
+toml_edit = { version = "0.25", default-features = false, features = ["parse", "display"] }
+unicode-general-category = "1"
+unicode-normalization = "0.1"
+yaml-rust2 = { version = "0.13", default-features = false }
+
+[build-dependencies]
+pulldown-cmark = { version = "0.13", default-features = false }
+
+[dev-dependencies]
+pulldown-cmark = { version = "0.13", default-features = false }
+winter-workspace-test-support = { workspace = true }

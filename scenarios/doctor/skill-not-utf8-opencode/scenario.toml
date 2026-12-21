@@ -1,0 +1,42 @@
+summary = "An extension skill whose SKILL.md is not UTF-8, with its copy installed on opencode, is a skill source warning."
+
+[fixture]
+workspace_git = true
+
+[[fixture.remote]]
+name = "api"
+
+[[fixture.remote.commit]]
+message = "Initial api"
+files = { "README.md" = "api fixture\n" }
+
+[[fixture.remote]]
+name = "kit"
+
+[[fixture.remote.commit]]
+message = "Initial kit"
+files = { "winter-ext.toml" = "description = \"Kit fixture\"\nprefix = \"kit\"\n", "index.md" = "# Kit\n", "skills/alpha/SKILL.md" = "---\ndescription: Alpha skill\n---\n\n# Alpha\n" }
+
+[[fixture.checkout]]
+remote = "api"
+path = "projects/api"
+
+[[fixture.checkout]]
+remote = "kit"
+path = "kit"
+
+[[fixture.worktree]]
+checkout = "projects/api"
+path = "alpha/api"
+branch = "alpha"
+start = "main"
+
+[[step]]
+args = ["setup"]
+
+[[step]]
+args = ["doctor", "--json"]
+stdout = "json-lines"
+
+[[step]]
+args = ["doctor"]

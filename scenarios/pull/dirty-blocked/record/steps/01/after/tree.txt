@@ -1,0 +1,23 @@
+f - 89fbd3cff0c0ae16c92e2e63569c5c6f170cdfd2 gitconfig
+d home
+d home/.config
+d remotes
+d remotes/api.git
+d remotes/web.git
+d workspace
+d workspace/.winter
+f - 19fbda0cb166530576d128dc00e2bbaed8c9f197 workspace/.winter/config.toml
+d workspace/alpha
+d workspace/alpha/api
+f - b660f20679c5edbce74674c4efe4233ef60357f0 workspace/alpha/api/.git
+f - 190a0b8f22cb1f09b906b007d0ad82560b2ec911 workspace/alpha/api/README.md
+d workspace/alpha/web
+f - bf5e1c4c9c31c99a5c827878c69d9679888e155d workspace/alpha/web/.git
+f - 4f1b99e70642d421464f4f94db02f9c812320c81 workspace/alpha/web/README.md
+d workspace/projects
+d workspace/projects/api
+d workspace/projects/api/.git
+f - 190a0b8f22cb1f09b906b007d0ad82560b2ec911 workspace/projects/api/README.md
+d workspace/projects/web
+d workspace/projects/web/.git
+f - 8f6e4fd74344065fb16d04a07e17511d031440df workspace/projects/web/README.md

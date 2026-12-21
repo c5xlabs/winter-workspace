@@ -1,0 +1,1 @@
+error: invalid pattern 'alpha/alpha': this command takes bare names, not '<segment>/<segment>' (no '/')

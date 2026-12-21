@@ -1,0 +1,8 @@
+summary = "A failing apply stops the later stages."
+
+[[step]]
+args = ["provision", "alpha"]
+
+[[step]]
+args = ["provision", "alpha", "--json"]
+stdout = "json"

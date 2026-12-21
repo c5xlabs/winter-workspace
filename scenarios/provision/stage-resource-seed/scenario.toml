@@ -1,0 +1,8 @@
+summary = "Seeding applies the resource and data stages."
+
+[[step]]
+args = ["provision", "alpha", "--stage", "resource", "--seed"]
+
+[[step]]
+args = ["provision", "alpha", "--stage", "resource", "--seed", "--json"]
+stdout = "json"

@@ -1,0 +1,8 @@
+summary = "A destroy runs the destroy command of each handler of the stage."
+
+[[step]]
+args = ["provision", "alpha", "--stage", "resource", "--destroy"]
+
+[[step]]
+args = ["provision", "alpha", "--stage", "resource", "--destroy", "--json"]
+stdout = "json"

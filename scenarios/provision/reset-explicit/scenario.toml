@@ -1,0 +1,8 @@
+summary = "A reset runs the reset command when one is declared."
+
+[[step]]
+args = ["provision", "alpha", "--stage", "resource", "--reset"]
+
+[[step]]
+args = ["provision", "alpha", "--stage", "resource", "--reset", "--json"]
+stdout = "json"

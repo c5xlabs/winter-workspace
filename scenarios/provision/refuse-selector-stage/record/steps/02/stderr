@@ -1,0 +1,1 @@
+error: --name 'feature.db' selects a handler of the resource stage, not of --stage data

@@ -1,0 +1,13 @@
+summary = "Adding a project by URL appends one block to the shared file's array and keeps its comment."
+
+[fixture]
+workspace_git = true
+
+[[step]]
+args = ["repo", "add", "https://fixture.invalid/web.git", "--json"]
+stdout = "json"
+
+[[compare.file]]
+path = "workspace/.winter/*.toml"
+mode = "toml"
+reason = "The formatting and key order of the written TOML are not pinned."

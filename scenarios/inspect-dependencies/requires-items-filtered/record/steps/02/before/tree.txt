@@ -1,0 +1,13 @@
+f - 89fbd3cff0c0ae16c92e2e63569c5c6f170cdfd2 gitconfig
+d home
+d home/.config
+d remotes
+d remotes/kit.git
+d workspace
+d workspace/.git
+d workspace/.winter
+f - 00567b22f1ae7af4c46273081b7038ee8cf9c53f workspace/.winter/config.toml
+d workspace/kit
+d workspace/kit/.git
+f - 1ca4f7c39f620f453d8deb8cee32e93e00c71a3e workspace/kit/index.md
+f - e1ff8942e7511c9af62c4f9fe7a277cc4a8ba3e2 workspace/kit/winter-ext.toml

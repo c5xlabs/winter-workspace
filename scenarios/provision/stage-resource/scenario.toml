@@ -1,0 +1,8 @@
+summary = "One stage in place of the chain."
+
+[[step]]
+args = ["provision", "alpha", "--stage", "resource"]
+
+[[step]]
+args = ["provision", "alpha", "--stage", "resource", "--json"]
+stdout = "json"

@@ -1,0 +1,12 @@
+→ alpha
+[alpha] provision_teardown_started data → resource
+[alpha] provision_subtarget_started
+[alpha] provision_no_handlers
+[alpha] provision_subtarget_started
+[alpha] provision_no_handlers
+[alpha] provision_teardown_finished ok
+[api] would remove worktree at <ROOT>/workspace/alpha/api
+[web] would remove worktree at <ROOT>/workspace/alpha/web
+[alpha] would remove env directory at <ROOT>/workspace/alpha
+[alpha] would strip workspace exclude block: /alpha/
+✓ alpha done

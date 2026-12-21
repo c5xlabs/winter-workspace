@@ -1,0 +1,8 @@
+summary = "A destroy of a handler with no destroy command runs nothing and says so."
+
+[[step]]
+args = ["provision", "alpha", "--stage", "resource", "--destroy"]
+
+[[step]]
+args = ["provision", "alpha", "--stage", "resource", "--destroy", "--json"]
+stdout = "json"

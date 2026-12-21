@@ -1,0 +1,8 @@
+summary = "A selected environment with no directory is reported after the one that exists ran."
+
+[[step]]
+args = ["provision", "aaa", "alpha"]
+
+[[step]]
+args = ["provision", "aaa", "alpha", "--json"]
+stdout = "json"

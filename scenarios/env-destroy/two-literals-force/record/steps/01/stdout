@@ -1,0 +1,5 @@
+→ alpha
+[winter] workspace excludes updated: /alpha/
+[web] worktree created at <ROOT>/workspace/alpha/web
+[api] worktree created at <ROOT>/workspace/alpha/api
+✓ alpha done

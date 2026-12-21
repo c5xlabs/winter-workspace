@@ -1,0 +1,5 @@
+error: cannot load <ROOT>/workspace/.winter/config.toml: TOML parse error at line 1, column 21
+  |
+1 | [[project_repository
+  |                     ^
+unclosed array table, expected `]]`

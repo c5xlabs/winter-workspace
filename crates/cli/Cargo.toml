@@ -1,0 +1,43 @@
+[package]
+name = "winter-workspace"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "The command-line tool that manages a Winter workspace."
+
+[package.metadata.dist]
+dist = true
+
+[dependencies]
+crossterm = { version = "0.29", features = ["use-dev-tty"] }
+libc = "0.2"
+opentelemetry = { version = "0.33.1", default-features = false, features = ["trace"] }
+opentelemetry-otlp = { version = "0.33.1", default-features = false, features = [
+  "trace",
+  "http-proto",
+  "reqwest-blocking-client",
+  "reqwest-rustls",
+] }
+opentelemetry_sdk = { version = "0.33.1", default-features = false, features = ["trace"] }
+ratatui-core = "0.1"
+ratatui-crossterm = "0.1"
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls"] }
+rustls = { version = "0.23", default-features = false }
+time = { version = "0.3", features = ["local-offset"] }
+winter-workspace-core = { workspace = true }
+
+[dev-dependencies]
+serde_json = "1"
+winter-workspace-test-support = { workspace = true }
+
+[features]
+scenarios = [] # selects the test target below; no source file tests cfg(feature = "scenarios")
+
+[[test]]
+name = "scenarios"
+path = "tests/scenarios.rs"
+harness = false
+required-features = ["scenarios"]

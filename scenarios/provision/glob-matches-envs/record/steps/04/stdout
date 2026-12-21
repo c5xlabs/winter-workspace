@@ -1,0 +1,28 @@
+Provisioning 'alpha': dependency → resource → data
+
+[dependency]
+(no handlers declared for 'dependency')
+
+[resource]
+[apply] project/resource[feature-environment] (cwd=<ROOT>/workspace/alpha)
+resource apply env=alpha pwd=<ROOT>/workspace/alpha worktree=present
+✓ project/resource[feature-environment] → exit 0
+
+[data]
+(no handlers declared for 'data')
+
+Done.
+Provisioning 'alto': dependency → resource → data
+
+[dependency]
+(no handlers declared for 'dependency')
+
+[resource]
+[apply] project/resource[feature-environment] (cwd=<ROOT>/workspace/alto)
+resource apply env=alto pwd=<ROOT>/workspace/alto worktree=present
+✓ project/resource[feature-environment] → exit 0
+
+[data]
+(no handlers declared for 'data')
+
+Done.

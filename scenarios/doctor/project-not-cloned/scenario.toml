@@ -1,0 +1,11 @@
+summary = "A declared project with no checkout fails its project row as a missing directory."
+
+[fixture]
+workspace_git = true
+
+[[step]]
+args = ["doctor", "--json"]
+stdout = "json-lines"
+
+[[step]]
+args = ["doctor"]

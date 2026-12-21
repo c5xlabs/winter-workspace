@@ -1,0 +1,18 @@
+f - 89fbd3cff0c0ae16c92e2e63569c5c6f170cdfd2 gitconfig
+d home
+d home/.config
+d remotes
+d remotes/bad.git
+d remotes/good.git
+d workspace
+d workspace/.git
+d workspace/.winter
+f - d629755ed5d8d8af716bcf823ab4ce50e44ed075 workspace/.winter/config.toml
+d workspace/bad
+d workspace/bad/.git
+f - ef8303ab940f22bf23c73242ef7fd298d04c289b workspace/bad/index.md
+f - 7d330d4e1ba02266fbb85cc085edfc20e52b751a workspace/bad/winter-ext.toml
+d workspace/good
+d workspace/good/.git
+f - 2c5e55162ed24cceaa843166ded7c0b37af65d61 workspace/good/index.md
+f - 7770677a2b56ea825d1b17b556470d5cd6a92db4 workspace/good/winter-ext.toml

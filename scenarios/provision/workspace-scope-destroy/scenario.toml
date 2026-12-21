@@ -1,0 +1,8 @@
+summary = "A workspace-scope destroy without --name is skipped and named, not run per environment."
+
+[[step]]
+args = ["provision", "alpha", "beta", "--stage", "resource", "--destroy"]
+
+[[step]]
+args = ["provision", "alpha", "beta", "--stage", "resource", "--destroy", "--json"]
+stdout = "json"
