@@ -167,9 +167,9 @@ workspace declares the ones it uses in `.winter/config.toml`.
 - **[winter-context-planning](https://github.com/c5xlabs/winter-context-planning)**: the planning framework, with rules
   for a requirements repo, from the product charter, personas, epics and requirements to the engineering specs and
   slices that build them
-- **[winter-lab](https://github.com/paul-gross/winter-lab)**: A/B experiments over whole winter workspaces, for complex
+- **[winter-lab](https://github.com/c5xlabs/winter-lab)**: A/B experiments over whole winter workspaces, for complex
   evaluations
-- **[winter-github](https://github.com/paul-gross/winter-github)**: GitHub issue management, with an AI-native issue
+- **[winter-github](https://github.com/c5xlabs/winter-github)**: GitHub issue management, with an AI-native issue
   format and skills that draft and file an issue against the right repo and refine an existing one
 - **[winter-workflow](https://github.com/paul-gross/winter-workflow)**: agentic workflows tuned to different kinds of
   work, from one-shot fixes to coordinated team builds
@@ -183,7 +183,7 @@ workspace declares the ones it uses in `.winter/config.toml`.
 
 **External support**: tools built around Winter rather than extending it
 
-- **[winter-nvim](https://github.com/paul-gross/winter-nvim)**: a feature-rich in-Neovim dashboard and winter workspace
+- **[winter-nvim](https://github.com/c5xlabs/winter-nvim)**: a feature-rich in-Neovim dashboard and winter workspace
   and repository picker for streamlined local development: the state of every worktree and its services at a glance, a
   jump into any of them that restores its session, and a cross-repo diff viewer
 
