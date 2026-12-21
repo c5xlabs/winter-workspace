@@ -207,6 +207,12 @@ fn pushes_run_read_only_gates_notes_and_notices_and_pull_requests_also_the_range
             "    steps:",
             "        with:",
             "          persist-credentials: false",
+            "  format:",
+            "    runs-on: ubuntu-24.04",
+            "    timeout-minutes: 15",
+            "    steps:",
+            "        with:",
+            "          persist-credentials: false",
         ]
     );
 }
@@ -445,8 +451,10 @@ fn the_matrix_declares_its_manual_methods_each_with_its_setup_its_success_and_wh
             "workspace:manual-release-rehearsal" => "public fork with Actions enabled",
             _ => "scratch workspace of `workspace:manual`",
         };
+        // The formatter wraps prose at any space, so the place is matched with its line breaks collapsed.
+        let prose = text.split_whitespace().collect::<Vec<_>>().join(" ");
         assert!(
-            text.contains(place),
+            prose.contains(place),
             "{id} does not name where it runs: {place}"
         );
     }

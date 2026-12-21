@@ -172,8 +172,8 @@ const TOPIC_FILE_EXTRA_NAMES: [&str; 2] = ["std::fs", "std::env"];
 /// The values of the workflow's `run:` lines, in order: the gate job, which needs no release tool, then the
 /// notices job, which bootstraps the pinned renderer and checks the notices with it, then the pull-request job
 /// that judges the range, then the dist job, which bootstraps the pinned distribution tool, plans the assets and
-/// builds the native archive, and runs it.
-const WORKFLOW_RUNS: [&str; 18] = [
+/// builds the native archive, and runs it, then the format job, which bootstraps the pinned formatter and checks with it.
+const WORKFLOW_RUNS: [&str; 20] = [
     "rustup toolchain install",
     "cargo fetch --locked",
     "cargo dev gate full",
@@ -192,10 +192,13 @@ const WORKFLOW_RUNS: [&str; 18] = [
     "cargo dev dist check",
     "cargo dev dist build",
     "cargo dev dist smoke",
+    "./scripts/bootstrap-tools.sh",
+    ".tools/bin/dprint check",
 ];
 
 /// The values of the workflow's `uses:` lines, in order: the checkout action of each job, at a full commit id.
-const WORKFLOW_USES: [&str; 4] = [
+const WORKFLOW_USES: [&str; 5] = [
+    "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
     "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
     "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
     "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
@@ -216,7 +219,7 @@ const INDEX: &str = "index.md";
 
 /// The commands a contributor document may tell a reader to run, beside a `cargo test -p` call on a workspace
 /// package. `cargo scenarios` also takes one filter, and `cargo dev bless` is named without its arguments.
-const DOCUMENTED_COMMANDS: [&str; 15] = [
+const DOCUMENTED_COMMANDS: [&str; 17] = [
     "cargo dev gate slice",
     "cargo dev gate full",
     "cargo dev notes check",
@@ -228,6 +231,8 @@ const DOCUMENTED_COMMANDS: [&str; 15] = [
     "cargo dev dist smoke",
     "./scripts/bootstrap-tools.sh",
     ".tools/bin/dist generate",
+    ".tools/bin/dprint fmt",
+    ".tools/bin/dprint check",
     "cargo dev bless",
     "cargo scenarios",
     "cargo fetch --locked",
@@ -1453,6 +1458,14 @@ jobs:
       - run: cargo dev dist check
       - run: cargo dev dist build
       - run: cargo dev dist smoke
+  format:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./scripts/bootstrap-tools.sh
+      - run: .tools/bin/dprint check
 ";
 
     #[test]
@@ -2326,14 +2339,14 @@ fn run(cx: &mut Context<'_>) -> Termination {
             violations,
             [Violation::WorkflowLine {
                 key: "run:",
-                line: 49,
+                line: 57,
                 found: "cargo publish".to_owned(),
                 expected: None,
             }]
         );
         assert_eq!(
             rendered(&violations),
-            ["workflow line 49: `run: cargo publish` where no further `run:` line is expected"]
+            ["workflow line 57: `run: cargo publish` where no further `run:` line is expected"]
         );
     }
 
@@ -2341,7 +2354,7 @@ fn run(cx: &mut Context<'_>) -> Termination {
     fn a_changed_and_a_missing_run_line_are_named() {
         let text = WORKFLOW
             .replace("cargo dev gate full", "cargo dev gate slice")
-            .replace("      - run: cargo dev dist smoke\n", "");
+            .replace("      - run: .tools/bin/dprint check\n", "");
 
         assert_eq!(
             workflow_lines(&text, "run:", &WORKFLOW_RUNS),
@@ -2354,7 +2367,7 @@ fn run(cx: &mut Context<'_>) -> Termination {
                 },
                 Violation::MissingWorkflowLine {
                     key: "run:",
-                    expected: "cargo dev dist smoke",
+                    expected: ".tools/bin/dprint check",
                 },
             ]
         );
@@ -2390,7 +2403,7 @@ fn run(cx: &mut Context<'_>) -> Termination {
             workflow(&text),
             [Violation::WorkflowLine {
                 key: "uses:",
-                line: 49,
+                line: 57,
                 found: "actions/cache@v5".to_owned(),
                 expected: None,
             }]

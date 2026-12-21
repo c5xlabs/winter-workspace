@@ -6,10 +6,11 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-/// Each bootstrapped tool: its pin prefix, name, archive suffix, and the path of its binary inside the archive.
-const TOOLS: [(&str, &str, &str); 2] = [
+/// Each bootstrapped tool: its pin prefix, binary name, and archive suffix.
+const TOOLS: [(&str, &str, &str); 3] = [
     ("CARGO_ABOUT", "cargo-about", "tar.gz"),
     ("CARGO_DIST", "dist", "tar.xz"),
+    ("DPRINT", "dprint", "zip"),
 ];
 const VERSION: &str = "0.8.4";
 const TARGETS: [&str; 4] = [
@@ -67,16 +68,12 @@ fn fixture() -> Fixture {
     let mut digests = Vec::new();
     for (prefix, binary, suffix) in TOOLS {
         for target in TARGETS {
-            // cargo-about unpacks `cargo-about-<version>-<target>/cargo-about`, cargo-dist `cargo-dist-<target>/dist`.
-            let release = if binary == "dist" {
-                format!("cargo-dist-{target}")
-            } else {
-                format!("cargo-about-{VERSION}-{target}")
-            };
-            let banner = if binary == "dist" {
-                "cargo-dist"
-            } else {
-                "cargo-about"
+            // cargo-about unpacks `cargo-about-<version>-<target>/cargo-about`, cargo-dist `cargo-dist-<target>/dist`,
+            // and dprint's zip holds `dprint` at its root.
+            let (release, banner) = match binary {
+                "dist" => (format!("cargo-dist-{target}"), "cargo-dist"),
+                "dprint" => (format!("dprint-{target}"), "dprint"),
+                _ => (format!("cargo-about-{VERSION}-{target}"), "cargo-about"),
             };
             executable(
                 &dir.join("build").join(&release).join(binary),
@@ -85,11 +82,16 @@ fn fixture() -> Fixture {
                     marker.display()
                 ),
             );
-            let flag = if suffix == "tar.xz" { "J" } else { "z" };
+            let archive = format!("served/{release}.{suffix}");
+            let pack = match suffix {
+                "zip" => format!("(cd build/{release} && zip -q ../../{archive} {binary})"),
+                "tar.xz" => format!("tar -cJf {archive} -C build {release}"),
+                _ => format!("tar -czf {archive} -C build {release}"),
+            };
             let digest = sh(
                 &format!(
-                    "mkdir -p served && tar -c{flag}f served/{release}.{suffix} -C build {release} && \
-                     (sha256sum served/{release}.{suffix} 2>/dev/null || shasum -a 256 served/{release}.{suffix}) | cut -d' ' -f1"
+                    "mkdir -p served && {pack} && \
+                     (sha256sum {archive} 2>/dev/null || shasum -a 256 {archive}) | cut -d' ' -f1"
                 ),
                 dir,
             );
@@ -119,7 +121,9 @@ fn fixture() -> Fixture {
 
 impl Fixture {
     fn pin(&self, digest: impl Fn(&str) -> String) {
-        let mut pins = format!("CARGO_ABOUT_VERSION={VERSION}\nCARGO_DIST_VERSION={VERSION}\n");
+        let mut pins = format!(
+            "CARGO_ABOUT_VERSION={VERSION}\nCARGO_DIST_VERSION={VERSION}\nDPRINT_VERSION={VERSION}\n"
+        );
         for (prefix, target, real) in &self.digests {
             pins += &format!("{prefix}_SHA256_{target}={}\n", digest(real));
         }
@@ -176,13 +180,27 @@ fn a_pinned_digest_installs_the_tool_and_a_rerun_reuses_it() {
         assert!(fixture.installed(binary).is_file(), "{binary}");
     }
     let stdout = String::from_utf8_lossy(&out.stdout);
-    assert!(stdout.contains("installed cargo-about") && stdout.contains("installed cargo-dist"));
+    for (_, binary, _) in TOOLS {
+        let name = if binary == "dist" {
+            "cargo-dist"
+        } else {
+            binary
+        };
+        assert!(stdout.contains(&format!("installed {name}")), "{stdout}");
+    }
     assert!(stdout.contains("checksum verified"));
 
     let out = fixture.bootstrap();
     assert!(out.status.success());
     let stdout = String::from_utf8_lossy(&out.stdout);
-    assert!(stdout.contains("reusing cargo-about") && stdout.contains("reusing cargo-dist"));
+    for (_, binary, _) in TOOLS {
+        let name = if binary == "dist" {
+            "cargo-dist"
+        } else {
+            binary
+        };
+        assert!(stdout.contains(&format!("reusing {name}")), "{stdout}");
+    }
 
     // A changed pin no longer matches what was installed, so the next run verifies again and refuses.
     fixture.pin(|_| "cd".repeat(32));

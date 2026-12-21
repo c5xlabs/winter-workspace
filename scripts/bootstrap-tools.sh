@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Installs the pinned release tools into .tools/bin: cargo-about, which `cargo dev notices` runs, and cargo-dist
-# (as `dist`), which `cargo dev dist` runs.
+# Installs the pinned tools into .tools/bin: cargo-about, which `cargo dev notices` runs, cargo-dist (as `dist`), which
+# `cargo dev dist` runs, and dprint, which CI's format job runs.
 # Each prebuilt download is checked against the digest dev-tools.env pins before it is unpacked or run.
 # Requires network access. Writes only .tools/ inside the repository. The gates never need it.
 set -euo pipefail
@@ -13,7 +13,7 @@ die() {
 	exit 1
 }
 
-for tool in curl tar xz; do
+for tool in curl tar xz unzip; do
 	command -v "$tool" >/dev/null 2>&1 || die "missing prerequisite '$tool'"
 done
 if command -v sha256sum >/dev/null 2>&1; then
@@ -29,6 +29,8 @@ keys=(CARGO_ABOUT_VERSION CARGO_ABOUT_SHA256_X86_64_UNKNOWN_LINUX_MUSL CARGO_ABO
 	CARGO_ABOUT_SHA256_X86_64_APPLE_DARWIN CARGO_ABOUT_SHA256_AARCH64_APPLE_DARWIN
 	CARGO_DIST_VERSION CARGO_DIST_SHA256_X86_64_UNKNOWN_LINUX_MUSL CARGO_DIST_SHA256_AARCH64_UNKNOWN_LINUX_MUSL
 	CARGO_DIST_SHA256_X86_64_APPLE_DARWIN CARGO_DIST_SHA256_AARCH64_APPLE_DARWIN
+	DPRINT_VERSION DPRINT_SHA256_X86_64_UNKNOWN_LINUX_MUSL DPRINT_SHA256_AARCH64_UNKNOWN_LINUX_MUSL
+	DPRINT_SHA256_X86_64_APPLE_DARWIN DPRINT_SHA256_AARCH64_APPLE_DARWIN
 	WINTER_VERSION WINTER_SHA256_X86_64_UNKNOWN_LINUX_MUSL WINTER_SHA256_AARCH64_UNKNOWN_LINUX_MUSL
 	WINTER_SHA256_X86_64_APPLE_DARWIN WINTER_SHA256_AARCH64_APPLE_DARWIN)
 for key in "${keys[@]}"; do printf -v "$key" '%s' ""; done
@@ -80,7 +82,10 @@ install_tool() {
 	# Compared here, since the sha256sum of macOS has no --status.
 	[[ "$("${sha256[@]}" <"$work/$archive" | cut -c1-64)" == "$digest" ]] ||
 		die "checksum mismatch for $archive: expected $digest from dev-tools.env"
-	tar -xf "$work/$archive" -C "$work" "$member"
+	case "$archive" in
+	*.zip) unzip -q "$work/$archive" "$member" -d "$work" ;;
+	*) tar -xf "$work/$archive" -C "$work" "$member" ;;
+	esac
 
 	mkdir -p "$tools/bin"
 	rm -f "$installed.sha256"
@@ -100,3 +105,8 @@ dist="cargo-dist-$target"
 install_tool cargo-dist CARGO_DIST dist "$dist.tar.xz" \
 	"https://github.com/axodotdev/cargo-dist/releases/download/v$CARGO_DIST_VERSION/$dist.tar.xz" \
 	"$dist/dist" "cargo-dist $CARGO_DIST_VERSION"
+
+dprint="dprint-$target"
+install_tool dprint DPRINT dprint "$dprint.zip" \
+	"https://github.com/dprint/dprint/releases/download/$DPRINT_VERSION/$dprint.zip" \
+	dprint "dprint $DPRINT_VERSION"

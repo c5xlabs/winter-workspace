@@ -101,8 +101,9 @@ tools. `about.toml` selects that graph and the license families it accepts; `abo
 generated; never edit it by hand, and `dprint` and `rumdl` skip it.
 
 The renderer is a pinned `cargo-about`, which the gates never need. The release tools are this one and the pinned
-`cargo-dist`, installed as `.tools/bin/dist`; one bootstrap installs both, once per checkout, and again whenever
-`dev-tools.env` changes. It needs `curl`, `tar` and `xz`:
+`cargo-dist`, installed as `.tools/bin/dist`. The same bootstrap installs the pinned [formatter](#markdown) as
+`.tools/bin/dprint`, once per checkout, and again whenever `dev-tools.env` changes. It needs `curl`, `tar`, `xz` and
+`unzip`:
 
 ```bash
 ./scripts/bootstrap-tools.sh
@@ -349,5 +350,15 @@ the isolated CI tap or temporary launcher homes. A local build is never what `wi
 
 ## Markdown
 
-`dprint.json` and `.rumdl.toml` configure Markdown formatting and lint for editors and hand-run tools. No gate runs
-either, so the gates need nothing beyond the pinned toolchain.
+`dprint.json` configures the formatting of Markdown, JSON and TOML, and pins each plugin by digest. CI's `format` job
+checks every file it covers with the pinned `dprint`, which the [bootstrap](#third-party-notices) installs as
+`.tools/bin/dprint`; no gate runs it, so the gates need nothing beyond the pinned toolchain. Format before committing:
+
+```bash
+.tools/bin/dprint fmt
+.tools/bin/dprint check
+```
+
+It skips `crates/core/topics/`: the binary serves those files as written, and a rewrap could break a command in a code
+span across lines. The formatter rewraps prose at any space, so a check that looks for a phrase in a document collapses
+line breaks first. `.rumdl.toml` configures Markdown lint for editors and hand-run tools; nothing runs it.
