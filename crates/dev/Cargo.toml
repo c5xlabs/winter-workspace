@@ -1,12 +1,12 @@
 [package]
 name = "winter-workspace-dev"
-description = "The development driver of the winter-workspace repository."
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 license.workspace = true
-repository.workspace = true
 publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "The development driver of the winter-workspace repository."
 
 [package.metadata.dist]
 dist = false

@@ -1,12 +1,12 @@
 [package]
 name = "winter-workspace-test-support"
-description = "Test support for the winter-workspace packages."
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 license.workspace = true
-repository.workspace = true
 publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Test support for the winter-workspace packages."
 
 [package.metadata.dist]
 dist = false

@@ -6,7 +6,13 @@
     "strongKind": "asterisks",
     "unorderedListKind": "dashes"
   },
-  "excludes": ["target/**", "scenarios/**", "crates/core/tests/data/**", "THIRD-PARTY-NOTICES.md"],
+  "excludes": [
+    "target/**",
+    "scenarios/**",
+    "crates/core/tests/data/**",
+    "crates/core/topics/**",
+    "THIRD-PARTY-NOTICES.md"
+  ],
   "plugins": [
     "https://plugins.dprint.dev/markdown-0.29.0.wasm",
     "https://plugins.dprint.dev/json-0.26.0.wasm",

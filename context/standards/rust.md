@@ -40,10 +40,10 @@ What that means for a module:
 ## The binary starts no child
 
 The program port starts, waits on, and signals every child, so the binary names none of those calls. The architecture
-test scans every source under `crates/cli/src/` as text, test modules and comments included, and fails on `process::Command`,
-`libc::fork`, `libc::posix_spawn`, `libc::waitpid`, `libc::waitid`, `libc::kill`, `libc::killpg`, and the `rustix`
-process calls that fork, wait, or kill, naming the file, the line, and the token. A signal a process raises on itself is
-no such call. A test of the binary starts its children through `invoke` of test-support.
+test scans every source under `crates/cli/src/` as text, test modules and comments included, and fails on
+`process::Command`, `libc::fork`, `libc::posix_spawn`, `libc::waitpid`, `libc::waitid`, `libc::kill`, `libc::killpg`,
+and the `rustix` process calls that fork, wait, or kill, naming the file, the line, and the token. A signal a process
+raises on itself is no such call. A test of the binary starts its children through `invoke` of test-support.
 
 ## Diagnostics
 
@@ -100,14 +100,14 @@ A module `x` is `x.rs`, with its children in `x/`. The architecture test fails o
 
 - `crates/cli/src/interrupt.rs` — the SIGINT disposition, the handler, and its tests.
 - `crates/cli/src/main.rs` — the `getpwnam_r` home lookup and the calling thread's id for a held panic report.
-- `crates/cli/src/terminal.rs` — the `dup2` that points descriptor 1 at the terminal for one query, and the
-  foreground, termios, and signal-mask calls that lend the terminal to a program and take it back.
+- `crates/cli/src/terminal.rs` — the `dup2` that points descriptor 1 at the terminal for one query, and the foreground,
+  termios, and signal-mask calls that lend the terminal to a program and take it back.
 - `crates/cli/src/trace.rs` — removing the generic exporter variables while the process has one thread, and a SIGINT
   test fixture.
 - `crates/core/src/files.rs` — the macOS `renamex_np` call.
 - `crates/core/src/programs.rs` — the `pre_exec` hooks of the two children it starts for a caller that supplies the
-  descriptors: the one that makes an exchange's child the leader of a new session, and the terminal launch's, which
-  maps the request descriptor to 3, marks every descriptor above it close-on-exec with `close_range(2)` or a bounded
+  descriptors: the one that makes an exchange's child the leader of a new session, and the terminal launch's, which maps
+  the request descriptor to 3, marks every descriptor above it close-on-exec with `close_range(2)` or a bounded
   `fcntl(2)` loop, and calls the binary's foreground claim.
 
 A new location is a design decision for review, not a local fix.

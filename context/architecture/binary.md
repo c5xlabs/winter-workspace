@@ -6,8 +6,8 @@ thread, signal, socket, and terminal the library is not allowed to touch. The li
 
 ## What belongs where
 
-`crates/cli/build.rs` does one thing: it passes the ad-hoc signing link argument for `x86_64-apple-darwin`. It sits in the
-build script, not in config `rustflags`, because the release tool sets `RUSTFLAGS`, which replaces them. It names no
+`crates/cli/build.rs` does one thing: it passes the ad-hoc signing link argument for `x86_64-apple-darwin`. It sits in
+the build script, not in config `rustflags`, because the release tool sets `RUSTFLAGS`, which replaces them. It names no
 stream, reads no file besides Cargo's own variables, and sets no other output.
 
 Outside their test modules:
@@ -16,8 +16,8 @@ Outside their test modules:
   user's home), and turns an ending into an exit code.
 - `interrupt.rs` alone reads or changes a signal disposition, writes to a file descriptor by number, and ends the
   process without returning.
-- `terminal.rs` alone transfers the foreground process group of the terminal and changes a signal mask, for the
-  calling thread and around that transfer only. It starts, waits on, and signals no child.
+- `terminal.rs` alone transfers the foreground process group of the terminal and changes a signal mask, for the calling
+  thread and around that transfer only. It starts, waits on, and signals no child.
 - `trace.rs` alone removes a variable from the process environment, and starts the `trace-export` and `trace-flush`
   threads.
 - `http.rs` starts the `http-client-init` thread.

@@ -63,15 +63,15 @@ workspace = "<version>"
 A workspace pins its own version in `.winter/config.toml`, and that pin wins over your default inside that workspace.
 Bare `winter install` fetches the selected versions.
 
-Run it as `winter workspace …`; `winter` routes the call to the selected version. The installed `winter-workspace` binary
-in the version cache is the same version and runs directly.
+Run it as `winter workspace …`; `winter` routes the call to the selected version. The installed `winter-workspace`
+binary in the version cache is the same version and runs directly.
 
-| Release target                | Notes                    |
-| ----------------------------- | ------------------------ |
-| `aarch64-apple-darwin`        | macOS 15 or newer        |
-| `x86_64-apple-darwin`         | macOS 15 or newer        |
-| `aarch64-unknown-linux-musl`  | Statically linked        |
-| `x86_64-unknown-linux-musl`   | Statically linked        |
+| Release target               | Notes             |
+| ---------------------------- | ----------------- |
+| `aarch64-apple-darwin`       | macOS 15 or newer |
+| `x86_64-apple-darwin`        | macOS 15 or newer |
+| `aarch64-unknown-linux-musl` | Statically linked |
+| `x86_64-unknown-linux-musl`  | Statically linked |
 
 It needs Git at run time, and 2.45 or newer for `env reset`. Service providers need their own programs, as
 `winter-workspace context guide/service-orchestration` explains; which provider and platform combinations are supported

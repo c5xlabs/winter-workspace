@@ -1,8 +1,8 @@
 # Releasing
 
 How a maintainer prepares a release candidate, checks it before the tag, promotes it, and recovers from a failure. Back
-to the [tooling index](./index.md). [development.md](./development.md) owns what each command and check does; the
-policy comes from `wctx:release-*` in `winter-context:/release.md`. Writing a note is in
+to the [tooling index](./index.md). [development.md](./development.md) owns what each command and check does; the policy
+comes from `wctx:release-*` in `winter-context:/release.md`. Writing a note is in
 [changes/README.md](../../changes/README.md).
 
 An agent stops before the tag. Pushing a tag is the maintainer's act, and nothing here is run to publish.
@@ -19,8 +19,8 @@ bootstrapped and `gh` logged in for reading only.
    cargo dev notes cut 0.2.0
    ```
 
-2. Set `[workspace.package]` `version` in `Cargo.toml`, which the workspace's own packages inherit, to `0.2.0-rc.1`, then
-   refresh the lockfile:
+2. Set `[workspace.package]` `version` in `Cargo.toml`, which the workspace's own packages inherit, to `0.2.0-rc.1`,
+   then refresh the lockfile:
 
    ```bash
    cargo update --workspace --offline
@@ -61,9 +61,10 @@ The maintainer tags the checked commit and pushes the tag. An agent stops here.
 ## Promote
 
 Only the official repository promotes. Start from the highest official candidate of the version. Change only the
-version, setting it to `0.2.0`, and refresh the lockfile with `cargo update --workspace --offline` as above; cut no notes, since the candidate's are reused. Then repeat the full gate and the
-pre-tag check on the new commit. The [release tag check](./development.md#release-tag-check) requires the stable tree
-to equal the candidate's apart from those two.
+version, setting it to `0.2.0`, and refresh the lockfile with `cargo update --workspace --offline` as above; cut no
+notes, since the candidate's are reused. Then repeat the full gate and the pre-tag check on the new commit. The
+[release tag check](./development.md#release-tag-check) requires the stable tree to equal the candidate's apart from
+those two.
 
 ## Recover
 

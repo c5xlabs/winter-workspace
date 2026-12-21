@@ -7,11 +7,11 @@ is in [extensions.md](./extensions.md).
 
 ## Packages and edges
 
-| Package                         | Directory              | Role                                                                              |
-| ------------------------------- | ---------------------- | --------------------------------------------------------------------------------- |
-| `winter-workspace`              | `crates/cli/`          | The binary and composition root: binds streams, environment, and exit.            |
-| `winter-workspace-core`         | `crates/core/`         | The library: parsing, commands, domain, adapters. Returns values.                 |
-| `winter-workspace-test-support` | `crates/test-support/` | Isolated trees, fixtures, the process runner, the trace collector, scenarios.     |
+| Package                         | Directory              | Role                                                                                                                                                         |
+| ------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `winter-workspace`              | `crates/cli/`          | The binary and composition root: binds streams, environment, and exit.                                                                                       |
+| `winter-workspace-core`         | `crates/core/`         | The library: parsing, commands, domain, adapters. Returns values.                                                                                            |
+| `winter-workspace-test-support` | `crates/test-support/` | Isolated trees, fixtures, the process runner, the trace collector, scenarios.                                                                                |
 | `winter-workspace-dev`          | `crates/dev/`          | The development driver: gates, formatting, architecture rules, change notes, notices, release asset plan and build checks, package smoke, scenario recorder. |
 
 The allowed edges between them:
@@ -20,8 +20,8 @@ The allowed edges between them:
 - the binary and the library dev-depend on test-support;
 - the driver depends on test-support.
 
-Nothing else. No package is published to a registry; only the CLI is distributable. No workspace package build-depends on another, and the
-workspace has exactly these four members. The rules live in `crates/dev/src/architecture.rs` and
+Nothing else. No package is published to a registry; only the CLI is distributable. No workspace package build-depends
+on another, and the workspace has exactly these four members. The rules live in `crates/dev/src/architecture.rs` and
 `crates/dev/tests/architecture.rs` applies them to the checkout; [the verifiability matrix](../verification/matrix.md)
 names the command that runs them.
 
@@ -66,8 +66,8 @@ private. The other two libraries have the same shape: `crates/test-support/src/l
 the driver is tested through its library. Its `step.rs` alone runs processes, with their deadline and interrupts;
 `dist.rs` and `notices.rs` build their release-tool steps on it, and share the rule that tells the pinned installed tool
 from a stale one. `smoke.rs` beside them judges a staged package by the installer's rules and runs it through the same
-runner with its output captured; it reads the archive with the installer's own reader crates, and takes the target, archive
-name, member and checksum rules from `dist.rs` and the declaration rule from the architecture module.
+runner with its output captured; it reads the archive with the installer's own reader crates, and takes the target,
+archive name, member and checksum rules from `dist.rs` and the declaration rule from the architecture module.
 
 A module declared ahead of the change that fills it is an empty file; [rust.md](../standards/rust.md) owns how module
 files are spelled.
@@ -114,24 +114,24 @@ the final input until the child acknowledges the first part — the reset adapte
 
 `exchange` hands one request to a literal argument vector, in a declared working directory with the invocation's
 environment, and answers a typed outcome: success, refusal, launch error, deadline, cancellation, excess stdout,
-incomplete input, or a nonzero exit. The child leads a new session with no controlling terminal; a failed `setsid`
-fails the spawn. Stdin is the request pipe, closed once written; both outputs drain while it is written, stdout kept
-up to a cap and stderr only counted. Once the child ends or is stopped, its group gets SIGTERM, SIGKILL after the
-grace, and the leader is reaped; pipes held outside the group are not waited for. The dashboard's ordinary calls stay
-behind `NonInteractive`, which passes an exchange through unchanged.
+incomplete input, or a nonzero exit. The child leads a new session with no controlling terminal; a failed `setsid` fails
+the spawn. Stdin is the request pipe, closed once written; both outputs drain while it is written, stdout kept up to a
+cap and stderr only counted. Once the child ends or is stopped, its group gets SIGTERM, SIGKILL after the grace, and the
+leader is reaped; pipes held outside the group are not waited for. The dashboard's ordinary calls stay behind
+`NonInteractive`, which passes an exchange through unchanged.
 
 `terminal` runs a literal argument vector on the controlling terminal, for a dashboard action that needs the user. The
 binary prepares and lends the descriptors (the terminal as stdio and the request as a read-only descriptor 3) and a
-claim that makes the child's group the terminal's foreground; the port maps them to descriptors 0 through 3, and
-nothing else of the dashboard's reaches the child. The child leads a new group in the dashboard's session, and the claim
-runs in it after it leads that group and before it executes, so the plugin never runs outside the foreground; a failed
-claim fails the spawn and answers a launch error. There is no deadline. The wait sees exit, signal and stop, and polls
-the session's `Interrupts` at least every 50 ms: an interrupt pending before the start starts nothing, and one noted
-during the wait, like a stop, sends the group SIGTERM, then SIGKILL after the grace, and the leader is reaped. An
-interrupt answers cancelled and a stop a signal exit, both through the exchange's typed outcome. This is the one
-dashboard call that is not behind `NonInteractive`'s null stdin, and `NonInteractive` passes it through unchanged.
-Taking the foreground and restoring the terminal are the binary's; [rust.md](../standards/rust.md) holds the rule that
-the binary starts no child and the library never transfers the foreground.
+claim that makes the child's group the terminal's foreground; the port maps them to descriptors 0 through 3, and nothing
+else of the dashboard's reaches the child. The child leads a new group in the dashboard's session, and the claim runs in
+it after it leads that group and before it executes, so the plugin never runs outside the foreground; a failed claim
+fails the spawn and answers a launch error. There is no deadline. The wait sees exit, signal and stop, and polls the
+session's `Interrupts` at least every 50 ms: an interrupt pending before the start starts nothing, and one noted during
+the wait, like a stop, sends the group SIGTERM, then SIGKILL after the grace, and the leader is reaped. An interrupt
+answers cancelled and a stop a signal exit, both through the exchange's typed outcome. This is the one dashboard call
+that is not behind `NonInteractive`'s null stdin, and `NonInteractive` passes it through unchanged. Taking the
+foreground and restoring the terminal are the binary's; [rust.md](../standards/rust.md) holds the rule that the binary
+starts no child and the library never transfers the foreground.
 
 Streaming uses one shared pipe for stdout and stderr, preserving write order, and enforces the deadline without a reader
 thread; EOF alone is not child exit.
@@ -178,11 +178,11 @@ is pure data in `dashboard/work/oneshot.rs`; `Work` owns the threads.
 
 A terminal action's worker holds the action slot but never lends the terminal: it validates under the action's root,
 hands the ready launch to the event loop, and waits for the loop's report. The loop alone lends the terminal, runs the
-child through the program port with the session's interrupts, on the loop's own thread, so the loop is suspended
-for the child's life while the worker holds the action slot; it takes the terminal back, clears the
-held keys and the drawn frame, and replies. The worker's wait ends on that reply, on the loop dropping the launch, or
-on the dashboard's stop, so it never blocks the join; the loop launches nothing once it is quitting. A terminal that
-cannot be taken back ends the session with the terminal's error.
+child through the program port with the session's interrupts, on the loop's own thread, so the loop is suspended for the
+child's life while the worker holds the action slot; it takes the terminal back, clears the held keys and the drawn
+frame, and replies. The worker's wait ends on that reply, on the loop dropping the launch, or on the dashboard's stop,
+so it never blocks the join; the loop launches nothing once it is quitting. A terminal that cannot be taken back ends
+the session with the terminal's error.
 
 Service status runs at most eight cells at once; log following has one worker per routed provider. A worker never shares
 a diagnostics handle: each off-thread provider call gets buffered `Diagnostics`, which status replays whole in cell

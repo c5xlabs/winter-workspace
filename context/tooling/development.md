@@ -160,8 +160,9 @@ it and accept skipped jobs, so a failed `release-check-plan` would skip `release
 therefore first uploads `release-check-plan-dist-manifest.json` with text that is not JSON, on which `dist host` fails,
 and replaces it with `{}` only after its checks passed. A runner that fails before that first upload is not covered.
 
-What must pass before a maintainer tags a commit, and how to look it up, is in [releasing.md](./releasing.md#check-before-the-tag).
-`cargo dev dist check` compares the workflow with its inputs and plans the version to be tagged.
+What must pass before a maintainer tags a commit, and how to look it up, is in
+[releasing.md](./releasing.md#check-before-the-tag). `cargo dev dist check` compares the workflow with its inputs and
+plans the version to be tagged.
 
 ## Release tag check
 
