@@ -69,6 +69,16 @@ impl Repo {
         let code = crate::main_to(&args, &path, &self.0.workspace_dir(), &mut err);
         (code, String::from_utf8(err).unwrap())
     }
+    // The commits a cut of `version` would list, at most `cap` of them, with git found as the dispatcher finds it.
+    fn commits(&self, version: &str, cap: usize) -> Commits {
+        let path = self
+            .0
+            .env()
+            .variables()
+            .find(|(name, _)| *name == "PATH")
+            .map(|(_, value)| OsString::from(value));
+        commits(&self.0.workspace_dir(), version, path.as_deref(), cap).unwrap()
+    }
     // Cuts the release and has the note validator accept the result.
     fn cut(&self, version: &str) {
         assert_eq!(self.dev(&["notes", "cut", version]), (0, String::new()));
@@ -124,8 +134,66 @@ fn a_section_orders_upgrades_and_kinds_and_lists_commits_since_the_previous_stab
 }
 
 #[test]
-fn without_a_stable_tag_every_commit_is_listed_literally() {
+fn a_first_release_links_its_history_instead_of_listing_it() {
     let repo = Repo::new();
+    repo.commit("initial");
+    repo.commit("feat: before any release");
+    let head = repo.git(&["rev-parse", "HEAD"]);
+    // A candidate is no release: the list would still hold the whole history.
+    repo.git(&["tag", "v0.1.0-rc.1"]);
+    repo.pending("a-feature", ADDED);
+    repo.cut("0.1.0");
+
+    let changelog = repo.read("CHANGELOG.md");
+    let tail = format!(
+        "### Installing\n\nSee [Installation](https://github.com/c5xlabs/winter-workspace#-installation).\n\n\
+         The first release: see its \
+         [commit history](https://github.com/c5xlabs/winter-workspace/commits/{}).\n",
+        head.trim()
+    );
+    assert!(changelog.ends_with(&tail), "{changelog}");
+    assert!(!changelog.contains("<details>"), "{changelog}");
+}
+
+#[test]
+fn a_long_cycle_lists_the_newest_commits_up_to_the_cap_and_links_the_rest() {
+    let repo = Repo::new();
+    repo.commit("initial");
+    repo.git(&["tag", "v0.1.0"]);
+    let ids = ["one", "two", "three", "four"].map(|subject| repo.commit(subject));
+    let head = repo.git(&["rev-parse", "HEAD"]);
+    let compare = format!(
+        "https://github.com/c5xlabs/winter-workspace/compare/v0.1.0...{}",
+        head.trim()
+    );
+
+    let capped = repo.commits("0.2.0", 2);
+    let listed: Vec<_> = capped.listed.iter().map(|c| c.sha.as_str()).collect();
+    assert_eq!(listed, [ids[3].as_str(), ids[2].as_str()]);
+    assert_eq!(
+        (capped.previous.as_deref(), capped.omitted),
+        (Some("0.1.0"), 2)
+    );
+    let capped_section = section("0.2.0", &[], &capped);
+    let tail = format!(
+        "- `four` ({})\n- `three` ({})\n\nAnd [2 earlier commits]({compare}) since `v0.1.0`.\n\n</details>\n",
+        ids[3], ids[2]
+    );
+    assert!(capped_section.ends_with(&tail), "{capped_section}");
+
+    let one_more = section("0.2.0", &[], &repo.commits("0.2.0", 3));
+    let line = format!("\n\nAnd [1 earlier commit]({compare}) since `v0.1.0`.\n\n");
+    assert!(one_more.contains(&line), "{one_more}");
+    let all = repo.commits("0.2.0", 4);
+    assert_eq!((all.listed.len(), all.omitted), (4, 0));
+    assert!(!section("0.2.0", &[], &all).contains("earlier commit"));
+}
+
+#[test]
+fn commit_subjects_are_listed_literally() {
+    let repo = Repo::new();
+    repo.commit("feat: shipped before");
+    repo.git(&["tag", "v0.0.1"]);
     let cases = [
         ("initial", "`initial`"),
         ("docs: name </details>", "`docs: name </details>`"),
@@ -166,12 +234,12 @@ fn a_second_cut_adds_new_notes_once_and_keeps_every_other_section() {
          <!-- -->\n\nUse `--new`.\n\n"
     )));
     assert!(second.contains("### Added\n\n- `other` is new.\n- `sample` is new.\n\n"));
-    assert!(second.ends_with(&format!("</details>\n\n{older}")));
+    assert!(second.contains("#-installation).\n\nThe first release: see its [commit history]("));
+    assert!(second.ends_with(&format!(").\n\n{older}")));
     for once in [
         "## 0.1.0",
         "- `--old` is gone.",
         "- `--version` prints the full version.",
-        "landed after the first candidate",
     ] {
         assert_eq!(second.matches(once).count(), 1, "{once}\n{second}");
     }

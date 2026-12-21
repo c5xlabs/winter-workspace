@@ -16,6 +16,9 @@ use std::path::Path;
 
 const TITLE: &str = "# Changelog";
 const NO_CHANGE: &str = "This release carries no user-visible change.";
+/// The most commits a section lists. A release body has a size limit, so a long cycle names how many more there were.
+const COMMIT_CAP: usize = 200;
+const REPOSITORY: &str = "https://github.com/c5xlabs/winter-workspace";
 const INSTALLING: &str = "### Installing\n\n\
     See [Installation](https://github.com/c5xlabs/winter-workspace#-installation).";
 
@@ -40,7 +43,7 @@ pub(crate) fn cut(root: &Path, version: &str, path: Option<&OsStr>) -> Result<()
     notes.sort_by(|a, b| a.id().cmp(b.id()));
 
     let changelog = read_changelog(root).map_err(|rule| format!("notes: {CHANGELOG}: {rule}"))?;
-    let section = section(version, &notes, &commits(root, version, path)?);
+    let section = section(version, &notes, &commits(root, version, path, COMMIT_CAP)?);
     let written = splice(&changelog, version, &section);
 
     if !moves.is_empty() {
@@ -154,9 +157,25 @@ fn run(git: &Git, root: &Path, args: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-// The commits through `HEAD` that the newest stable tag below `version` does not reach. A
-// stable tag sits on its release branch, so it need not be an ancestor of `HEAD`.
-fn commits(root: &Path, version: &str, path: Option<&OsStr>) -> Result<Vec<Commit>, String> {
+/// The commits of a release: the newest of those the previous stable tag does not reach, at most the cap, and how
+/// many more there are. A first release has no previous tag and lists none. `head` is the full id of the commit the
+/// cut ran on, which a link can name before any tag of this release exists.
+struct Commits {
+    head: String,
+    previous: Option<String>,
+    listed: Vec<Commit>,
+    omitted: usize,
+}
+
+// The commits through `HEAD` that the newest stable tag below `version` does not reach. A stable tag sits on its
+// release branch, so it need not be an ancestor of `HEAD`. A first release, with no such tag, has no list: every
+// commit in the history is not a change since anything.
+fn commits(
+    root: &Path,
+    version: &str,
+    path: Option<&OsStr>,
+    cap: usize,
+) -> Result<Commits, String> {
     let git = Git::find(path).map_err(|e| format!("notes: cut: {e}"))?;
     let tags = run(&git, root, &["tag", "--list", "--no-column", "v*"])?;
     let previous = tags
@@ -164,7 +183,22 @@ fn commits(root: &Path, version: &str, path: Option<&OsStr>) -> Result<Vec<Commi
         .filter_map(|tag| tag.strip_prefix('v'))
         .filter(|v| is_stable_version(v) && release_key(v) < release_key(version))
         .max_by_key(|v| release_key(v));
-    let range = previous.map_or_else(|| "HEAD".to_owned(), |v| format!("refs/tags/v{v}..HEAD"));
+    let head = run(&git, root, &["log", "-1", "--format=%H", "HEAD", "--"])?
+        .trim()
+        .to_owned();
+    let Some(previous) = previous else {
+        return Ok(Commits {
+            head,
+            previous: None,
+            listed: Vec::new(),
+            omitted: 0,
+        });
+    };
+    let range = format!("refs/tags/v{previous}..HEAD");
+    let total: usize = run(&git, root, &["rev-list", "--count", &range, "--"])?
+        .trim()
+        .parse()
+        .map_err(|e| format!("notes: cut: git rev-list --count {range}: {e}"))?;
     let log = run(
         &git,
         root,
@@ -174,12 +208,13 @@ fn commits(root: &Path, version: &str, path: Option<&OsStr>) -> Result<Vec<Commi
             "--no-show-signature",
             "--encoding=UTF-8",
             "--format=%h%x00%s",
+            &format!("--max-count={cap}"),
             &range,
             "--",
         ],
     )?;
     let fields: Vec<_> = log.strip_suffix('\0').unwrap_or(&log).split('\0').collect();
-    Ok(fields
+    let listed: Vec<Commit> = fields
         .as_chunks::<2>()
         .0
         .iter()
@@ -187,7 +222,13 @@ fn commits(root: &Path, version: &str, path: Option<&OsStr>) -> Result<Vec<Commi
             sha: pair[0].to_owned(),
             subject: pair[1].to_owned(),
         })
-        .collect())
+        .collect();
+    Ok(Commits {
+        head,
+        previous: Some(previous.to_owned()),
+        omitted: total.saturating_sub(listed.len()),
+        listed,
+    })
 }
 
 // A code span holding `text` literally, so none of it is read as Markdown or HTML.
@@ -229,7 +270,7 @@ fn list_item(body: &str) -> String {
     item
 }
 
-fn section(version: &str, notes: &[Note], commits: &[Commit]) -> String {
+fn section(version: &str, notes: &[Note], commits: &Commits) -> String {
     let mut blocks = vec![format!("## {version}")];
     let upgrades: Vec<&str> = [true, false]
         .into_iter()
@@ -260,9 +301,17 @@ fn section(version: &str, notes: &[Note], commits: &[Commit]) -> String {
         blocks.push(NO_CHANGE.into());
     }
     blocks.push(INSTALLING.into());
+    let Some(previous) = &commits.previous else {
+        blocks.push(format!(
+            "The first release: see its [commit history]({REPOSITORY}/commits/{}).",
+            commits.head
+        ));
+        return blocks.join("\n\n") + "\n";
+    };
     blocks.push("<details><summary>Commits</summary>".into());
-    if !commits.is_empty() {
+    if !commits.listed.is_empty() {
         let list: Vec<_> = commits
+            .listed
             .iter()
             .map(|c| match code_span(&c.subject) {
                 span if span.is_empty() => format!("- ({})", c.sha),
@@ -271,6 +320,13 @@ fn section(version: &str, notes: &[Note], commits: &[Commit]) -> String {
             .collect();
         // For editors that format with dprint: wrapping a subject could start a line with HTML, which would end its code span.
         blocks.push(format!("<!-- dprint-ignore -->\n{}", list.join("\n")));
+    }
+    if commits.omitted > 0 {
+        let (n, plural) = (commits.omitted, if commits.omitted == 1 { "" } else { "s" });
+        blocks.push(format!(
+            "And [{n} earlier commit{plural}]({REPOSITORY}/compare/v{previous}...{}) since `v{previous}`.",
+            commits.head
+        ));
     }
     blocks.push("</details>".into());
     blocks.join("\n\n") + "\n"

@@ -38,10 +38,13 @@ exits 1 on any failure. Only the pull-request job of CI supplies the range.
 
 `cargo dev notes cut X.Y.Z` moves the pending notes into `changes/X.Y.Z/` and writes that release's section of the
 [changelog](../CHANGELOG.md): upgrade steps first, breaking ones leading, then the changes by kind, the installation
-link, and the commits since the previous stable tag, which it reads from the local tags. Give it the stable version for
-a candidate too. For a later candidate, run it again: it adds the notes landed since and rewrites the whole section, so
-correct a note, not the section. It refuses any other form of version and invalid notes before it moves anything, and
-never commits or tags. Promoting a candidate reuses its notes without another cut.
+link, and the commits since the previous stable tag, which it reads from the local tags. It lists the newest 200 and
+links the rest, so a long cycle cannot outgrow a release page. A first release, with no stable tag before it, links its
+commit history instead. Both links name the commit the cut ran on, so they work on a candidate's page before the stable
+tag exists. Give it the stable version for a candidate too. For a later candidate, run it again: it adds the notes
+landed since and rewrites the whole section, so correct a note, not the section. It refuses any other form of version
+and invalid notes before it moves anything, and never commits or tags. Promoting a candidate reuses its notes without
+another cut.
 
 Released notes live in `changes/X.Y.Z/` with a matching `## X.Y.Z` section in the changelog. Correct their prose when
 necessary, but keep their ids, directories and frontmatter and never delete them. `notes owed` fails a range that
