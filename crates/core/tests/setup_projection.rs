@@ -964,3 +964,32 @@ fn a_copy_that_links_to_the_canonical_source_becomes_a_file_and_the_source_is_un
     assert_copies(&tree, &REV_COPIES, &REV_BYTES);
     assert_eq!(read(&tree, REV_SOURCE), REV);
 }
+
+#[test]
+fn a_missing_standalone_below_winter_ext_is_cloned_there_and_its_skills_and_agents_installed() {
+    let mut kit = kit("kit", KIT, &KIT_SKILLS);
+    kit.entry = "path = '.winter/ext/kit'\n";
+    kit.files.push(("agents/rev.md", SKILL));
+    let tree = fixture("", &[kit], &[]);
+    assert!(!present(&tree, ".winter/ext/kit"));
+
+    let rows = run(&tree).events(0, "the run that clones below .winter/ext");
+
+    assert!(path(&tree, ".winter/ext/kit/.git").exists());
+    assert_present(&tree, &skill_entries(&["kit-a", "kit-b"]), true);
+    assert_eq!(
+        fs::read_link(path(&tree, ".claude/skills/kit-a")).expect("a link"),
+        PathBuf::from("../../.winter/ext/kit/skills/a")
+    );
+    let copies: Vec<String> = AGENT_DIRS
+        .iter()
+        .filter(|dir| {
+            ["md", "toml"]
+                .iter()
+                .any(|kind| present(&tree, &format!("{dir}/kit-rev.{kind}")))
+        })
+        .map(|dir| (*dir).to_owned())
+        .collect();
+    assert_eq!(copies, AGENT_DIRS, "{rows:?}");
+    assert_eq!(harness_events(&run(&tree).events(0, "the repeat")), []);
+}
