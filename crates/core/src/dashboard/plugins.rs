@@ -256,7 +256,6 @@ struct Pending {
     trusted: bool,
 }
 
-/// Finds every plugin declaration of the launch workspace and decides which are enabled.
 /// Loads the workspace found from `start` and resolves its plugins as the dashboard does at launch.
 pub fn load_plugins(
     files: &dyn ReadFiles,
@@ -268,6 +267,7 @@ pub fn load_plugins(
     Ok((workspace, registry))
 }
 
+/// Finds every plugin declaration of the launch workspace and decides which are enabled.
 pub fn resolve_plugins(
     files: &dyn ReadFiles,
     homes: &Homes,

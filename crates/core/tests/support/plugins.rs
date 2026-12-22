@@ -85,6 +85,27 @@ impl Fixture {
             .homes(Some(&self.home()), |_| None)
             .run()
     }
+
+    /// The same invocation, with an interrupt already noted, as if one had arrived as the program started.
+    pub fn run_interrupted(&self, args: &[&str]) -> Ended {
+        InProcess::new(args)
+            .cwd(&self.root)
+            .pinned(&self.tree.env())
+            .homes(Some(&self.home()), |_| None)
+            .interrupt_pending()
+            .run()
+    }
+
+    /// Writes the program `name` of `directory`: a script that reads its request and then sleeps far past any
+    /// test's patience, so only a cancellation ends it promptly.
+    pub fn slow_program(&self, directory: &Path, name: &str) {
+        self.tree
+            .executable(
+                &directory.join(name),
+                &format!("#!/bin/sh\ncat > {name}.request\nexec sleep 60\n"),
+            )
+            .expect("a program");
+    }
 }
 
 /// The refusal a run ended with, which wrote nothing.
