@@ -14,7 +14,8 @@ if scope_env="$(%program% env export alpha)"; then
 fi
 ```
 
-Use the absolute path to `winter-workspace` if the binary is not on `PATH`. The same exit-status check applies with
+Where the script runs, the command must start the program as typed: when `%program%` does not, as when its first
+word is not on that `PATH`, name the program by an absolute path instead, the launcher's or the executable's. The same exit-status check applies with
 `--resolve`. An `eval` alone does not preserve the command substitution's failure status. A configuration, scope, resolution, or
 lookup failure exits 1, prints a diagnostic on stderr, and prints nothing on stdout. An interrupted lookup ends with
 the aborted notice and exit 1.
