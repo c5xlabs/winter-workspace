@@ -218,3 +218,65 @@ fn a_name_of_dot_dot_is_accepted_alone_and_refused_beside_a_standalone_at_the_pa
     );
     assert_eq!(snapshot(&root), before);
 }
+
+#[test]
+fn a_reserved_location_is_refused_before_the_configuration_is_written() {
+    let tree = TempTree::new().expect("an isolated tree");
+    let root = workspace(&tree, ONE, None);
+    std::fs::create_dir_all(root.join(".winter/ext")).expect("the directory");
+    std::os::unix::fs::symlink(".winter/config", root.join("door")).expect("the link");
+    std::os::unix::fs::symlink("../config", root.join(".winter/ext/back")).expect("the link");
+    let before = snapshot(&root);
+
+    for path in [
+        ".winter",
+        ".winter/tools",
+        ".winter/config/tools",
+        ".winter/ext",
+        "projects/tools",
+        "door/tools",
+        ".winter/ext/back/tools",
+    ] {
+        let error = catalog_error(
+            &root,
+            &[
+                "https://fixture.invalid/x.git",
+                "--standalone",
+                "--path",
+                path,
+                "--json",
+            ],
+        );
+
+        assert!(
+            matches!(&error, CatalogError::ReservedPath { path: given } if given == path),
+            "{path}: {error:?}"
+        );
+        assert_eq!(snapshot(&root), before, "{path}");
+    }
+}
+
+#[test]
+fn a_location_below_winter_ext_is_accepted_directly_or_through_a_link() {
+    for (path, link) in [(".winter/ext/tools", false), ("via/tools", true)] {
+        let tree = TempTree::new().expect("an isolated tree");
+        let root = workspace(&tree, ONE, None);
+        if link {
+            std::fs::create_dir_all(root.join(".winter/ext")).expect("the directory");
+            std::os::unix::fs::symlink(".winter/ext", root.join("via")).expect("the link");
+        }
+
+        let document = add(
+            &root,
+            &[
+                "https://fixture.invalid/x.git",
+                "--standalone",
+                "--path",
+                path,
+                "--json",
+            ],
+        );
+
+        assert_eq!(document["added"], true, "{path}");
+    }
+}

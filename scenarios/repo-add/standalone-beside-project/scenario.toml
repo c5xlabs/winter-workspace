@@ -1,4 +1,4 @@
-summary = "A standalone at projects/api beside the declared project api is accepted: only standalone locations are compared."
+summary = "A standalone at projects/api is refused as a reserved location before the configuration is written."
 
 [fixture]
 workspace_git = true

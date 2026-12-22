@@ -61,9 +61,51 @@ pub(crate) fn without_dot_parts(path: &Path) -> PathBuf {
     kept
 }
 
+/// Whether `location` lies where no repository may be cloned under `root`: in `projects/`, or at or under
+/// `.winter` anywhere but below `.winter/ext`. Both paths are compared as given, so a caller that follows
+/// symbolic links resolves both first; a location outside the root is not reserved.
+pub(crate) fn reserved_location(root: &Path, location: &Path) -> bool {
+    let Ok(relative) = location.strip_prefix(root) else {
+        return false;
+    };
+    let mut parts = relative.components().map(Component::as_os_str);
+    match parts.next() {
+        Some(first) if first == PROJECTS_DIR => true,
+        Some(first) if first == ".winter" => {
+            parts.next() != Some("ext".as_ref()) || parts.next().is_none()
+        }
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_below_winter_ext_may_a_repository_go_inside_winter() {
+        let root = Path::new("/ws");
+        for (relative, expected) in [
+            (".winter", true),
+            (".winter/config/tools", true),
+            (".winter/tools", true),
+            (".winter/ext", true),
+            (".winter/extra/tools", true),
+            ("projects", true),
+            ("projects/lib", true),
+            (".winter/ext/tools", false),
+            (".winter/ext/kit/tools", false),
+            ("ext/tools", false),
+            ("winter/tools", false),
+        ] {
+            assert_eq!(
+                reserved_location(root, &root.join(relative)),
+                expected,
+                "{relative}"
+            );
+        }
+        assert!(!reserved_location(root, Path::new("/elsewhere/.winter")));
+    }
 
     #[test]
     fn a_provider_is_configured_under_its_current_name_and_its_old_one() {

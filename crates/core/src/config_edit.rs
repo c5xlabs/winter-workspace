@@ -84,6 +84,10 @@ pub enum CatalogError {
     DuplicateName { kind: RepositoryKind, name: String },
     #[error("a standalone repository at {path} is declared")]
     DuplicatePath { path: String },
+    #[error(
+        "{path}: the location is reserved; a standalone may not go in projects/ or .winter/ except below .winter/ext/"
+    )]
+    ReservedPath { path: String },
 }
 
 /// The block a repository addition writes, as the arguments give it. An option is `Some` when it was given,

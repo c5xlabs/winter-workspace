@@ -20,7 +20,7 @@ use crate::ports::Ports;
 use crate::process::ProcessEnv;
 use crate::programs::{Call, Exit, Group, Program, Stdin};
 use crate::termination::{ConfigError, InternalError, RepoError, RepoMessage, UnsafeReason};
-use crate::workspace_files::{PROJECTS_DIR, standalone_location};
+use crate::workspace_files::{PROJECTS_DIR, reserved_location, standalone_location};
 
 /// One repository to reconcile.
 pub struct Checkout<'r> {
@@ -300,7 +300,7 @@ fn is_origin(files: &dyn ReadFiles, root: &Path, url: &str, found: &OsStr) -> bo
 }
 
 /// Whether a standalone may be cloned into its location, symbolic links resolved: below the root, outside the
-/// reserved directories, and apart from every other declared repository.
+/// reserved locations of [`reserved_location`], and apart from every other declared repository.
 ///
 /// A location with a `..` is outside the workspace wherever it ends: creating the directories on the way
 /// follows it as written, through places the resolved location says nothing of.
@@ -321,10 +321,7 @@ fn confined(
     if location == resolved_root || !location.starts_with(&resolved_root) {
         return Err(UnsafeReason::OutsideWorkspace);
     }
-    if [".winter", PROJECTS_DIR]
-        .iter()
-        .any(|reserved| location.starts_with(resolved_root.join(reserved)))
-    {
+    if reserved_location(&resolved_root, &location) {
         return Err(UnsafeReason::ReservedDirectory);
     }
     let projects = declared.projects.iter().map(|project| {
