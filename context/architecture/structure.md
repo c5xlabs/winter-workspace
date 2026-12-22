@@ -222,21 +222,22 @@ A few modules are the single owner of a concern, and a change must route through
 - `init_events` — the event vocabulary of reconciliation and projection, pure data.
 - `naming` — the program's name in what it prints. A topic or a fixed message names a command as `%program% …`, and
   whatever renders it — the `context` command, a warning, a hint, the remediation of a check of Winter's own — replaces
-  the token with `Identity::invoked`, carried as `Diagnostics::program`; an error that names a command carries the
-  name as a field and formats it, so the dashboard and the provider messages need no replacing of their own. Nothing
-  rewrites a whole message or stream, so user data — a command line, a path, child output, a probe's own remediation,
-  an exported value — is written as it is. `agents_md` replaces the token with `winter workspace`. The architecture
-  test refuses a command named by the executable's name or the launcher form, and `winter <command>` for any
-  top-level workspace command, which the launcher does not have. `Diagnostics` has no default name: every worker,
-  thread and fan-out — a provider call, a followed log, a `fan_out` task — is handed the caller's. `naming::EXECUTABLE`
-  is the one fallback, named where the binary resolves `WINTER_INVOKED_AS` and in test helpers, and the architecture
-  test refuses the executable's name as a string literal anywhere else in the library and binary sources, but for the
-  nested child and the telemetry names. Both checks skip only the items annotated `#[cfg(test)]` and comment lines, so
-  product code after a test module is still read. A doctor remediation names the program where it is made, in its
-  fixed text, never by replacing the token over the finished text.
+  the token with `Identity::invoked`, carried as `Diagnostics::program`; an error that names a command carries the name
+  as a field and formats it, so the dashboard and the provider messages need no replacing of their own. Nothing rewrites
+  a whole message or stream, so user data — a command line, a path, child output, a probe's own remediation, an exported
+  value — is written as it is. `agents_md` replaces the token with `winter workspace`. The architecture test refuses a
+  command named by the executable's name or the launcher form, and `winter <command>` for any top-level workspace
+  command, which the launcher does not have. `Diagnostics` has no default name: every worker, thread and fan-out — a
+  provider call, a followed log, a `fan_out` task — is handed the caller's. `naming::EXECUTABLE` is the one fallback,
+  named where the binary resolves `WINTER_INVOKED_AS` and in test helpers, and the architecture test refuses the
+  executable's name as a string literal anywhere else in the library and binary sources, but for the nested child and
+  the telemetry names. Both checks skip only the items annotated `#[cfg(test)]` and comment lines, so product code after
+  a test module is still read. A doctor remediation names the program where it is made, in its fixed text, never by
+  replacing the token over the finished text.
 
-Pure modules stay pure: `env_index`, `ref_tokens`, `managed_block`, `init_events`, `naming`, `nested/state` read and start
-nothing. `topics.rs` and the `context` command read no file and no environment, which the architecture test enforces.
+Pure modules stay pure: `env_index`, `ref_tokens`, `managed_block`, `init_events`, `naming`, `nested/state` read and
+start nothing. `topics.rs` and the `context` command read no file and no environment, which the architecture test
+enforces.
 
 A command file holds its arguments, one call into a domain entry, and the mapping of its outcome; the architecture test
 refuses the names of ports and lower modules in it.
