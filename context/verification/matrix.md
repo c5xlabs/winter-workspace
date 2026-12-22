@@ -1,7 +1,6 @@
 # Verifiability matrix
 
-The ways a change to this repository is shown correct. Its shape is owned by `canon:verifiability-matrix`; its scope is
-`workspace`. Ids are stable: plans cite them.
+The ways a change to this repository is shown correct. Its scope is `workspace`. Ids are stable: plans cite them.
 
 ## Commands
 

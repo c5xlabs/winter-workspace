@@ -19,7 +19,7 @@ use super::{Env, cargo_metadata, gh, parse_tag, release_repository, variable};
 use crate::architecture::CLI;
 use crate::dist::checksum_faults;
 
-/// The targets of `wctx:release-runtime-baseline`, each released as one archive with a checksum file.
+/// The targets of every release, each released as one archive with a checksum file.
 const TARGETS: [&str; 4] = [
     "aarch64-apple-darwin",
     "aarch64-unknown-linux-musl",

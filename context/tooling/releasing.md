@@ -1,9 +1,8 @@
 # Releasing
 
 How a maintainer prepares a release candidate, checks it before the tag, promotes it, and recovers from a failure. Back
-to the [tooling index](./index.md). [development.md](./development.md) owns what each command and check does; the policy
-comes from `wctx:release-*` in `winter-context:/delivery/releases.md`. Writing a note is in
-[changes/README.md](../../changes/README.md).
+to the [tooling index](./index.md). [development.md](./development.md) owns what each command and check does. Writing a
+note is in [changes/README.md](../../changes/README.md).
 
 An agent stops before the tag. Pushing a tag is the maintainer's act, and nothing here is run to publish.
 
