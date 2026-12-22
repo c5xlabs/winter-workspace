@@ -362,4 +362,4 @@ checks every file it covers with the pinned `dprint`, which the [bootstrap](#thi
 It skips `CHANGELOG.md`, which `cargo dev notes cut` writes and rewrites, and `crates/core/topics/`: the binary serves
 those files as written, and a rewrap could break a command in a code span across lines. The formatter rewraps prose at
 any space, so a check that looks for a phrase in a document collapses line breaks first. `.rumdl.toml` configures
-Markdown lint for editors and hand-run tools; nothing runs it.
+Markdown lint for editors, hand-run tools, and a workspace whose lint checks Markdown style; no gate runs it.
