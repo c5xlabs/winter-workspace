@@ -188,7 +188,9 @@ pub use harness::skills::{
 pub use harness::{PassOutcome, RetractOutcome};
 pub use history::HistoryError;
 pub use history::checkout::CheckoutError as HistoryCheckoutError;
-pub use history::clean::{CleanError, Parse, Removed, list, parse as parse_clean, remove};
+pub use history::clean::{
+    CleanError, Parse, Removed, UnrecognisedLine, list, parse as parse_clean, remove,
+};
 pub use history::reset::ResetError;
 pub use history::{Branch, active_branch, commit, has_ref, safety_ref, unpushed};
 pub use hooks::{Phase as HookPhase, Scope as HookScope, dispatch as dispatch_hooks};

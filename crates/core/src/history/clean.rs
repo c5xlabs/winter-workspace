@@ -305,13 +305,20 @@ pub enum Parse {
     Lenient,
 }
 
+/// A line of an output that names no path and that `git clean` is not expected to write.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("`git clean` wrote an unrecognised line: {line}")]
+pub struct UnrecognisedLine {
+    pub line: String,
+}
+
 /// The paths of the output of `git clean`: of each line that starts with `prefix`, blank space before it
 /// aside, the rest, as git printed it: quoting and trailing blank space included, which can end a file's name,
 /// and a directory with its trailing `/`.
 ///
 /// Under [`Parse::Strict`], an output with no path and a line that is no line `git clean` is expected to write is
 /// an error: the first such line.
-pub fn parse(output: &str, prefix: &str, parse: Parse) -> Result<Vec<String>, String> {
+pub fn parse(output: &str, prefix: &str, parse: Parse) -> Result<Vec<String>, UnrecognisedLine> {
     let mut paths = Vec::new();
     let mut unplaced = None;
     for line in output.lines().map(str::trim_start) {
@@ -322,7 +329,9 @@ pub fn parse(output: &str, prefix: &str, parse: Parse) -> Result<Vec<String>, St
         }
     }
     match unplaced {
-        Some(line) if parse == Parse::Strict && paths.is_empty() => Err(line.to_owned()),
+        Some(line) if parse == Parse::Strict && paths.is_empty() => Err(UnrecognisedLine {
+            line: line.to_owned(),
+        }),
         _ => Ok(paths),
     }
 }
@@ -368,7 +377,7 @@ fn cleaned(ports: &Ports<'_>, wt: &Selected, mode: &str, prefix: &str) -> Remove
     let (paths, error) = if finished.exit == Exit::Code(0) {
         match parse(&output, prefix, Parse::Strict) {
             Ok(paths) => (paths, None),
-            Err(line) => {
+            Err(UnrecognisedLine { line }) => {
                 call.message = RepoMessage::UnrecognisedClean {
                     path: wt.path.clone(),
                     line,
@@ -437,7 +446,9 @@ mod tests {
 
         assert_eq!(
             parse(output, REMOVING, Parse::Strict),
-            Err("Deleted a.txt".to_owned())
+            Err(UnrecognisedLine {
+                line: "Deleted a.txt".to_owned()
+            })
         );
         assert_eq!(parse(output, REMOVING, Parse::Lenient), Ok(Vec::new()));
     }
@@ -446,7 +457,12 @@ mod tests {
     fn a_strict_parse_of_one_unrecognised_line_fails_with_it() {
         let paths = parse("Deleted a.txt\n", REMOVING, Parse::Strict);
 
-        assert_eq!(paths, Err("Deleted a.txt".to_owned()));
+        assert_eq!(
+            paths,
+            Err(UnrecognisedLine {
+                line: "Deleted a.txt".to_owned()
+            })
+        );
     }
 
     #[test]

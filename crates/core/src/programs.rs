@@ -185,13 +185,15 @@ impl Exit {
 }
 
 /// Why a call of [`RunPrograms::stream`] failed, by whether its child came to exist.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum StreamError {
     /// An error before a child exists: the program could not be started, the call is one a stream does not take, or
     /// the port does not stream.
-    Start(io::Error),
+    #[error("the program could not be started: {0}")]
+    Start(#[source] io::Error),
     /// An error after the spawn: the child's output or its end could not be read.
-    Read(io::Error),
+    #[error("the program's output could not be read: {0}")]
+    Read(#[source] io::Error),
 }
 
 impl StreamError {
@@ -199,23 +201,6 @@ impl StreamError {
     pub fn into_io(self) -> io::Error {
         match self {
             Self::Start(error) | Self::Read(error) => error,
-        }
-    }
-}
-
-impl std::fmt::Display for StreamError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Start(error) => write!(f, "the program could not be started: {error}"),
-            Self::Read(error) => write!(f, "the program's output could not be read: {error}"),
-        }
-    }
-}
-
-impl std::error::Error for StreamError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Start(error) | Self::Read(error) => Some(error),
         }
     }
 }
