@@ -1,6 +1,6 @@
 //! Create a workspace in the caller's directory.
 
-use crate::agents_md::{Conflict, Placement, Shim};
+use crate::agents_md::{Conflict, Placement};
 use crate::bootstrap::{CreateError, create};
 use crate::context::Context;
 use crate::diagnostics;
@@ -54,30 +54,16 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
             ("conflict", "conflict; rules not placed")
         }
     };
-    let (claude, claude_text) = match &created.claude_md {
-        Shim::Created => ("created", "created"),
-        Shim::Present => ("present", "already imports AGENTS.md"),
-        Shim::Conflict { path } => {
-            diagnostics::notice(
-                cx.err,
-                &format!(
-                    "warning: {} does not import AGENTS.md; add a line `@AGENTS.md` to it",
-                    path.display()
-                ),
-            );
-            ("conflict", "conflict")
-        }
-    };
     if matches.get_flag("json") {
         output::document(
             cx.out,
-            &serde_json::json!({"root": created.root.to_string_lossy(), "config": "created", "agents_md": agents, "claude_md": claude}),
+            &serde_json::json!({"root": created.root.to_string_lossy(), "config": "created", "agents_md": agents}),
         )
     } else {
         output::text(
             cx.out,
             &format!(
-                "created {}/.winter/config.toml\nAGENTS.md: {agents_text}\nCLAUDE.md: {claude_text}\nnext, read `winter-workspace context guide`, or declare repositories with `winter-workspace repo add` and run `winter-workspace setup`\n",
+                "created {}/.winter/config.toml\nAGENTS.md: {agents_text}\nnext, read `winter-workspace context guide`, or declare repositories with `winter-workspace repo add` and run `winter-workspace setup`\n",
                 created.root.display()
             ),
         )

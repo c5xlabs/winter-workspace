@@ -7,8 +7,8 @@ Start in a fresh scratch directory outside a real workspace or checkout. Check t
 `.winter/config.toml` before running the built binary by its absolute path.
 
 Run `winter-workspace init` in that directory to make a workspace there. It writes `.winter/config.toml` with this
-binary's workspace version, places the safety rules in `AGENTS.md`, and creates a `CLAUDE.md` import when absent.
-Existing user content is preserved; conflicting agent files are reported as warnings. An existing configuration is
+binary's workspace version and places the safety rules in `AGENTS.md`. It creates no `CLAUDE.md` and never touches
+one that exists. Existing user content is preserved; an `AGENTS.md` that cannot take the rules is reported as a warning. An existing configuration is
 refused without changes. The command clones nothing and does not run git.
 
 Declare repositories with `winter-workspace repo add https://example.com/repo.git`, then reconcile them with

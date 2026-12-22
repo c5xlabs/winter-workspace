@@ -106,7 +106,7 @@ pub use agent_models::resolve::{
 };
 pub use agent_models::tiers::{ModelLayer, SourcedValue, TierCell, TierTable};
 pub use agent_models::yaml::{YamlError, YamlMapping, YamlType, YamlValue, read_yaml};
-pub use agents_md::{Conflict, Placement, SAFETY_BLOCK, Shim, place, refresh, shim};
+pub use agents_md::{Conflict, Placement, SAFETY_BLOCK, place, refresh};
 pub use arguments::SplitError;
 pub use bootstrap::checkout::{
     Cause, Checkout, CheckoutError, Declared, Step, run as run_checkout,

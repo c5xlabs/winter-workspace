@@ -3,8 +3,7 @@
   ✓ git binary — git 2.56
   ✓ .winter/config.toml — parses
   ✓ project repo: api — <ROOT>/workspace/projects/api
-  ✗ AGENTS.md shim — CLAUDE.md exists but AGENTS.md is missing
-      → Create AGENTS.md with the canonical body and reduce CLAUDE.md to a single `@AGENTS.md` import.
+  ✓ AGENTS.md shim — CLAUDE.md is the @AGENTS.md shim
 
 [port]
   ✓ port config invariant — envs_per_workspace=48 >= len(env_aliases)+2=12
@@ -26,3 +25,5 @@
   ✓ agent copies: codex — 0 agent(s) in sync
   ✓ agent copies: opencode — 0 agent(s) in sync
   ✓ agent names: uniqueness — all canonical agent names are unique across extensions
+
+! 1 warn / 17 total

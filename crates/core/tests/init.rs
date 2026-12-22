@@ -19,7 +19,7 @@ fn creates_only_the_workspace_files_and_loads_the_configuration() {
     let doc = ended.document("init");
     assert_eq!(
         doc,
-        serde_json::json!({"root": root, "config":"created", "agents_md":"created", "claude_md":"created"})
+        serde_json::json!({"root": root, "config":"created", "agents_md":"created"})
     );
     let config = fs::read_to_string(root.join(".winter/config.toml")).unwrap();
     let parsed: toml::Value = toml::from_str(&config).unwrap();
@@ -30,11 +30,11 @@ fn creates_only_the_workspace_files_and_loads_the_configuration() {
             .unwrap()
             .contains("winter-workspace/safety")
     );
-    assert_eq!(fs::read(root.join("CLAUDE.md")).unwrap(), b"@AGENTS.md\n");
+    assert!(!root.join("CLAUDE.md").exists());
     let listing = InProcess::new(&["repo", "list", "--json"]).cwd(&root).run();
     assert_eq!(listing.document("repo list"), serde_json::json!([]));
     assert!(!root.join(".git").exists());
-    assert_eq!(fs::read_dir(&root).unwrap().count(), 3);
+    assert_eq!(fs::read_dir(&root).unwrap().count(), 2);
 }
 
 #[test]
@@ -56,7 +56,7 @@ fn existing_configuration_refuses_without_touching_agent_files() {
 }
 
 #[test]
-fn preserves_user_content_and_warns_on_shim_conflict() {
+fn preserves_user_content_and_leaves_any_claude_md_alone() {
     let tree = TempTree::new().unwrap();
     let root = tree.workspace_dir();
     let user = b"user rules\r\nlast line\n";
@@ -66,8 +66,8 @@ fn preserves_user_content_and_warns_on_shim_conflict() {
     assert_eq!(ended.termination.exit_code(), 0);
     let doc: serde_json::Value = serde_json::from_str(&ended.stdout).unwrap();
     assert_eq!(doc["agents_md"], "updated");
-    assert_eq!(doc["claude_md"], "conflict");
-    assert!(ended.stderr.contains("@AGENTS.md"));
+    assert_eq!(doc.get("claude_md"), None);
+    assert_eq!(ended.stderr, "");
     assert!(fs::read(root.join("AGENTS.md")).unwrap().ends_with(user));
     assert_eq!(fs::read(root.join("CLAUDE.md")).unwrap(), b"custom");
 }
@@ -112,7 +112,7 @@ fn the_text_result_names_each_file_and_the_next_commands() {
     assert_eq!(
         ended.stdout,
         format!(
-            "created {}/.winter/config.toml\nAGENTS.md: placed the workspace safety rules\nCLAUDE.md: created\nnext, read `winter-workspace context guide`, or declare repositories with `winter-workspace repo add` and run `winter-workspace setup`\n",
+            "created {}/.winter/config.toml\nAGENTS.md: placed the workspace safety rules\nnext, read `winter-workspace context guide`, or declare repositories with `winter-workspace repo add` and run `winter-workspace setup`\n",
             root.display()
         )
     );
