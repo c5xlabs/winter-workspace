@@ -1,4 +1,4 @@
-//! The eager safety block of `AGENTS.md`.
+//! The eager safety block of `AGENTS.md`, and the import of `AGENTS.winter.md` it holds.
 
 use std::fs;
 use std::io;
@@ -6,7 +6,7 @@ use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 use winter_workspace_core::{
-    Conflict, OsFiles, Placement, SAFETY_BLOCK, eager_text, place, refresh,
+    CONTEXT_IMPORT, Conflict, OsFiles, Placement, SAFETY_BLOCK, eager_text, place, refresh,
 };
 use winter_workspace_test_support::TempTree;
 
@@ -15,8 +15,9 @@ const END: &str = "<!-- <<< winter-workspace/safety -->";
 
 type Entry = fn(&OsFiles, &Path) -> io::Result<Placement>;
 
-const PLACE: Entry = |files, root| place(files, root);
-const REFRESH: Entry = |files, root| refresh(files, root);
+const PLACE: Entry = |files, root| place(files, root, false);
+const REFRESH: Entry = |files, root| refresh(files, root, false);
+const IMPORT: Entry = |files, root| refresh(files, root, true);
 
 fn current_block() -> String {
     format!("{BEGIN}\n{}{END}\n", eager_text())
@@ -54,7 +55,7 @@ fn written(entry: Entry, content: &str) -> (Placement, String) {
 fn the_block_is_named_and_its_body_is_the_eager_text_line_for_line() {
     let tree = TempTree::new().expect("a tree");
 
-    place(&OsFiles, &tree.workspace_dir()).expect("an update");
+    place(&OsFiles, &tree.workspace_dir(), false).expect("an update");
 
     let text = fs::read_to_string(tree.workspace_dir().join("AGENTS.md")).expect("the file");
     let lines: Vec<&str> = text.lines().collect();
@@ -71,7 +72,7 @@ fn the_block_is_named_and_its_body_is_the_eager_text_line_for_line() {
 fn place_in_an_empty_directory_writes_the_block_alone() {
     let tree = TempTree::new().expect("a tree");
 
-    let placement = place(&OsFiles, &tree.workspace_dir()).expect("an update");
+    let placement = place(&OsFiles, &tree.workspace_dir(), false).expect("an update");
 
     assert_eq!(placement, Placement::Created);
     assert_eq!(
@@ -151,7 +152,7 @@ fn content_that_is_not_utf_8_is_a_conflict_and_is_not_written() {
     }
 
     let (placement, path) = untouched("AGENTS.md", b"\xff\n", |root| {
-        place(&OsFiles, root).expect("an update")
+        place(&OsFiles, root, false).expect("an update")
     });
     assert_eq!(placement, Placement::Conflict(Conflict::NotUtf8 { path }));
 }
@@ -160,7 +161,7 @@ fn content_that_is_not_utf_8_is_a_conflict_and_is_not_written() {
 fn refresh_creates_no_agents_file() {
     let tree = TempTree::new().expect("a tree");
 
-    let placement = refresh(&OsFiles, &tree.workspace_dir()).expect("an update");
+    let placement = refresh(&OsFiles, &tree.workspace_dir(), false).expect("an update");
 
     assert_eq!(placement, Placement::Absent);
     assert!(!tree.workspace_dir().join("AGENTS.md").exists());
@@ -176,7 +177,73 @@ fn refresh_leaves_a_file_without_the_begin_marker_line() {
         b"The block starts at `<!-- >>> winter-workspace/safety (managed by winter) -->`.\n",
     ] {
         let (placement, _) = untouched("AGENTS.md", content, |root| {
-            refresh(&OsFiles, root).expect("an update")
+            refresh(&OsFiles, root, false).expect("an update")
+        });
+
+        assert_eq!(placement, Placement::Absent, "{content:?}");
+    }
+}
+
+/// The block holding the eager text and then the import of `AGENTS.winter.md`.
+fn importing_block() -> String {
+    format!("{BEGIN}\n{}\n{CONTEXT_IMPORT}\n{END}\n", eager_text())
+}
+
+#[test]
+fn place_with_the_import_ends_the_block_with_it() {
+    let tree = TempTree::new().expect("a tree");
+
+    let placement = place(&OsFiles, &tree.workspace_dir(), true).expect("an update");
+
+    assert_eq!(placement, Placement::Created);
+    assert_eq!(CONTEXT_IMPORT, "@AGENTS.winter.md");
+    assert_eq!(
+        fs::read_to_string(tree.workspace_dir().join("AGENTS.md")).expect("the file"),
+        importing_block()
+    );
+}
+
+#[test]
+fn refresh_adds_and_removes_the_import_inside_the_block_alone() {
+    let mine = "# Mine\n\nkeep\r\nthis\n";
+    let without = format!("{}\n{mine}", current_block());
+    let with = format!("{}\n{mine}", importing_block());
+
+    assert_eq!(
+        written(IMPORT, &without),
+        (Placement::Updated, with.clone())
+    );
+    assert_eq!(written(IMPORT, &with), (Placement::Unchanged, with.clone()));
+    assert_eq!(
+        written(REFRESH, &with),
+        (Placement::Updated, without.clone())
+    );
+}
+
+#[test]
+fn an_import_the_user_wrote_outside_the_block_is_not_repeated() {
+    for mine in ["@AGENTS.winter.md\n", "# Mine\n  @AGENTS.winter.md\n"] {
+        let alone = format!("{}\n{mine}", current_block());
+        let doubled = format!("{}\n{mine}", importing_block());
+
+        assert_eq!(
+            written(IMPORT, &alone),
+            (Placement::Unchanged, alone.clone()),
+            "{mine:?}"
+        );
+        assert_eq!(
+            written(IMPORT, &doubled),
+            (Placement::Updated, alone.clone()),
+            "{mine:?}"
+        );
+    }
+}
+
+#[test]
+fn refresh_with_the_import_still_creates_no_block() {
+    for content in ["", "# Mine\n"] {
+        let (placement, _) = untouched("AGENTS.md", content.as_bytes(), |root| {
+            refresh(&OsFiles, root, true).expect("an update")
         });
 
         assert_eq!(placement, Placement::Absent, "{content:?}");

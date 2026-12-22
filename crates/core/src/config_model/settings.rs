@@ -209,6 +209,14 @@ pub(super) fn adopt_extensions(merged: &Table) -> Result<AdoptExtensions, Config
     }
 }
 
+/// `import_agents_winter`: a boolean, and true otherwise.
+pub(super) fn import_agents_winter(merged: &Table) -> bool {
+    merged
+        .get("import_agents_winter")
+        .and_then(Value::as_bool)
+        .unwrap_or(true)
+}
+
 /// `prefix`: a string that is not empty, and `ws` otherwise.
 pub(super) fn prefix(merged: &Table) -> String {
     non_empty_string(merged, "prefix")

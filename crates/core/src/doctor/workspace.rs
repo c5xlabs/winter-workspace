@@ -1,13 +1,15 @@
 //! The core step of a doctor run: git, the configuration, the declared repositories, the envs' worktrees, the
-//! extension links, and `CLAUDE.md`. Every result has the source `core`, and the step reads only.
+//! extension links, `CLAUDE.md`, and the import of `AGENTS.winter.md`. Every result has the source `core`, and the step reads only.
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use super::envs::Registry;
+use crate::agents_md;
 use crate::checks::{self, CheckStatus, ProbeResult};
 use crate::config_model::Workspace;
 use crate::environments;
+use crate::extensions::context_file::CONTEXT_FILE;
 use crate::files::ReadFiles;
 use crate::ports::Ports;
 use crate::programs::{Call, Exit, Group, Program, Stdin};
@@ -16,7 +18,7 @@ use crate::workspace_files;
 const SOURCE: &str = "core";
 
 /// The core results, in the order of the spec: git, the configuration, each project and standalone
-/// repository, each env, the extension links, the shim.
+/// repository, each env, the extension links, the shim, the context import.
 pub(super) fn core(
     ports: &Ports<'_>,
     workspace: &Workspace,
@@ -27,6 +29,7 @@ pub(super) fn core(
     results.extend(envs(ports, workspace, registry));
     results.extend(extension_symlinks(ports.files, &workspace.root));
     results.extend(agents_shim(ports.files, &workspace.root));
+    results.extend(context_import(ports.files, &workspace.root));
     results
 }
 
@@ -325,6 +328,26 @@ fn agents_shim(files: &dyn ReadFiles, root: &Path) -> Option<ProbeResult> {
             ),
         ),
     })
+}
+
+/// A warning when `AGENTS.winter.md` is there and no line of `AGENTS.md` imports it, and none otherwise.
+fn context_import(files: &dyn ReadFiles, root: &Path) -> Option<ProbeResult> {
+    if !files.is_file(&root.join(CONTEXT_FILE)) {
+        return None;
+    }
+    let agents = files.read(&root.join("AGENTS.md")).ok().flatten();
+    let text = agents.as_deref().map(String::from_utf8_lossy);
+    if text.is_some_and(|text| agents_md::imports_context(&text)) {
+        return None;
+    }
+    Some(row(
+        CheckStatus::Warn,
+        "AGENTS.winter.md import",
+        "AGENTS.winter.md exists but AGENTS.md does not import it",
+        Some(
+            "Add a line `@AGENTS.winter.md` to AGENTS.md, or run `winter-workspace setup` where AGENTS.md holds the managed safety block.",
+        ),
+    ))
 }
 
 /// Whether a line of `text`, trimmed, is the import `@<file>`.
@@ -843,5 +866,43 @@ mod tests {
         assert_eq!(bad.status, CheckStatus::Warn);
         assert!(bad.message.starts_with("cannot read CLAUDE.md: "));
         assert_eq!(bad.remediation, None);
+    }
+
+    fn context_row(files: MemoryFiles) -> Option<ProbeResult> {
+        run(&files, &Scripted::answering([git_ok()]), &Ok(vec![]))
+            .into_iter()
+            .find(|r| r.name == "AGENTS.winter.md import")
+    }
+
+    #[test]
+    fn an_unimported_context_file_is_warned_of() {
+        for files in [
+            base().with("/ws/AGENTS.winter.md", b"x"),
+            base()
+                .with("/ws/AGENTS.winter.md", b"x")
+                .with("/ws/AGENTS.md", b"See @AGENTS.winter.md\n"),
+        ] {
+            let row = context_row(files).unwrap();
+
+            assert_eq!(row.status, CheckStatus::Warn);
+            assert_eq!(
+                row.message,
+                "AGENTS.winter.md exists but AGENTS.md does not import it"
+            );
+        }
+    }
+
+    #[test]
+    fn an_imported_or_absent_context_file_gives_no_row() {
+        assert!(context_row(base()).is_none());
+        assert!(context_row(base().with("/ws/AGENTS.md", b"x")).is_none());
+        assert!(
+            context_row(
+                base()
+                    .with("/ws/AGENTS.winter.md", b"x")
+                    .with("/ws/AGENTS.md", b"# Mine\n @AGENTS.winter.md\n")
+            )
+            .is_none()
+        );
     }
 }

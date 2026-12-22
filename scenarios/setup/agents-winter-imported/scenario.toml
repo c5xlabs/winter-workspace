@@ -1,0 +1,23 @@
+summary = "Setup ends the managed safety block of AGENTS.md with an import of the AGENTS.winter.md it writes, and a repeat changes nothing."
+
+[fixture]
+workspace_git = true
+
+[[fixture.remote]]
+name = "notes"
+
+[[fixture.remote.commit]]
+message = "Initial notes"
+files = { "index.md" = "# Notes\n" }
+
+[[compare.fan_out]]
+types = ["repo_action", "repo_error", "cmd_started", "cmd_output_line", "cmd_completed"]
+key = "/repo"
+
+[[step]]
+args = ["setup", "--json"]
+stdout = "json-lines"
+
+[[step]]
+args = ["setup", "--json"]
+stdout = "json-lines"
