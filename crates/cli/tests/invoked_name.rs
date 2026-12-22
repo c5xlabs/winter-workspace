@@ -4,7 +4,9 @@
 use std::fs;
 use std::path::Path;
 
-use winter_workspace_test_support::{Exit, Observation, TempTree, invoke};
+use winter_workspace_test_support::{
+    CommitSpec, Exit, Observation, TempTree, WorkspaceBuilder, invoke,
+};
 
 /// Runs the built binary with `args` in `tree`, with `WINTER_INVOKED_AS` set to `invoked_as` when it is given,
 /// and returns its two streams as text with its exit.
@@ -142,4 +144,50 @@ fn init_commits_the_launcher_form_however_invoked_and_its_remedy_names_the_invok
         stderr.contains("run `other workspace setup` to reconcile it"),
         "{stderr}"
     );
+}
+
+#[test]
+fn no_child_process_inherits_the_invoked_name() {
+    let tree = TempTree::new().expect("an isolated tree");
+    let seed = CommitSpec {
+        message: "seed".into(),
+        files: vec![("README".into(), b"fixture\n".to_vec())],
+        ..CommitSpec::default()
+    };
+    WorkspaceBuilder::new(&tree)
+        .config(
+            r#"
+prefix = "child"
+[[project_repository]]
+name = "api"
+url = "https://fixture.invalid/api.git"
+"#,
+        )
+        .remote("api", vec![seed])
+        .root_repository("")
+        .build()
+        .expect("a workspace and its seeded remote");
+    let calls = tree.root().join("calls");
+    fs::create_dir_all(&calls).expect("the calls directory");
+    tree.executable(
+        &tree.root().join("bin/git"),
+        &format!(
+            "#!/bin/sh\nPATH=${{PATH#*:}}\nexport PATH\nenv > '{calls}/git-env.'$$\nexec git \"$@\"\n",
+            calls = calls.display(),
+        ),
+    )
+    .expect("a git stand-in that records its environment");
+
+    let (stdout, stderr, exit) = run_in(&tree, &["setup"], Some("other workspace"));
+
+    assert_eq!(exit, Exit::Code(0), "{stdout}{stderr}");
+    let records: Vec<String> = fs::read_dir(&calls)
+        .expect("the calls directory")
+        .map(|entry| fs::read_to_string(entry.expect("an entry").path()).expect("a record"))
+        .collect();
+    assert!(!records.is_empty(), "setup starts git");
+    for record in records {
+        assert!(record.contains("PATH="), "{record}");
+        assert!(!record.contains("WINTER_INVOKED_AS"), "{record}");
+    }
 }

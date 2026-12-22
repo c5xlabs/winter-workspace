@@ -52,6 +52,11 @@ impl ProcessEnv {
         self.0.get(OsStr::new(key)).map(OsString::as_os_str)
     }
 
+    /// Takes `key` out of the snapshot, answering its value, so nothing built from the snapshot after holds it.
+    pub fn remove(&mut self, key: &str) -> Option<OsString> {
+        self.0.remove(OsStr::new(key))
+    }
+
     /// Every name the snapshot holds, in no particular order.
     pub fn names(&self) -> impl Iterator<Item = &OsStr> {
         self.0.keys().map(OsString::as_os_str)
