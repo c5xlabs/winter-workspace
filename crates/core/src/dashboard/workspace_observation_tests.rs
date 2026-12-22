@@ -153,7 +153,6 @@ impl Rig {
             notices: Notices::default(),
             plugin_bindings: Default::default(),
             clock: Clock::new(&self.host, UtcOffset::UTC),
-            program: "winter-workspace",
         }
     }
 }

@@ -9,7 +9,6 @@ use crate::dashboard::history::{self, Cause, Failure};
 use crate::dashboard::keys::ActionId;
 use crate::dashboard::work::{Outcome, Work, WorkKind};
 use crate::dashboard::{BatchNotice, Notice, Session, Severity};
-use crate::naming;
 
 mod run;
 
@@ -47,7 +46,7 @@ impl Operation {
             Notice {
                 title: Some(self.label().into()),
                 severity,
-                text: naming::render(&text, session.program).into_owned(),
+                text,
                 hidden_on: None,
                 batch: None,
             },
@@ -172,10 +171,7 @@ impl WorkspaceScreen {
             session.init.reconciled();
         }
         let (severity, _) = report.summary();
-        let mut batch = report.batch();
-        for row in &mut batch.rows {
-            *row = naming::render(row, session.program).into_owned();
-        }
+        let batch = report.batch();
         for failure in report.failures {
             history::record_notified(session, failure);
         }
@@ -253,6 +249,16 @@ mod tests {
         assert_eq!(report.batch().text(58, 30), "Complete\n\n55 processed");
         report.success = false;
         assert_eq!(report.batch().text(58, 30), "Failed\n\n55 processed");
+    }
+
+    #[test]
+    fn a_batch_row_keeps_the_program_token_of_its_reason() {
+        let mut report = report();
+        report.exception("api", "`echo %program%; false` exited with code 1", true);
+        assert_eq!(
+            report.batch().rows,
+            ["api: `echo %program%; false` exited with code 1"]
+        );
     }
 
     #[test]

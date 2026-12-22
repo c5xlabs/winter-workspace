@@ -182,10 +182,11 @@ fn observe(
     }
     if !missing.is_empty() {
         let note = format!(
-            "warning: session {} is missing the panes of {}; run `winter service down {scope}` and then \
-             `winter service up {scope}` to rebuild it",
+            "warning: session {} is missing the panes of {}; run `{program} service down {scope}` and then \
+             `{program} service up {scope}` to rebuild it",
             name.as_str(),
-            missing.join(", ")
+            missing.join(", "),
+            program = call.diagnostics.program
         );
         diagnostics::notice(call.diagnostics.err, &note);
     }
@@ -1791,7 +1792,7 @@ mod flow {
         assert_eq!(seen.err.lines().count(), 1, "{}", seen.err);
         assert!(seen.err.contains("db@0.5"), "{}", seen.err);
         assert!(
-            seen.err.contains("winter service down alpha"),
+            seen.err.contains("`winter-workspace service down alpha`"),
             "{}",
             seen.err
         );

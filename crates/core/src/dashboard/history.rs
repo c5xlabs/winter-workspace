@@ -22,7 +22,6 @@ use crate::dashboard::widgets::{
 };
 use crate::dashboard::work::{Done, Work};
 use crate::dashboard::{Notice, PALETTE, Screen, ScreenKind, Session, Severity, Transition};
-use crate::naming;
 use crate::termination::{ConfigError, InternalError, RepoError};
 
 mod detail;
@@ -307,7 +306,7 @@ fn record_entry(session: &mut Session<'_>, failure: Failure, stamp: Stamp) -> Op
         cause,
         ..
     } = failure;
-    let message = naming::render(&cause.message(), session.program).into_owned();
+    let message = cause.message();
     let mut entry = Entry {
         time: session.clock.now_local(),
         location,
@@ -760,7 +759,6 @@ mod tests {
             plugins: crate::dashboard::plugins::PluginRegistry::empty(),
             plugin_bindings: Default::default(),
             clock: Clock::new(host, offset),
-            program: "winter-workspace",
         }
     }
 
@@ -804,19 +802,38 @@ mod tests {
     }
 
     #[test]
-    fn a_message_names_the_invoked_program_in_the_entry_and_the_notice() {
+    fn a_message_keeps_the_program_token_of_user_data_in_the_entry_and_the_notice() {
         let host = MemoryHost::default();
         let mut session = a_session(&host, UtcOffset::UTC);
-        session.program = "other workspace";
         capture(
             &mut session,
-            other("source checkout missing at /ws/projects/api. Run `%program% setup` first."),
+            other("`echo %program%; false` exited with code 1"),
         );
-        let wanted =
-            "source checkout missing at /ws/projects/api. Run `other workspace setup` first.";
+        let wanted = "`echo %program%; false` exited with code 1";
         assert_eq!(session.history.entries()[0].message, wanted);
         let notices = open_notices(&session);
         assert!(notices[0].text.starts_with(wanted), "{:?}", notices[0].text);
+    }
+
+    #[test]
+    fn a_failed_setup_keeps_the_program_token_of_its_message_in_the_notice() {
+        let host = MemoryHost::default();
+        let mut session = a_session(&host, UtcOffset::UTC);
+        let message = "`echo %program%; false` exited with code 1";
+        crate::dashboard::agents::init::finish(
+            crate::dashboard::agents::init::InitEnd::Failed {
+                message: message.to_owned(),
+            },
+            &mut session,
+        );
+        assert_eq!(session.history.entries()[0].message, message);
+        let notices = open_notices(&session);
+        assert!(
+            notices
+                .iter()
+                .any(|notice| notice.text.starts_with(message)),
+            "{notices:?}"
+        );
     }
 
     #[test]

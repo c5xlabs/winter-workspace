@@ -672,6 +672,7 @@ pub fn recover(
         return Err(PcFailure::RecoveryUnsupported {
             scope: scope.name.clone(),
             socket: socket.clone(),
+            program: diagnostics.program,
         });
     }
     if linux && let Some(state) = read_state(scope, host) {
@@ -1795,7 +1796,8 @@ mod tests {
             answer,
             Err(PcFailure::RecoveryUnsupported {
                 scope: "alpha".to_owned(),
-                socket: SOCK.into()
+                socket: SOCK.into(),
+                program: "winter-workspace",
             })
         );
         assert!(host.exists(Path::new(SOCK)));

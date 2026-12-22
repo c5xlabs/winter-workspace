@@ -28,12 +28,14 @@ use crate::services::provider::{Invocation, ProviderFailure, Target};
 pub enum PcFailure {
     /// Inspection cannot present a stale daemon as stopped services.
     #[error(
-        "scope {scope}: the daemon at {} is unreachable: {}; run `winter service up {scope}` or \
-         `winter service down {scope}` to recover the scope",
+        "scope {scope}: the daemon at {} is unreachable: {}; run `{program} service up {scope}` or \
+         `{program} service down {scope}` to recover the scope",
         socket.display(), control_ending(cause)
     )]
     Unreachable {
         scope: String,
+        /// The name the program was invoked as, which the remedy names a command by.
+        program: &'static str,
         socket: PathBuf,
         cause: ControlFailure,
     },
@@ -73,11 +75,16 @@ pub enum PcFailure {
     /// The instance is stale on a system where its leftover processes cannot be found.
     #[error(
         "scope {scope}: the daemon at {} did not answer and crash recovery is not supported on this \
-         system; stop the daemon's processes by hand, remove the socket file, then run `winter service \
+         system; stop the daemon's processes by hand, remove the socket file, then run `{program} service \
          down {scope}` again",
         socket.display()
     )]
-    RecoveryUnsupported { scope: String, socket: PathBuf },
+    RecoveryUnsupported {
+        scope: String,
+        socket: PathBuf,
+        /// The name the program was invoked as, which the remedy names a command by.
+        program: &'static str,
+    },
     /// The daemon recorded for the instance is still running but did not answer.
     #[error(
         "scope {scope}: the daemon of session {sid} is running but did not answer at {}",
@@ -129,8 +136,14 @@ pub enum PcFailure {
     #[error("{action}: scope '{scope}' must be one concrete scope, not empty or a pattern")]
     ScopeNotConcrete { action: &'static str, scope: String },
     /// The scope has no running instance to restart.
-    #[error("scope {scope}: no running instance to restart; run `winter service up {scope}` first")]
-    NothingToRestart { scope: String },
+    #[error(
+        "scope {scope}: no running instance to restart; run `{program} service up {scope}` first"
+    )]
+    NothingToRestart {
+        scope: String,
+        /// The name the program was invoked as, which the remedy names a command by.
+        program: &'static str,
+    },
     /// No service of the scope matches the restart patterns, or none of the matches is running.
     #[error("scope {scope}: no service to restart matches {}", globs.join(", "))]
     RestartNoMatch { scope: String, globs: Vec<String> },
@@ -290,8 +303,10 @@ fn restart_scope(
 ) -> Result<(), PcFailure> {
     let scope = PcScope::of(call.root, name);
     let socket = instance::socket_path(&scope, call)?;
+    let program = call.diagnostics.program;
     let nothing = || PcFailure::NothingToRestart {
         scope: name.to_owned(),
+        program,
     };
     if !call.host.is_dir(&scope.root) && !call.host.exists(&socket) {
         return Err(nothing());
@@ -776,6 +791,7 @@ fn down_without_binary(
         return Err(PcFailure::RecoveryUnsupported {
             scope: scope.name.clone(),
             socket: socket.to_path_buf(),
+            program: call.diagnostics.program,
         });
     }
     match read_state(scope, call.host) {
@@ -900,10 +916,31 @@ mod tests {
     }
 
     #[test]
+    fn an_unreachable_daemon_names_its_remedies_by_the_invoked_program() {
+        let message = PcFailure::Unreachable {
+            scope: "alpha".to_owned(),
+            program: "winter workspace",
+            socket: PathBuf::from("/ws/alpha/pc.sock"),
+            cause: super::ControlFailure::Exit {
+                exit: Exit::Code(1),
+                stderr: String::new(),
+            },
+        }
+        .to_string();
+        assert!(
+            message.contains(
+                "run `winter workspace service up alpha` or `winter workspace service down alpha`"
+            ),
+            "{message}"
+        );
+    }
+
+    #[test]
     fn an_unsupported_recovery_names_the_scope_the_socket_and_what_to_do() {
         let message = PcFailure::RecoveryUnsupported {
             scope: "alpha".to_owned(),
             socket: PathBuf::from("/ws/alpha/pc.sock"),
+            program: "winter workspace",
         }
         .to_string();
         for part in [
@@ -911,7 +948,7 @@ mod tests {
             "/ws/alpha/pc.sock",
             "stop the daemon's processes by hand",
             "remove the socket file",
-            "winter service down alpha",
+            "`winter workspace service down alpha` again",
         ] {
             assert!(message.contains(part), "{message}");
         }
@@ -943,8 +980,9 @@ mod tests {
             (
                 PcFailure::NothingToRestart {
                     scope: "alpha".to_owned(),
+                    program: "winter workspace",
                 },
-                vec!["alpha", "winter service up alpha"],
+                vec!["alpha", "`winter workspace service up alpha`"],
             ),
             (
                 PcFailure::RestartNoMatch {

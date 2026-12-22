@@ -6,7 +6,6 @@ use crate::checks::{CheckStatus, ProbeResult};
 use crate::context::Context;
 use crate::diagnostics::Diagnostics;
 use crate::doctor::{self, DoctorEnd, DoctorEvent, Summary};
-use crate::naming;
 use crate::output::{self, Results};
 use crate::ports::Ports;
 use crate::registry::Registration;
@@ -42,17 +41,14 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
         log: cx.log,
         program: cx.identity.invoked,
     };
-    let program = cx.identity.invoked;
     let mut results = Results::new(&mut *cx.out);
     let mut collected: Vec<ProbeResult> = Vec::new();
     let mut sink = |event: DoctorEvent<'_>| match (event, json) {
         (DoctorEvent::Started, true) => results.event(&serde_json::json!({"type": "started"})),
-        (DoctorEvent::Result(result), true) => {
-            results.event(&probe_result(&named(result, program)))
-        }
+        (DoctorEvent::Result(result), true) => results.event(&probe_result(result)),
         (DoctorEvent::Started, false) => Ok(()),
         (DoctorEvent::Result(result), false) => {
-            collected.push(named(result, program));
+            collected.push(result.clone());
             Ok(())
         }
     };
@@ -91,15 +87,6 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
     } else {
         Termination::Success
     }
-}
-
-/// `result` with the program named `program` in its remediation, the one part that tells the reader what to run.
-fn named(result: &ProbeResult, program: &str) -> ProbeResult {
-    let mut named = result.clone();
-    if let Some(remediation) = &mut named.remediation {
-        *remediation = naming::render(remediation, program).into_owned();
-    }
-    named
 }
 
 fn status(status: CheckStatus) -> &'static str {

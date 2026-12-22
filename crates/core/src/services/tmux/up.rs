@@ -63,8 +63,9 @@ pub(super) fn up(
         Ownership::Unmarked => Err(refusal(format!(
             "{0}: a session of that name carries no workspace mark, so it cannot be proved this workspace's; \
              once you have confirmed it is, run `tmux -L winter kill-session -t '={0}:'` and then \
-             `winter service up`, or set another `session_prefix`",
-            name.as_str()
+             `{1} service up`, or set another `session_prefix`",
+            name.as_str(),
+            call.diagnostics.program
         ))),
         Ownership::Owned if whole => already_running(call, &client, &name, declared),
         Ownership::Owned => partial(
@@ -624,9 +625,10 @@ fn run_hook(
     if windows.len() >= 2 {
         return Err(refusal(format!(
             "{scope}: layout hook {} failed ({outcome}) after creating {} windows; partial session kept: \
-             inspect with `winter service status {scope}`, stop with `winter service down {scope}`",
+             inspect with `{program} service status {scope}`, stop with `{program} service down {scope}`",
             hook.display(),
-            windows.len()
+            windows.len(),
+            program = call.diagnostics.program
         )));
     }
     let message = format!(
@@ -1663,7 +1665,7 @@ mod tests {
         assert!(
             message.contains("2 windows")
                 && message.contains("partial session kept")
-                && message.contains("winter service down alpha"),
+                && message.contains("`winter-workspace service down alpha`"),
             "{message}"
         );
         assert!(!programs.ran("kill-session") && programs.sent().is_empty());

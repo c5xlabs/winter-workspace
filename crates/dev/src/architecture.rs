@@ -310,6 +310,13 @@ pub enum Violation {
     /// A topic source or a library or binary message names the program by its executable's name or its launcher
     /// form instead of the program token or the invoked name. `line` counts from 1.
     ProgramName { file: String, line: usize },
+    /// A topic source or a library or binary message names a workspace command as `winter <command>`, a command
+    /// the `winter` launcher does not have. `line` counts from 1.
+    LauncherCommand {
+        file: String,
+        line: usize,
+        command: String,
+    },
     /// A binary source names what only the program port may name. `line` counts from 1.
     BinarySpawnToken {
         file: String,
@@ -397,6 +404,14 @@ impl fmt::Display for Violation {
             Self::ProgramName { file, line } => write!(
                 f,
                 "{file}:{line}: the program named as `{EXECUTABLE_NAME}` or `{LAUNCHER_NAME}`; write `{PROGRAM_TOKEN}`, or the invoked name a message is given, so it follows the invoked name"
+            ),
+            Self::LauncherCommand {
+                file,
+                line,
+                command,
+            } => write!(
+                f,
+                "{file}:{line}: `winter {command}` names a workspace command the `winter` launcher does not have; write `{PROGRAM_TOKEN} {command}`, or the invoked name a message is given"
             ),
             Self::BinarySpawnToken { file, line, token } => {
                 write!(
@@ -844,6 +859,53 @@ const EXECUTABLE_COMMANDS: [(&str, &str); 17] = [
 /// The launcher's form of the program's name, which guidance and messages do not hard-code either.
 const LAUNCHER_NAME: &str = "winter workspace";
 
+/// The `winter` launcher, which runs this program as `winter workspace` and has no workspace command of its own.
+const LAUNCHER: &str = "winter";
+
+/// The lines that may write `winter` before a workspace command's name, for they name no command to type: a span
+/// name, which is `winter` and the command path, and the reflog message a reset writes. A file and a text its line
+/// holds.
+const LAUNCHER_SPELLINGS: [(&str, &str); 2] = [
+    (
+        "crates/core/topics/tracing.md",
+        "- The span name, `winter` and the command path, as in `winter env index`",
+    ),
+    (
+        "crates/core/src/git/env_reset.rs",
+        "\"-m\", \"winter env reset\"",
+    ),
+];
+
+/// The workspace command `winter` names at byte `at` of `text`, when `winter` stands there as a word and the word
+/// after it, on this line or, past a line end or a Rust string's continuation, at the start of `next`, is one of
+/// `commands`.
+fn launcher_command<'t>(
+    text: &'t str,
+    at: usize,
+    next: Option<&'t str>,
+    rust: bool,
+    commands: &[&str],
+) -> Option<&'t str> {
+    let word = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '/' | '.');
+    if text[..at].chars().next_back().is_some_and(word) {
+        return None;
+    }
+    let rest = &text[at + LAUNCHER.len()..];
+    let after = match rest.strip_prefix(' ') {
+        Some(after) if rust && after.trim_end() == "\\" => next?.trim_start(),
+        Some(after) => after,
+        None if rest.is_empty() || (rust && rest.trim() == "\\") => {
+            next?.trim_start().trim_start_matches('"')
+        }
+        None => return None,
+    };
+    let end = after
+        .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-'))
+        .unwrap_or(after.len());
+    let command = &after[..end];
+    (!command.is_empty() && commands.contains(&command)).then_some(command)
+}
+
 /// Whether `c` can begin what follows a program name in a command: a subcommand, an option, or a placeholder.
 fn begins_argument(c: char) -> bool {
     c.is_ascii_lowercase() || matches!(c, '-' | '<' | '{')
@@ -883,7 +945,10 @@ fn wrapped(next: Option<&str>) -> bool {
 /// `winter-workspace` ending a sentence. `file` is its path as [`forbidden_tokens`] takes it. A Rust source is
 /// read up to its first `#[cfg(test)]` line, and neither a comment line nor a file of tests is read; a topic is
 /// read whole. The lines of [`EXECUTABLE_COMMANDS`] pass.
-pub fn program_names(file: &str, source: &str) -> Vec<Violation> {
+///
+/// A line that writes `winter` as a word before one of `commands`, the workspace's top-level commands, is reported
+/// too: the launcher has no such command. The lines of [`LAUNCHER_SPELLINGS`] pass.
+pub fn program_names(file: &str, source: &str, commands: &[&str]) -> Vec<Violation> {
     let rust = Path::new(file).extension().is_some_and(|ext| ext == "rs");
     if rust && (file.ends_with("tests.rs") || file.contains("/tests/")) {
         return Vec::new();
@@ -915,6 +980,19 @@ pub fn program_names(file: &str, source: &str) -> Vec<Violation> {
             violations.push(Violation::ProgramName {
                 file: file.to_owned(),
                 line: index + 1,
+            });
+        }
+        let spelled = LAUNCHER_SPELLINGS
+            .iter()
+            .any(|(allowed, held)| *allowed == file && text.contains(held));
+        let command = text
+            .match_indices(LAUNCHER)
+            .find_map(|(at, _)| launcher_command(text, at, next, rust, commands));
+        if let Some(command) = command.filter(|_| !spelled) {
+            violations.push(Violation::LauncherCommand {
+                file: file.to_owned(),
+                line: index + 1,
+                command: command.to_owned(),
             });
         }
     }
@@ -3110,14 +3188,90 @@ Runs in a scratch copy of the checkout.
         assert!(matrix_tool_ids(text).is_empty());
     }
 
+    const COMMANDS: [&str; 5] = ["service", "env", "setup", "doctor", "status"];
+
     fn program_name_lines(file: &str, source: &str) -> Vec<usize> {
-        program_names(file, source)
+        program_names(file, source, &COMMANDS)
             .into_iter()
             .map(|violation| match violation {
                 Violation::ProgramName { line, .. } => line,
                 other => panic!("{other}"),
             })
             .collect()
+    }
+
+    fn launcher_command_lines(file: &str, source: &str) -> Vec<(usize, String)> {
+        program_names(file, source, &COMMANDS)
+            .into_iter()
+            .map(|violation| match violation {
+                Violation::LauncherCommand { line, command, .. } => (line, command),
+                other => panic!("{other}"),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_workspace_command_named_by_the_launcher_in_a_topic_is_reported() {
+        let topic = "Run `%program% service up`.\nRun `winter service up`.\n";
+        assert_eq!(
+            launcher_command_lines("crates/core/topics/x.md", topic),
+            [(2, "service".to_owned())]
+        );
+    }
+
+    #[test]
+    fn a_workspace_command_named_by_the_launcher_in_a_message_is_reported() {
+        let source = "\
+const A: &str = \"run `winter env create <env>`\";
+const B: &str = \"run `winter setup` first\";
+format!(\"`winter doctor` then `winter status`\")
+";
+        assert_eq!(
+            launcher_command_lines("crates/core/src/x.rs", source),
+            [
+                (1, "env".to_owned()),
+                (2, "setup".to_owned()),
+                (3, "doctor".to_owned())
+            ]
+        );
+    }
+
+    #[test]
+    fn a_workspace_command_wrapped_after_the_launcher_is_reported() {
+        let source = "const A: &str = \"then run `winter service \\\n    down {scope}` again\";\nconst B: &str = \"run `winter\\\n    service up`\";\n";
+        assert_eq!(
+            launcher_command_lines("crates/core/src/x.rs", source),
+            [(1, "service".to_owned()), (3, "service".to_owned())]
+        );
+        let topic = "First run `winter\nservice up` there.\n";
+        assert_eq!(
+            launcher_command_lines("crates/core/topics/x.md", topic),
+            [(1, "service".to_owned())]
+        );
+    }
+
+    #[test]
+    fn the_launcher_and_words_that_are_no_workspace_command_pass() {
+        let topic = "\
+Run `winter workspace` and `winter self update`.
+Attach with `tmux -L winter attach`; winter runs neither.
+The winter-service unit and acme-winter env.
+";
+        assert!(launcher_command_lines("crates/core/topics/x.md", topic).is_empty());
+        assert!(
+            launcher_command_lines("crates/core/src/x.rs", "// see `winter service up`\n")
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn the_listed_launcher_spellings_pass() {
+        let source = "        &[\"update-ref\", \"--stdin\", \"-z\", \"-m\", \"winter env reset\"].map(OsStr::new),\n";
+        assert!(launcher_command_lines("crates/core/src/git/env_reset.rs", source).is_empty());
+        assert_eq!(
+            launcher_command_lines("crates/core/src/git/other.rs", source),
+            [(1, "env".to_owned())]
+        );
     }
 
     #[test]
