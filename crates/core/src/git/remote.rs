@@ -204,6 +204,7 @@ mod tests {
             &mut Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
         );
         (timeout, String::from_utf8(err).expect("utf-8"))
@@ -343,6 +344,7 @@ mod tests {
             &mut Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
         );
         state.sleeps = sleeps.into_inner();

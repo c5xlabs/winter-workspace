@@ -155,6 +155,7 @@ impl Request {
         let diag = &mut Diagnostics {
             err: &mut std::io::sink(),
             log: worker.log,
+            program: worker.program,
         };
         let active = services::active(&ports).map_err(|_| Failure::Unverified)?;
         let index = services::declared_index(&ports, diag, &active, ReadDeclared::Always);
@@ -357,10 +358,12 @@ mod tests {
             start: Path::new("/ws"),
             env: &ProcessEnv::from_vars([]),
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         let mut diagnostics = Diagnostics {
             err: &mut Vec::new(),
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         let Outcome::Services(Update::Status(snapshot)) =
             collect::status(&worker, &mut diagnostics)

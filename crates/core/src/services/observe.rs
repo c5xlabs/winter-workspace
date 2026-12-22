@@ -437,6 +437,7 @@ fn call(ports: &DispatchPorts<'_>, log: Log, cells: &[Cell<'_>]) -> Vec<Option<A
                 &mut ports.invocation(&mut Diagnostics {
                     err: &mut written,
                     log,
+                    program: "winter-workspace",
                 }),
                 &cell.target,
                 env,
@@ -565,6 +566,7 @@ mod tests {
             &mut Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
             index,
             &owned(patterns),
@@ -960,7 +962,11 @@ mod tests {
 
         let answer = collect_status(
             &fixture.ports(&Lookup::default()),
-            &mut Diagnostics { err: &mut err, log },
+            &mut Diagnostics {
+                err: &mut err,
+                log,
+                program: "winter-workspace",
+            },
             &fixture.index(),
             &[],
         );
@@ -1186,6 +1192,7 @@ mod tests {
             &mut Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
             index,
             &owned(patterns),

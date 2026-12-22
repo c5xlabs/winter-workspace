@@ -69,6 +69,7 @@ impl Fixture {
                 threshold: Level::Debug,
                 switched: true,
             },
+            program: "winter-workspace",
         };
         let snapshots = snapshot(&ports, &mut diagnostics, &self.root, standalones);
         (snapshots, String::from_utf8(err).expect("UTF-8"))

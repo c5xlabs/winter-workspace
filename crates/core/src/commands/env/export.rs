@@ -72,6 +72,7 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
         &mut Diagnostics {
             err: cx.err,
             log: cx.log,
+            program: cx.identity.invoked,
         },
     ) {
         Ok(env) => env,

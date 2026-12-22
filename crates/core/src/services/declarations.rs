@@ -234,6 +234,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         command_alias(&mut entry, &mut diagnostics);
         (entry, String::from_utf8(err).expect("UTF-8"))

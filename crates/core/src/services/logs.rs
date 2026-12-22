@@ -378,6 +378,7 @@ fn follow_one(
         &mut ports.invocation(&mut Diagnostics {
             err: &mut lines,
             log,
+            program: "winter-workspace",
         }),
         &patterns,
         options,
@@ -663,6 +664,7 @@ mod tests {
                 &mut Diagnostics {
                     err,
                     log: Log::DEFAULT,
+                    program: "winter-workspace",
                 },
                 &owned(patterns),
                 &request,

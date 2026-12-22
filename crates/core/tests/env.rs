@@ -214,3 +214,19 @@ fn literal_shell_syntax_is_printed_not_executed() {
     );
     assert!(!called.exists());
 }
+
+#[test]
+fn an_exported_value_that_holds_the_program_token_is_written_as_it_is() {
+    let tree = fixture("[env.feature.vars]\nPLAIN = \"%program% %d\"\n", STATE);
+
+    let ended = InProcess::in_tree(&tree, &["env", "export", "alpha"])
+        .invoked("winter workspace")
+        .run();
+
+    ended.assert_success("exported");
+    assert!(
+        ended.stdout.ends_with("export PLAIN='%program% %d'\n"),
+        "{}",
+        ended.stdout
+    );
+}

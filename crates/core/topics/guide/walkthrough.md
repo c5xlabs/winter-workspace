@@ -47,7 +47,7 @@ each checkout. Removing it later does not remove it from checkouts that already 
 
 Run `%program% setup` to clone what is missing and apply the identity, excludes, and commands. When extensions
 deliver context, it writes `AGENTS.winter.md` and imports it from the managed safety block of `AGENTS.md`; nothing
-needs to be added by hand. `%program% context setup` states what it does and what a repeat runs again.
+needs to be added by hand, and `import_agents_winter = false` in the configuration leaves the import out. `%program% context setup` states what it does and what a repeat runs again.
 
 ## 5. Record the application's services (optional)
 

@@ -271,6 +271,7 @@ impl Fixture {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         let answer = integrate(
             &ports,

@@ -441,6 +441,7 @@ fn fetch_with_stub(
         &mut Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         },
         "api",
         &f.clone,
@@ -526,6 +527,7 @@ fn quiet_fetch(f: &Fixture) {
         &mut Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         },
         "api",
         &f.clone,

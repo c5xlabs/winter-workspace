@@ -513,6 +513,7 @@ pub(crate) fn run(
         return Err(ProvisionError::Command(ProvisionCommandError::EnvMissing {
             env: first.clone(),
             path: workspace.root.join(first),
+            program: diagnostics.program,
         }));
     }
 

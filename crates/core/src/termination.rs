@@ -518,10 +518,15 @@ pub enum ProvisionCommandError {
         given: Stage,
     },
     #[error(
-        "environment {env} does not exist (expected {}); run `%program% env create {env}`",
+        "environment {env} does not exist (expected {}); run `{program} env create {env}`",
         .path.display()
     )]
-    EnvMissing { env: String, path: PathBuf },
+    EnvMissing {
+        env: String,
+        path: PathBuf,
+        /// The name the program was invoked as.
+        program: &'static str,
+    },
     /// A required-service token of the handler `label`, and of `name` when it has one.
     #[error(
         "handler {label}{}: required service {}: {fault}",
@@ -1351,10 +1356,14 @@ pub enum RepoMessage {
     #[error("unresolvable ref {} at {}: not a branch, tag, or commit SHA", repr(.r#ref), .path.display())]
     UnresolvableRef { r#ref: String, path: PathBuf },
     #[error(
-        "refusing to re-pin {}: working tree has uncommitted changes; commit or stash first (or run `%program% fetch --standalone` to sync refs)",
+        "refusing to re-pin {}: working tree has uncommitted changes; commit or stash first (or run `{program} fetch --standalone` to sync refs)",
         repr(.name)
     )]
-    DirtyRePin { name: String },
+    DirtyRePin {
+        name: String,
+        /// The name the program was invoked as.
+        program: &'static str,
+    },
     #[error("standalone repo {} has no `ref` configured — nothing to update", repr(.name))]
     NotPinned { name: String },
     #[error("no pinned standalone repo named {}", repr(.name))]
@@ -1402,8 +1411,13 @@ pub enum RepoMessage {
         reason: UnsafeReason,
     },
     /// `path` is where the source checkout of the project `name` would be.
-    #[error("source checkout missing at {}. Run `%program% setup` first.", .path.display())]
-    SourceCheckoutMissing { name: String, path: PathBuf },
+    #[error("source checkout missing at {}. Run `{program} setup` first.", .path.display())]
+    SourceCheckoutMissing {
+        name: String,
+        path: PathBuf,
+        /// The name the program was invoked as.
+        program: &'static str,
+    },
     /// `path` is the checkout of the repository `name`, and git does not take it for a repository of its own.
     #[error("checkout at {} is not a git repository", .path.display())]
     CheckoutNotARepository { name: String, path: PathBuf },
@@ -3153,8 +3167,11 @@ mod tests {
                 "unresolvable ref 'v1' at /ws/x: not a branch, tag, or commit SHA",
             ),
             (
-                RepoMessage::DirtyRePin { name: "a".into() },
-                "refusing to re-pin 'a': working tree has uncommitted changes; commit or stash first (or run `%program% fetch --standalone` to sync refs)",
+                RepoMessage::DirtyRePin {
+                    name: "a".into(),
+                    program: "w w",
+                },
+                "refusing to re-pin 'a': working tree has uncommitted changes; commit or stash first (or run `w w fetch --standalone` to sync refs)",
             ),
             (
                 RepoMessage::NotPinned {
@@ -3543,11 +3560,12 @@ mod tests {
     fn each_bootstrap_error_renders_its_wording() {
         let initialized = BootstrapError::AlreadyInitialized {
             path: PathBuf::from("/ws/.winter/config.toml"),
+            program: "w w",
         };
 
         assert_eq!(
             initialized.to_string(),
-            "/ws/.winter/config.toml already exists; run `%program% setup` to reconcile it"
+            "/ws/.winter/config.toml already exists; run `w w setup` to reconcile it"
         );
         assert_eq!(
             BootstrapError::JsonNeedsForce.to_string(),
@@ -3725,8 +3743,9 @@ mod tests {
                 RepoMessage::SourceCheckoutMissing {
                     name: "api".into(),
                     path: PathBuf::from("/ws/projects/api"),
+                    program: "w w",
                 },
-                "source checkout missing at /ws/projects/api. Run `%program% setup` first.",
+                "source checkout missing at /ws/projects/api. Run `w w setup` first.",
             ),
             (
                 RepoMessage::NotAWorktreeOf {
@@ -3960,8 +3979,9 @@ mod tests {
                 ProvisionCommandError::EnvMissing {
                     env: "alpha".to_owned(),
                     path: PathBuf::from("/ws/alpha"),
+                    program: "w w",
                 },
-                "environment alpha does not exist (expected /ws/alpha); run `%program% env create alpha`",
+                "environment alpha does not exist (expected /ws/alpha); run `w w env create alpha`",
             ),
         ];
         for (error, text) in cases {

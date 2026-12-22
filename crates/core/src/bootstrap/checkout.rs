@@ -46,6 +46,8 @@ pub struct Declared<'r> {
     pub identity: Option<&'r GitIdentity>,
     pub projects: &'r [ProjectRepository],
     pub standalones: &'r [StandaloneRepository],
+    /// The name the program was invoked as, which a refusal names a command by.
+    pub program: &'static str,
 }
 
 /// A step of a repository's reconciliation, in the order the steps run.
@@ -592,7 +594,7 @@ fn pin(
         return Ok(());
     };
     if let Some((kind, commit)) =
-        materialize(ports, declared.root, standalone).map_err(Cause::Pin)?
+        materialize(ports, declared.root, standalone, declared.program).map_err(Cause::Pin)?
     {
         // A recorded commit is kept as read, so it may be shorter than the 8 characters shown.
         let short: String = commit.chars().take(8).collect();

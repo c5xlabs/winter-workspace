@@ -219,14 +219,16 @@ fn an_unknown_topic_ends_as_a_context_error_with_nothing_on_stdout() {
             let Termination::Command(error) = ended.termination else {
                 panic!("{args:?}: not a command error");
             };
-            let CommandError::Context(ContextError::UnknownTopic { id: named }) = *error else {
+            let message = error.to_string();
+            let CommandError::Context(ContextError::UnknownTopic { id: named, .. }) = *error else {
                 panic!("{args:?}: not a context error");
             };
             assert_eq!(named, id);
-            let message =
-                CommandError::Context(ContextError::UnknownTopic { id: named }).to_string();
             assert!(message.contains(&format!("{id:?}")), "{message}");
-            assert!(message.contains("`%program% context topics`"), "{message}");
+            assert!(
+                message.contains("`winter-workspace context topics`"),
+                "{message}"
+            );
         }
     }
 }
@@ -405,4 +407,35 @@ fn the_prune_topic_names_the_declared_excludes() {
     let stdout = printed(&["prune"]);
 
     assert!(stdout.contains("[excludes]"), "{stdout}");
+}
+
+#[test]
+fn a_topic_and_its_refusal_name_the_invoked_program() {
+    let served = InProcess::new(&["context"])
+        .invoked("other workspace")
+        .run();
+    served.assert_success("root");
+    assert!(
+        served.stdout.contains("`other workspace context topics`"),
+        "{}",
+        served.stdout
+    );
+    assert!(!served.stdout.contains("%program%"), "{}", served.stdout);
+
+    let json = InProcess::new(&["context", "setup", "--json"])
+        .invoked("other workspace")
+        .run();
+    let text = json.document("setup")["text"].as_str().unwrap().to_owned();
+    assert!(text.contains("`other workspace setup`"), "{text}");
+
+    let refused = InProcess::new(&["context", "nowhere"])
+        .invoked("other workspace")
+        .run();
+    assert!(
+        refused
+            .termination
+            .diagnostic()
+            .unwrap()
+            .contains("`other workspace context topics`")
+    );
 }

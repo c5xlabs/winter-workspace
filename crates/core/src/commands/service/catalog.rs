@@ -36,6 +36,7 @@ fn run(_: &ArgMatches, cx: &mut Context<'_>) -> Termination {
     let mut diagnostics = Diagnostics {
         err: &mut *cx.err,
         log: cx.log,
+        program: cx.identity.invoked,
     };
     service_catalog(&ports, &mut diagnostics, &mut *cx.out).into()
 }

@@ -106,6 +106,7 @@ fn each_command_resolves_once_per_snapshot_and_init_twice_and_once_more_to_dispa
     let mut diagnostics = Diagnostics {
         err: &mut err,
         log: Log::DEFAULT,
+        program: "winter-workspace",
     };
 
     let _ = collect(&ports, &env, &mut diagnostics, &root, &[], 0);

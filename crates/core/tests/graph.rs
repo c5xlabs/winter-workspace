@@ -145,8 +145,16 @@ fn unloadable_manifests_are_skipped_in_set_order_and_healthy_modules_stay() {
 
 fn inspected(root: &std::path::Path, log: Log) -> (Graph, String) {
     let mut err = Vec::new();
-    let graph =
-        inspect_graph(&OsFiles, root, &mut Diagnostics { err: &mut err, log }).expect("graph");
+    let graph = inspect_graph(
+        &OsFiles,
+        root,
+        &mut Diagnostics {
+            err: &mut err,
+            log,
+            program: "winter-workspace",
+        },
+    )
+    .expect("graph");
     (graph, String::from_utf8(err).expect("utf-8"))
 }
 
@@ -210,6 +218,7 @@ fn inspect_returns_the_config_error_and_writes_nothing() {
         &mut Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         },
     );
 

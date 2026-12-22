@@ -220,9 +220,12 @@ A few modules are the single owner of a concern, and a change must route through
 - `dashboard/text.rs`'s `safe` — the sanitizer for repository, child-process, and failure text placed in a cell.
 - `managed_block` — the text of a managed block, as pure functions.
 - `init_events` — the event vocabulary of reconciliation and projection, pure data.
-- `naming` — the program's name in what it prints. Topics and messages name a command as `%program% …`; `run` and the
-  binary's final diagnostic replace the token with the invoked name on the streams, and `agents_md` with
-  `winter workspace`. The architecture test refuses a command named by the executable's name.
+- `naming` — the program's name in what it prints. A topic or a fixed message names a command as `%program% …`, and
+  whatever renders it — the `context` command, the `doctor` remediation, a warning, a hint, the dashboard's history
+  and notices — replaces the token with `Identity::invoked`, carried as `Diagnostics::program`, the dashboard
+  session and ports, or a field of the error it formats; `agents_md` replaces it with `winter workspace`. No stream
+  is rewritten, so what a command passes through (exported values, diffs, child output) is written as it is. The
+  architecture test refuses a command named by the executable's name or the launcher form.
 
 Pure modules stay pure: `env_index`, `ref_tokens`, `managed_block`, `init_events`, `naming`, `nested/state` read and start
 nothing. `topics.rs` and the `context` command read no file and no environment, which the architecture test enforces.

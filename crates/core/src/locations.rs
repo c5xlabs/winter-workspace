@@ -365,6 +365,7 @@ mod tests {
                 threshold: Level::Warning,
                 switched,
             },
+            program: "winter-workspace",
         };
         let listed = list(
             files,

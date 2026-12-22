@@ -174,6 +174,7 @@ impl Fixture {
             let mut diagnostics = Diagnostics {
                 err: &mut stderr,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             };
             destroy_without_services(
                 &ports,

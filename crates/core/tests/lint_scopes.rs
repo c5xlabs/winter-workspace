@@ -72,6 +72,7 @@ impl Fixture {
                 threshold: Level::Debug,
                 switched: false,
             },
+            program: "winter-workspace",
         };
         let resolved = resolve_lint_scopes(
             &ports,

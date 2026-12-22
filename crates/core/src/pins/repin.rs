@@ -9,6 +9,7 @@ use crate::diagnostics::{self, Diagnostics, Record};
 use crate::drift;
 use crate::git::{self, GitFailure};
 use crate::logging::Level;
+use crate::naming;
 use crate::pattern_match;
 use crate::pins::outcome::{PinOutcome, PinResult, rendered};
 use crate::pins::resolve::resolve;
@@ -93,7 +94,10 @@ pub fn repin(
         } else {
             diagnostics::notice(
                 diagnostics.err,
-                &format!("warning: standalone/{name} — missing on disk (run `%program% setup`)"),
+                &format!(
+                    "warning: standalone/{name} — missing on disk (run `{}`)",
+                    naming::render("%program% setup", diagnostics.program)
+                ),
             );
         }
     }

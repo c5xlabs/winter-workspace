@@ -388,6 +388,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         providers(&ports, &mut diagnostics)
     }
@@ -513,6 +514,7 @@ mod tests {
                 &mut Diagnostics {
                     err: &mut err,
                     log: Log::DEFAULT,
+                    program: "winter-workspace",
                 },
             );
             (rows, String::from_utf8(err).unwrap())

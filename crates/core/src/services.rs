@@ -443,6 +443,7 @@ mod tests {
             let mut diagnostics = Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             };
             let checks = doctor_checks(&self.ports(), &mut diagnostics);
             (checks, String::from_utf8(err).expect("UTF-8"))
@@ -463,6 +464,7 @@ mod tests {
             let mut diagnostics = Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             };
             let entries = declared_index(&ports, &mut diagnostics, &providers, read)
                 .entries
@@ -923,6 +925,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         let mut index = declared_index(
             &ports,

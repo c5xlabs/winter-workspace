@@ -295,6 +295,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         let mut events = Vec::new();
         let mut sink = |event: DoctorEvent<'_>| {
@@ -818,6 +819,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         let summary = Summary {
             total: 5,

@@ -177,6 +177,7 @@ impl Fixture {
             identity: self.identity.as_ref(),
             projects: &self.projects,
             standalones: &self.standalones,
+            program: "winter-workspace",
         };
         let cmd: Vec<String> = repo.cmd.iter().map(|&line| line.to_owned()).collect();
         let checkout = Checkout {

@@ -444,11 +444,13 @@ fn run(
         .collect();
 
     let log = diagnostics.log;
+    let program = diagnostics.program;
     let work = |task: &Task, told: &mut Diagnostics<'_>| {
         // The handle of a task carries the default log, not that of the invocation.
         let mut diagnostics = Diagnostics {
             err: &mut *told.err,
             log,
+            program,
         };
         merge_target(ports, &mut diagnostics, task, mode, autostash)
     };

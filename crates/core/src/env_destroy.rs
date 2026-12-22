@@ -1239,6 +1239,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         let patterns = ["zz*".to_owned(), "y?".to_owned()];
         let options = Options {

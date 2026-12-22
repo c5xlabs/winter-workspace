@@ -1567,6 +1567,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         record_identity(&alpha(), Path::new(SOCK), host, &mut diagnostics).expect("recorded");
         String::from_utf8(err).expect("utf-8")
@@ -1732,6 +1733,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         let answer = recover(&alpha(), instance, host, &mut diagnostics);
         (answer, String::from_utf8(err).expect("utf-8"))

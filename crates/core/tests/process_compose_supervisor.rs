@@ -78,6 +78,7 @@ impl Fixture {
             let mut diagnostics = Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             };
             act(&mut PcSupervisor {
                 programs: &programs,

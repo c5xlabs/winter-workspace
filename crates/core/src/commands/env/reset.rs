@@ -65,6 +65,7 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
         let mut diagnostics = Diagnostics {
             err: cx.err,
             log: cx.log,
+            program: cx.identity.invoked,
         };
         report.report_errors(env, &mut diagnostics);
         output::text(cx.out, &text(env, &report))

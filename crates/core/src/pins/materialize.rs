@@ -22,6 +22,7 @@ pub fn materialize(
     ports: &Ports<'_>,
     root: &Path,
     repo: &StandaloneRepository,
+    program: &'static str,
 ) -> Result<Option<(RefKind, Sha)>, PinError> {
     let Some(declared) = repo.reference.as_deref() else {
         return Ok(None);
@@ -46,6 +47,7 @@ pub fn materialize(
         return Err(PinError::Repo(Box::new(RepoError {
             message: RepoMessage::DirtyRePin {
                 name: name.to_owned(),
+                program,
             },
             program: None,
             subcommand: None,

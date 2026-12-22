@@ -8,6 +8,7 @@ use crate::arguments;
 use crate::context::Context;
 use crate::diagnostics::Diagnostics;
 use crate::history::{self, CheckoutReport, CheckoutResult, Previous, RepoCheckout, Step, Stop};
+use crate::naming;
 use crate::output;
 use crate::ports::Ports;
 use crate::registry::Registration;
@@ -88,6 +89,7 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
     let mut diagnostics = Diagnostics {
         err: &mut *cx.err,
         log: cx.log,
+        program: cx.identity.invoked,
     };
     let adopted = history::checkout(
         &ports,
@@ -119,7 +121,10 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
     let written = if params.json {
         output::document(cx.out, &document(&report))
     } else {
-        output::text(cx.out, &text(&report, cx.out_is_terminal))
+        output::text(
+            cx.out,
+            &text(&report, cx.out_is_terminal, cx.identity.invoked),
+        )
     };
     match written {
         Termination::Success if !report.success() => Termination::Reported,
@@ -158,7 +163,7 @@ fn document(report: &CheckoutReport) -> Value {
 
 /// The text of a report: the table of its rows, where each moved worktree was before, and then what the run
 /// came to: refused with nothing changed, complete, or stopped at a failure.
-fn text(report: &CheckoutReport, terminal: bool) -> String {
+fn text(report: &CheckoutReport, terminal: bool, program: &str) -> String {
     let mut cells = vec![vec!["REPO".to_owned(), "RESULT".to_owned()]];
     cells.extend(
         report
@@ -208,7 +213,7 @@ fn text(report: &CheckoutReport, terminal: bool) -> String {
         }
         line(&format!(
             "\n✗ {env} not checked out — refused (no changes made). {}",
-            hint(report, terminal)
+            hint(report, terminal, program)
         ));
     } else if let Some(failed) = failed {
         line(&format!(
@@ -259,8 +264,8 @@ fn text(report: &CheckoutReport, terminal: bool) -> String {
 
 /// The one hint of a refused run: to fetch or to start the branch when no repository has it, to fetch when a
 /// repository has nothing to move to, and otherwise to force.
-fn hint(report: &CheckoutReport, terminal: bool) -> String {
-    let bold = |command: &str| output::bold(command, terminal);
+fn hint(report: &CheckoutReport, terminal: bool, program: &str) -> String {
+    let bold = |command: &str| output::bold(&naming::render(command, program), terminal);
     let all = |result| report.repos.iter().all(|row| row.result == result);
     let any = |result| report.repos.iter().any(|row| row.result == result);
     if all(CheckoutResult::RefusedUnknownBranch) {
@@ -425,7 +430,7 @@ mod tests {
         );
 
         assert_eq!(
-            text(&both, false),
+            text(&both, false, "w w"),
             "REPO  RESULT\n\
              api   reset-feature\n\
              web   reset-main\n\
@@ -435,13 +440,13 @@ mod tests {
              \n✓ Checked out alpha → feat/x (1 to feature, 1 from main)\n"
         );
         assert_eq!(
-            text(&feature, true),
+            text(&feature, true, "w w"),
             "REPO  RESULT\napi   reset-feature\n\nPrevious commits:\n\
              \x20 api: HEAD was at c1, alpha at c0\n\
              \n✓ Checked out \x1b[1malpha\x1b[0m → \x1b[1mfeat/x\x1b[0m (1 to feature)\n"
         );
         assert_eq!(
-            text(&report(false, Vec::new()), false),
+            text(&report(false, Vec::new()), false, "w w"),
             "REPO  RESULT\n\n✓ Checked out alpha → feat/x (0 to feature)\n"
         );
     }
@@ -471,24 +476,24 @@ mod tests {
         );
 
         assert_eq!(
-            text(&unknown, false),
+            text(&unknown, false, "w w"),
             "REPO  RESULT\n\
              api   refused-unknown-branch\n\
              web   refused-unknown-branch\n\
              \n✗ alpha not checked out — refused (no changes made). origin/feat/x doesn't resolve in any \
-             repo. Run %program% fetch first if the branch exists on the remote, or re-run with --new to \
+             repo. Run w w fetch first if the branch exists on the remote, or re-run with --new to \
              start it from each repo's origin/<main-branch>.\n"
         );
         assert!(
-            text(&missing, false).ends_with(
+            text(&missing, false, "w w").ends_with(
                 "\n✗ alpha not checked out — refused (no changes made). Some repos have no local ref to \
-                 reset to — run %program% fetch first.\n"
+                 reset to — run w w fetch first.\n"
             ),
             "{}",
-            text(&missing, false)
+            text(&missing, false, "w w")
         );
         assert_eq!(
-            text(&local, true),
+            text(&local, true, "w w"),
             "REPO  RESULT\n\
              api   refused-dirty\n\
              web   refused-abandonment\n\
@@ -513,7 +518,7 @@ mod tests {
         );
 
         assert_eq!(
-            text(&refused, false),
+            text(&refused, false, "w w"),
             "REPO  RESULT\n\
              api   refused-untracked\n\
              web   refused-dirty\n\
@@ -542,7 +547,7 @@ mod tests {
         };
 
         assert_eq!(
-            text(&run(stopped("web", Step::Tracking, true)), false),
+            text(&run(stopped("web", Step::Tracking, true)), false, "w w"),
             "REPO  RESULT\n\
              api   reset-feature\n\
              docs  reset-main\n\
@@ -560,7 +565,7 @@ mod tests {
              \x20 Already moved: api, docs\n\
              \x20 Not attempted: lib, cli\n"
         );
-        let last_step = text(&run(stopped("web", Step::PushDefault, true)), false);
+        let last_step = text(&run(stopped("web", Step::PushDefault, true)), false, "w w");
         assert!(
             last_step.contains(
                 "\n  web is on origin/feat/x tracking feat/x, without push.default=upstream.\n"
@@ -580,7 +585,7 @@ mod tests {
         );
 
         assert_eq!(
-            text(&first, false),
+            text(&first, false, "w w"),
             "REPO  RESULT\n\
              api   failed\n\
              web   unattempted\n\
@@ -594,6 +599,7 @@ mod tests {
         let partly = text(
             &report(false, vec![stopped("api", Step::PartialMove, true)]),
             false,
+            "w w",
         );
         assert!(
             partly.ends_with(

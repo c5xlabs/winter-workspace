@@ -307,8 +307,8 @@ pub enum Violation {
         line: usize,
         token: &'static str,
     },
-    /// A topic source or a library or binary message names a command by the executable's name instead of the
-    /// program token. `line` counts from 1.
+    /// A topic source or a library or binary message names the program by its executable's name or its launcher
+    /// form instead of the program token or the invoked name. `line` counts from 1.
     ProgramName { file: String, line: usize },
     /// A binary source names what only the program port may name. `line` counts from 1.
     BinarySpawnToken {
@@ -396,7 +396,7 @@ impl fmt::Display for Violation {
             }
             Self::ProgramName { file, line } => write!(
                 f,
-                "{file}:{line}: a command named as `{EXECUTABLE_NAME} …`; write `{PROGRAM_TOKEN} …` so it follows the invoked name"
+                "{file}:{line}: the program named as `{EXECUTABLE_NAME}` or `{LAUNCHER_NAME}`; write `{PROGRAM_TOKEN}`, or the invoked name a message is given, so it follows the invoked name"
             ),
             Self::BinarySpawnToken { file, line, token } => {
                 write!(
@@ -770,7 +770,15 @@ const PROGRAM_TOKEN: &str = "%program%";
 /// The lines that may name a command by the executable's name: each describes a child the program starts as
 /// `winter-workspace`, found on the child's `PATH`, not a command for the reader to type. A file and a text its
 /// line holds.
-const EXECUTABLE_COMMANDS: [(&str, &str); 15] = [
+const EXECUTABLE_COMMANDS: [(&str, &str); 17] = [
+    (
+        "crates/core/src/nested/teardown.rs",
+        "format!(\"winter-workspace {}\", SERVICE_DOWN.join(\" \"))",
+    ),
+    (
+        "crates/core/topics/status.md",
+        "For each such row, `winter-workspace",
+    ),
     (
         "crates/core/topics/env/create.md",
         "`winter-workspace status --json`, run there",
@@ -833,29 +841,72 @@ const EXECUTABLE_COMMANDS: [(&str, &str); 15] = [
     ),
 ];
 
-/// Each line of one topic source or one library or binary source that names a command by the executable's name:
-/// `winter-workspace` followed by a space and a word, an option, or a placeholder. `file` is its path as
-/// [`forbidden_tokens`] takes it. A Rust source is read up to its first `#[cfg(test)]` line, and neither a
-/// comment line nor a file of tests is read; a topic is read whole. The lines of [`EXECUTABLE_COMMANDS`] pass.
+/// The launcher's form of the program's name, which guidance and messages do not hard-code either.
+const LAUNCHER_NAME: &str = "winter workspace";
+
+/// Whether `c` can begin what follows a program name in a command: a subcommand, an option, or a placeholder.
+fn begins_argument(c: char) -> bool {
+    c.is_ascii_lowercase() || matches!(c, '-' | '<' | '{')
+}
+
+/// Whether `rest`, the text after a program name on its line, makes the name a command or the name of the program
+/// in prose: a space and an argument; when `sentence`, a full stop that ends a sentence or the line; or, with `next`
+/// the following
+/// line, the end of the line (in a Rust source, a string continued with a backslash) when `next` begins with an
+/// argument, so a command wrapped after the name is caught.
+fn names_program(rest: &str, next: Option<&str>, rust: bool, sentence: bool) -> bool {
+    let mut chars = rest.chars();
+    match chars.next() {
+        Some(' ') => {
+            let after = chars.as_str();
+            if rust && after.trim_end() == "\\" {
+                return wrapped(next);
+            }
+            after.chars().next().is_some_and(begins_argument)
+        }
+        Some('.') => sentence && chars.next().is_none_or(char::is_whitespace),
+        Some('\\') if rust && chars.as_str().trim().is_empty() => wrapped(next),
+        None => wrapped(next),
+        _ => false,
+    }
+}
+
+/// Whether `next`, the line after one that ends in a program name, begins with an argument.
+fn wrapped(next: Option<&str>) -> bool {
+    next.and_then(|line| line.trim_start().trim_start_matches('"').chars().next())
+        .is_some_and(begins_argument)
+}
+
+/// Each line of one topic source or one library or binary source that names a command by the program's name
+/// instead of the program token: `winter-workspace` or `winter workspace` followed by a space and a subcommand, an
+/// option, or a placeholder (a format argument included), or wrapped onto the next line before one; or
+/// `winter-workspace` ending a sentence. `file` is its path as [`forbidden_tokens`] takes it. A Rust source is
+/// read up to its first `#[cfg(test)]` line, and neither a comment line nor a file of tests is read; a topic is
+/// read whole. The lines of [`EXECUTABLE_COMMANDS`] pass.
 pub fn program_names(file: &str, source: &str) -> Vec<Violation> {
     let rust = Path::new(file).extension().is_some_and(|ext| ext == "rs");
     if rust && (file.ends_with("tests.rs") || file.contains("/tests/")) {
         return Vec::new();
     }
+    let lines: Vec<&str> = source.lines().collect();
     let mut violations = Vec::new();
-    for (index, text) in source.lines().enumerate() {
+    for (index, text) in lines.iter().enumerate() {
         if rust && text.trim_start().starts_with("#[cfg(test)]") {
             break;
         }
         if rust && text.trim_start().starts_with("//") {
             continue;
         }
-        let names_command = text.match_indices(EXECUTABLE_NAME).any(|(at, _)| {
-            let mut rest = text[at + EXECUTABLE_NAME.len()..].chars();
-            rest.next() == Some(' ')
-                && rest
-                    .next()
-                    .is_some_and(|c| c.is_ascii_lowercase() || c == '-' || c == '<')
+        let next = lines.get(index + 1).copied();
+        let names_command = [EXECUTABLE_NAME, LAUNCHER_NAME].iter().any(|name| {
+            text.match_indices(name).any(|(at, _)| {
+                names_program(
+                    &text[at + name.len()..],
+                    next,
+                    rust,
+                    *name == EXECUTABLE_NAME,
+                )
+            })
         });
         let allowed = EXECUTABLE_COMMANDS
             .iter()
@@ -3076,6 +3127,37 @@ Runs in a scratch copy of the checkout.
 
         let source = "const A: &str = \"run `winter-workspace fetch`\";\nconst B: &str = \"`winter-workspace --help`\";\n";
         assert_eq!(program_name_lines("crates/core/src/x.rs", source), [1, 2]);
+    }
+
+    #[test]
+    fn the_program_ending_a_sentence_in_a_topic_is_reported() {
+        let topic = "Run it with winter-workspace.\nThe `winter-workspace` executable.\nSee winter-workspace.md\n";
+        assert_eq!(program_name_lines("crates/core/topics/x.md", topic), [1]);
+    }
+
+    #[test]
+    fn a_command_wrapped_after_the_program_name_is_reported() {
+        let topic =
+            "First run `winter-workspace\nsetup` there.\nThe `winter-workspace`\nexecutable.\n";
+        assert_eq!(program_name_lines("crates/core/topics/x.md", topic), [1]);
+
+        let source = "const A: &str = \"run `winter-workspace \\\n    setup`\";\nconst B: &str = \"run winter-workspace\\\n    --help\";\n";
+        assert_eq!(program_name_lines("crates/core/src/x.rs", source), [1, 3]);
+    }
+
+    #[test]
+    fn a_format_placeholder_after_the_program_name_is_reported() {
+        let source = "format!(\"run `winter-workspace {env}`\")\n";
+        assert_eq!(program_name_lines("crates/core/src/x.rs", source), [1]);
+    }
+
+    #[test]
+    fn a_command_named_by_the_launcher_form_is_reported() {
+        let topic = "Run `winter workspace setup`.\nA winter workspace.\n";
+        assert_eq!(program_name_lines("crates/core/topics/x.md", topic), [1]);
+
+        let source = "const A: &str = \"run `winter workspace env create {env}`\";\npub const COMMITTED: &str = \"winter workspace\";\n";
+        assert_eq!(program_name_lines("crates/core/src/x.rs", source), [1]);
     }
 
     #[test]

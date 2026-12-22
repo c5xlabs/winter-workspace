@@ -94,6 +94,7 @@ fn exercise(name: &str, implicit: bool, selected: usize, expected: &str) {
         plugins: crate::dashboard::plugins::PluginRegistry::empty(),
         plugin_bindings: Default::default(),
         clock: Clock::new(&host, UtcOffset::UTC),
+        program: "winter-workspace",
     };
     let ports = SharedPorts {
         files: &files,
@@ -106,6 +107,7 @@ fn exercise(name: &str, implicit: bool, selected: usize, expected: &str) {
             threshold: Level::Warning,
             switched: false,
         },
+        program: "winter-workspace",
     };
     let writer = crate::files::MemoryTree::default();
     thread::scope(|scope| {

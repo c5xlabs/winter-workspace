@@ -34,7 +34,11 @@ fn run(
 ) -> (Vec<LintFinding>, String) {
     let programs = programs::pinned(tree);
     let mut err = Vec::new();
-    let mut diagnostics = Diagnostics { err: &mut err, log };
+    let mut diagnostics = Diagnostics {
+        err: &mut err,
+        log,
+        program: "winter-workspace",
+    };
     let limits = FileSizeLimits {
         injected_bytes: limits.0,
         reference_bytes: limits.1,

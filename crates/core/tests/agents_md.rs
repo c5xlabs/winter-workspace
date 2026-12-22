@@ -243,6 +243,32 @@ fn an_import_the_user_wrote_outside_the_block_is_not_repeated() {
 }
 
 #[test]
+fn an_import_inside_a_fenced_block_is_not_an_import() {
+    for mine in [
+        "```markdown\n@AGENTS.winter.md\n```\n",
+        "~~~\n@AGENTS.winter.md\n~~~\n",
+        "```\n@AGENTS.winter.md\n",
+    ] {
+        let alone = format!("{}\n{mine}", current_block());
+        let imported = format!("{}\n{mine}", importing_block());
+
+        assert_eq!(
+            written(IMPORT, &alone),
+            (Placement::Updated, imported),
+            "{mine:?}"
+        );
+    }
+    let after = format!(
+        "{}\n```\nexample\n```\n@AGENTS.winter.md\n",
+        current_block()
+    );
+    assert_eq!(
+        written(IMPORT, &after),
+        (Placement::Unchanged, after.clone())
+    );
+}
+
+#[test]
 fn refresh_with_the_import_still_creates_no_block() {
     for content in ["", "# Mine\n"] {
         let (placement, _) = untouched("AGENTS.md", content.as_bytes(), |root| {

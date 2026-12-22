@@ -881,6 +881,9 @@ mod tests {
             base()
                 .with("/ws/AGENTS.winter.md", b"x")
                 .with("/ws/AGENTS.md", b"See @AGENTS.winter.md\n"),
+            base()
+                .with("/ws/AGENTS.winter.md", b"x")
+                .with("/ws/AGENTS.md", b"```\n@AGENTS.winter.md\n```\n"),
         ] {
             let row = context_row(files).unwrap();
 

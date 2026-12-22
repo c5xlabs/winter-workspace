@@ -116,6 +116,7 @@ pub fn run(
     workspace: &Workspace,
     w: &EnvWorktree<'_>,
     nesting: &Nesting<'_>,
+    program: &'static str,
     sink: &mut dyn FnMut(InitEvent),
 ) -> bool {
     let config = &workspace.config;
@@ -126,6 +127,7 @@ pub fn run(
         identity: config.git_identity.as_ref(),
         projects: &config.project_repositories,
         standalones: &config.standalone_repositories,
+        program,
     };
     let c = checkout::Checkout {
         name: &common.name,

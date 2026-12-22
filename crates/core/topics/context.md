@@ -9,7 +9,9 @@ topic; `%program% context topics` lists every topic with its title. A TOPIC is a
 workspace and no file, so it runs the same in any directory.
 
 Commands in the guidance, help, and messages name the program as it was invoked: the launcher sets
-`WINTER_INVOKED_AS`, as in `winter workspace`, and without it they name the `winter-workspace` executable.
+`WINTER_INVOKED_AS`, as in `winter workspace`, and without it they name the `winter-workspace` executable. Only that
+text follows the name: what a command passes through, such as exported values, diffs, and a child's output, is
+written as it is.
 
 With `--json` the topic is one document: its id, title, text, and the ids it references in order.
 

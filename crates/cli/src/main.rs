@@ -29,8 +29,8 @@ use std::thread::{self, ThreadId};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use winter_workspace_core::{
-    HoldPanics, Homes, Identity, InternalError, Invocation, Naming, ProcessEnv, Termination,
-    TraceSettings, invoked_name, run, settings,
+    HoldPanics, Homes, Identity, InternalError, Invocation, ProcessEnv, Termination, TraceSettings,
+    invoked_name, run, settings,
 };
 
 mod http;
@@ -152,7 +152,7 @@ fn main() -> ExitCode {
             })
         },
         || io::stdout().flush(),
-        &mut Naming::new(io::stderr(), invoked),
+        &mut io::stderr(),
         |error_type, stderr| tracer.finish(error_type, stderr),
     );
     ExitCode::from(code)

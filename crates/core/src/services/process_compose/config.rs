@@ -632,6 +632,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         super::super::declarations::load(&files, Path::new("/ws"), &mut diagnostics)
             .expect("loads")

@@ -253,6 +253,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         let sunk = seen.clone();
         let mut sink = |event: &InitEvent, _: &mut Diagnostics<'_>| {

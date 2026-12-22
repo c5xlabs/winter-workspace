@@ -12,6 +12,7 @@ use crate::context::Context;
 use crate::diagnostics::{self, Diagnostics};
 use crate::history::HistoryError;
 use crate::history::reset::{self, RepoReset, ResetError, ResetEvent, ResetMode, ResetResult};
+use crate::naming;
 use crate::output;
 use crate::pins::repin::RunEnd;
 use crate::ports::Ports;
@@ -120,8 +121,10 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
     let mut diagnostics = Diagnostics {
         err: &mut *cx.err,
         log: cx.log,
+        program: cx.identity.invoked,
     };
     let terminal = cx.out_is_terminal;
+    let program = cx.identity.invoked;
     // The question and the events share stdout, and each borrows it only while it writes.
     let out = RefCell::new(&mut *cx.out);
     let stdin = &mut *cx.stdin;
@@ -145,7 +148,7 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
             ResetEvent::Started { .. } => {}
             ResetEvent::Repo(row) => rows.push((*row).clone()),
             ResetEvent::Completed { .. } => {
-                let text = text(&params, &rows, terminal);
+                let text = text(&params, &rows, terminal, program);
                 for line in &text.stdout {
                     results.line(line)?;
                 }
@@ -242,7 +245,7 @@ struct Text {
 
 /// The text of a run that reported `rows`: none says that nothing matched, and otherwise their table and the
 /// previous commit of each moved worktree stand over what came of the run.
-fn text(params: &Params, rows: &[RepoReset], terminal: bool) -> Text {
+fn text(params: &Params, rows: &[RepoReset], terminal: bool, program: &str) -> Text {
     let mut text = Text::default();
     if rows.is_empty() {
         let line = format!("No worktrees matched: {}", params.typed.join(" "));
@@ -300,7 +303,10 @@ fn text(params: &Params, rows: &[RepoReset], terminal: bool) -> Text {
         None
     };
     match hint {
-        Some(hint) => text.stderr.push(format!("nothing was changed: {hint}")),
+        Some(hint) => text.stderr.push(format!(
+            "nothing was changed: {}",
+            naming::render(hint, program)
+        )),
         None => {
             let verb = if params.dry_run {
                 "would reset"
@@ -417,7 +423,7 @@ mod tests {
 
     #[test]
     fn no_row_says_that_the_typed_patterns_matched_nothing() {
-        let text = text(&params_of(&["a*", "b/c", "main"]), &[], false);
+        let text = text(&params_of(&["a*", "b/c", "main"]), &[], false, "w w");
 
         assert_eq!(text.stdout, ["No worktrees matched: a* b/c"]);
         assert!(text.stderr.is_empty());
@@ -431,11 +437,12 @@ mod tests {
         };
         let params = params_of(&["alpha", "origin/{main}", "--hard"]);
 
-        let done = text(&params, &[moved], false);
+        let done = text(&params, &[moved], false, "w w");
         let planned = text(
             &params_of(&["alpha", "main", "--dry-run"]),
             &[row("api", ResetResult::Reset, "main")],
             false,
+            "w w",
         );
 
         assert_eq!(
@@ -462,7 +469,7 @@ mod tests {
                 .iter()
                 .map(|&result| row("api", result, ""))
                 .collect();
-            let text = text(&params, &rows, false);
+            let text = text(&params, &rows, false, "w w");
             assert!(text.stdout[1].ends_with('—'), "{:?}", text.stdout);
             text.stderr
         };
@@ -473,7 +480,7 @@ mod tests {
         );
         assert_eq!(
             hint(&[ResetResult::RefusedMissingRef, ResetResult::RefusedDirty]),
-            ["nothing was changed: run `%program% fetch`, then try again"]
+            ["nothing was changed: run `w w fetch`, then try again"]
         );
         for lost in [ResetResult::RefusedDirty, ResetResult::RefusedAbandonment] {
             assert_eq!(
@@ -495,7 +502,7 @@ mod tests {
             row("docs", ResetResult::Unattempted, "main"),
         ];
 
-        let text = text(&params_of(&["alpha", "main"]), &rows, false);
+        let text = text(&params_of(&["alpha", "main"]), &rows, false, "w w");
 
         assert_eq!(
             text.stderr,

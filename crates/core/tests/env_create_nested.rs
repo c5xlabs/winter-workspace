@@ -485,6 +485,7 @@ fn a_slice_that_moves_is_reported_before_the_overlay_changes() {
         &workspace,
         &worktree,
         &nesting,
+        "winter-workspace",
         &mut |event| {
             if let InitEvent::RepoAction {
                 action: Action::NestedAllocationMoved,

@@ -235,8 +235,9 @@ pub(crate) fn reconcile_env(
     name: &str,
     sink: &mut InitSink<'_>,
 ) -> RunEnd {
+    let program = diagnostics.program;
     let mut emit = |event: InitEvent| sink(&event, diagnostics);
-    match target(ports, env, workspace, name, &mut emit) {
+    match target(ports, env, workspace, name, program, &mut emit) {
         Ok(success) => RunEnd::Completed { success },
         Err(ending) => RunEnd::Stopped(ending),
     }
@@ -247,12 +248,13 @@ fn target(
     env: &ProcessEnv,
     workspace: &Workspace,
     name: &str,
+    program: &'static str,
     emit: &mut Emit<'_>,
 ) -> Result<bool, Termination> {
     emit(InitEvent::TargetStarted {
         target: name.to_owned(),
     })?;
-    let success = steps(ports, env, workspace, name, emit)?;
+    let success = steps(ports, env, workspace, name, program, emit)?;
     emit(InitEvent::TargetCompleted {
         target: name.to_owned(),
         success,
@@ -268,6 +270,7 @@ fn steps(
     env: &ProcessEnv,
     workspace: &Workspace,
     name: &str,
+    program: &'static str,
     emit: &mut Emit<'_>,
 ) -> Result<bool, Termination> {
     let root = &workspace.root;
@@ -301,6 +304,7 @@ fn steps(
             let message = RepoMessage::SourceCheckoutMissing {
                 name: repo.clone(),
                 path: source,
+                program,
             };
             bootstrap::error(emit, repo, message.to_string())?;
             success = false;
@@ -335,7 +339,7 @@ fn steps(
     let nesting = Nesting::new(ports, env, root);
     success &= bootstrap::schedule(ready.len(), emit, &|index, send| {
         let w = &ready[index];
-        worktree::run(ports, env, workspace, w, &nesting, &mut |event| {
+        worktree::run(ports, env, workspace, w, &nesting, program, &mut |event| {
             // A refused send means the receiver stopped: the run ends with the sink's own failure.
             let _ = send.send(Message::Event(event));
         })
@@ -550,6 +554,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         let mut events = Vec::new();
         let mut released = false;

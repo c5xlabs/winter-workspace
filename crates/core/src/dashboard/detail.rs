@@ -1264,6 +1264,7 @@ mod tests {
             plugins: crate::dashboard::plugins::PluginRegistry::empty(),
             plugin_bindings: Default::default(),
             clock: Clock::new(&host, UtcOffset::UTC),
+            program: "winter-workspace",
         };
         let mut screen =
             StandaloneDetail::for_target("product".into(), Arc::new(launch), TableTarget::Implicit);
@@ -1320,6 +1321,7 @@ mod tests {
             plugins: crate::dashboard::plugins::PluginRegistry::empty(),
             plugin_bindings: Default::default(),
             clock: Clock::new(&host, UtcOffset::UTC),
+            program: "winter-workspace",
         };
         let mut stack: Vec<Box<dyn Screen>> = vec![Box::new(StandaloneDetail::for_target(
             "product".into(),
@@ -1343,6 +1345,7 @@ mod tests {
                     start: Path::new("/ws"),
                     env: &env,
                     log: Log::DEFAULT,
+                    program: "winter-workspace",
                 },
             );
             stack[0].on_action(ActionId("standalone.refresh"), &mut session, &mut work);
@@ -1409,6 +1412,7 @@ mod tests {
             plugins: crate::dashboard::plugins::PluginRegistry::empty(),
             plugin_bindings: Default::default(),
             clock: Clock::new(&host, UtcOffset::UTC),
+            program: "winter-workspace",
         };
         let mut stack: Vec<Box<dyn Screen>> = vec![Box::new(StandaloneDetail::for_target(
             "product".into(),
@@ -1432,6 +1436,7 @@ mod tests {
                     start: Path::new("/ws"),
                     env: &env,
                     log: Log::DEFAULT,
+                    program: "winter-workspace",
                 },
             );
             stack[0].on_tick(Duration::ZERO, &mut session, &mut work);
@@ -1507,6 +1512,7 @@ mod tests {
             plugins: crate::dashboard::plugins::PluginRegistry::empty(),
             plugin_bindings: Default::default(),
             clock: Clock::new(&host, UtcOffset::UTC),
+            program: "winter-workspace",
         };
         let mut screen =
             StandaloneDetail::for_target("product".into(), Arc::new(launch), TableTarget::Implicit);
@@ -1527,6 +1533,7 @@ mod tests {
                     start: Path::new("/ws"),
                     env: &env,
                     log: Log::DEFAULT,
+                    program: "winter-workspace",
                 },
             );
             screen.on_tick(Duration::ZERO, &mut session, &mut work);
@@ -1664,6 +1671,7 @@ mod tests {
             plugins: crate::dashboard::plugins::PluginRegistry::empty(),
             plugin_bindings: Default::default(),
             clock: Clock::new(&host, UtcOffset::UTC),
+            program: "winter-workspace",
         };
         let mut screen =
             StandaloneDetail::for_target("lib".into(), Arc::new(launch), TableTarget::Standalone);
@@ -1693,6 +1701,7 @@ mod tests {
                     start: Path::new("/ws"),
                     env: &env,
                     log: Log::DEFAULT,
+                    program: "winter-workspace",
                 },
             );
             screen.on_tick(Duration::ZERO, &mut session, &mut work);
@@ -1783,6 +1792,7 @@ mod tests {
                 plugins: crate::dashboard::plugins::PluginRegistry::empty(),
                 plugin_bindings: Default::default(),
                 clock: Clock::new(&host, UtcOffset::UTC),
+                program: "winter-workspace",
             };
             let kind = match name {
                 "product" => TableTarget::Implicit,
@@ -1808,6 +1818,7 @@ mod tests {
                         start: Path::new("/ws"),
                         env: &env,
                         log: Log::DEFAULT,
+                        program: "winter-workspace",
                     },
                 );
                 screen.on_tick(Duration::ZERO, &mut session, &mut work);
@@ -1854,6 +1865,7 @@ mod tests {
                 plugins: crate::dashboard::plugins::PluginRegistry::empty(),
                 plugin_bindings: Default::default(),
                 clock: Clock::new(&host, UtcOffset::UTC),
+                program: "winter-workspace",
             };
             let mut screen = StandaloneDetail::for_target(
                 "product".into(),
@@ -1878,6 +1890,7 @@ mod tests {
                         start: Path::new("/ws"),
                         env: &env,
                         log: Log::DEFAULT,
+                        program: "winter-workspace",
                     },
                 );
                 screen.on_tick(Duration::ZERO, &mut session, &mut work);
@@ -1999,6 +2012,7 @@ mod tests {
                 start: Path::new("/ws"),
                 env: &env,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
             "api",
             Path::new(PATH),

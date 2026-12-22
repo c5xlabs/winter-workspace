@@ -11,6 +11,7 @@ use crate::diagnostics::{self, Diagnostics};
 use crate::drift;
 use crate::files::WriteFiles;
 use crate::git::{self, GitFailure};
+use crate::naming;
 use crate::pins::outcome::{PinOutcome, PinResult};
 use crate::pins::repin::{EventSink, PinEvent, RunEnd};
 use crate::pins::{PinError, Ports, selected};
@@ -65,7 +66,7 @@ pub fn freeze(
     }
     let mut success = true;
     for repo in chosen {
-        let outcome = one(&ports, &root, repo, force)?;
+        let outcome = one(&ports, &root, repo, force, diagnostics.program)?;
         success &= outcome.result != PinResult::Refused;
         if let Err(termination) = sink(&PinEvent::Synced(outcome), diagnostics) {
             return Ok(RunEnd::Stopped(termination));
@@ -105,6 +106,7 @@ fn one(
     root: &Path,
     repo: &StandaloneRepository,
     force: bool,
+    program: &str,
 ) -> Result<PinOutcome, PinError> {
     let name = repo.common.name.as_str();
     let outcome = |result, pin_ref: String| PinOutcome {
@@ -120,8 +122,9 @@ fn one(
     let path = standalone_location(root, name, &repo.path);
     if !ports.files.exists(&path) {
         return Ok(refused(format!(
-            "{} is not cloned (run `%program% setup`)",
-            repr(name)
+            "{} is not cloned (run `{}`)",
+            repr(name),
+            naming::render("%program% setup", program)
         )));
     }
     let commit = match git::head(ports.programs, ports.tracer, name, &path) {

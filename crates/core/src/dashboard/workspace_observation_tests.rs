@@ -153,6 +153,7 @@ impl Rig {
             notices: Notices::default(),
             plugin_bindings: Default::default(),
             clock: Clock::new(&self.host, UtcOffset::UTC),
+            program: "winter-workspace",
         }
     }
 }
@@ -269,6 +270,7 @@ fn run(rig: &Rig, body: impl FnOnce(&mut Run<'_, '_>)) {
                     threshold: Level::Warning,
                     switched: false,
                 },
+                program: "winter-workspace",
             },
         );
         body(&mut Run {

@@ -4,6 +4,7 @@ use crate::agents_md::{Conflict, Placement};
 use crate::bootstrap::{CreateError, create};
 use crate::context::Context;
 use crate::diagnostics;
+use crate::naming;
 use crate::output;
 use crate::registry::Registration;
 use crate::termination::{CommandError, Termination};
@@ -27,7 +28,13 @@ fn args(command: clap::Command) -> clap::Command {
 }
 
 fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
-    let created = match create(cx.file_writer, cx.files, cx.cwd, cx.identity.version) {
+    let created = match create(
+        cx.file_writer,
+        cx.files,
+        cx.cwd,
+        cx.identity.version,
+        cx.identity.invoked,
+    ) {
         Ok(created) => created,
         Err(CreateError::Bootstrap(error)) => {
             return Termination::Command(Box::new(CommandError::Bootstrap(error)));
@@ -63,8 +70,12 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
         output::text(
             cx.out,
             &format!(
-                "created {}/.winter/config.toml\nAGENTS.md: {agents_text}\nnext, read `%program% context guide`, or declare repositories with `%program% repo add` and run `%program% setup`\n",
-                created.root.display()
+                "created {}/.winter/config.toml\nAGENTS.md: {agents_text}\n{}",
+                created.root.display(),
+                naming::render(
+                    "next, read `%program% context guide`, or declare repositories with `%program% repo add` and run `%program% setup`\n",
+                    cx.identity.invoked
+                )
             ),
         )
     }

@@ -134,6 +134,7 @@ pub(crate) fn source_sync(
         return Err(refusal(RepoMessage::SourceCheckoutMissing {
             name: repo.to_owned(),
             path: source.to_path_buf(),
+            program: diagnostics.program,
         }));
     }
     check_checkout(ports, repo, source)?;
@@ -597,11 +598,13 @@ fn run(
         .collect();
 
     let log = diagnostics.log;
+    let program = diagnostics.program;
     let work = |task: &Task, told: &mut Diagnostics<'_>| {
         // The handle of a task carries the default log, not that of the invocation.
         let mut diagnostics = Diagnostics {
             err: &mut *told.err,
             log,
+            program,
         };
         match task {
             Task::Project {
@@ -919,6 +922,7 @@ pub(crate) fn pull(
         env,
         root,
         log: diagnostics.log,
+        program: diagnostics.program,
         fallback,
         autostash,
     };
@@ -939,6 +943,8 @@ struct Puller<'a> {
     root: &'a Path,
     /// The log of the invocation, which the handle of a task does not carry.
     log: Log,
+    /// The name the program was invoked as.
+    program: &'static str,
     fallback: Fallback,
     autostash: bool,
 }
@@ -956,6 +962,7 @@ impl Puller<'_> {
             let mut diagnostics = Diagnostics {
                 err: &mut *told.err,
                 log: self.log,
+                program: self.program,
             };
             self.step(&mut diagnostics, task)
         };
@@ -1131,6 +1138,7 @@ impl Puller<'_> {
         };
         // The advance and the integration it calls both report, so they share the one handle.
         let log = diagnostics.log;
+        let program = diagnostics.program;
         let err: &mut dyn Write = &mut *diagnostics.err;
         let shared = RefCell::new(err);
         let checkout = PulledCheckout {
@@ -1138,6 +1146,7 @@ impl Puller<'_> {
             repo: name,
             err: &shared,
             log,
+            program,
         };
         let mut handle = SharedHandle(&shared);
         let advanced = advance(
@@ -1145,6 +1154,7 @@ impl Puller<'_> {
             &mut Diagnostics {
                 err: &mut handle,
                 log,
+                program,
             },
             self.root,
             declared,
@@ -1269,6 +1279,7 @@ struct PulledCheckout<'a, 'e> {
     repo: &'a str,
     err: &'a RefCell<&'e mut dyn Write>,
     log: Log,
+    program: &'static str,
 }
 
 impl IntegrateCheckout for PulledCheckout<'_, '_> {
@@ -1288,6 +1299,7 @@ impl IntegrateCheckout for PulledCheckout<'_, '_> {
         let mut diagnostics = Diagnostics {
             err: &mut handle,
             log: self.log,
+            program: self.program,
         };
         integrate(
             self.ports,

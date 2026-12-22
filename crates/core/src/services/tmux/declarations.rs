@@ -1562,6 +1562,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         let answer = load(files, Path::new("/ws"), &mut diagnostics);
         (answer, String::from_utf8(err).expect("UTF-8"))

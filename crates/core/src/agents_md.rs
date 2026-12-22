@@ -67,9 +67,24 @@ pub fn refresh(writer: &dyn WriteFiles, root: &Path, import: bool) -> io::Result
     write_block(writer, root, Missing::Leave, import)
 }
 
-/// Whether a line of `content`, trimmed, is [`CONTEXT_IMPORT`].
+/// Whether a line of `content` outside a fenced code block, trimmed, is [`CONTEXT_IMPORT`]. A fence opens on a line
+/// that begins with three backticks or tildes and closes on the next line that begins with the same three; a fence
+/// left open runs to the end.
 pub(crate) fn imports_context(content: &str) -> bool {
-    content.lines().any(|line| line.trim() == CONTEXT_IMPORT)
+    let mut fence: Option<&str> = None;
+    for line in content.lines() {
+        let trimmed = line.trim();
+        let opens = ["```", "~~~"]
+            .into_iter()
+            .find(|marker| trimmed.starts_with(marker));
+        match (fence, opens) {
+            (None, Some(marker)) => fence = Some(marker),
+            (Some(open), Some(marker)) if open == marker => fence = None,
+            (None, None) if trimmed == CONTEXT_IMPORT => return true,
+            _ => {}
+        }
+    }
+    false
 }
 
 fn write_block(

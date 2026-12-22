@@ -134,6 +134,7 @@ impl Rig {
             plugins: crate::dashboard::plugins::PluginRegistry::empty(),
             plugin_bindings: Default::default(),
             clock: Clock::new(&self.host, UtcOffset::from_hms(5, 30, 0).expect("offset")),
+            program: "winter-workspace",
         }
     }
 
@@ -149,6 +150,7 @@ impl Rig {
                 threshold: Level::Warning,
                 switched: false,
             },
+            program: "winter-workspace",
         }
     }
 }

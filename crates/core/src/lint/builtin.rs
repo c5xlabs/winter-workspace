@@ -78,6 +78,7 @@ pub fn required_services(
             let mut quiet = Diagnostics {
                 err: &mut sink,
                 log: diagnostics.log,
+                program: diagnostics.program,
             };
             let index = services::declared_index(ports, &mut quiet, &active, ReadDeclared::Always);
             for entry in &index.entries {

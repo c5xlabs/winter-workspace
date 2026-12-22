@@ -15,6 +15,7 @@ use crate::env_name::{self, Reserved};
 use crate::env_selection::{EnvRule, ReachError, reach};
 use crate::files::ReadFiles;
 use crate::locations;
+use crate::naming::{self, PROGRAM};
 use crate::pattern_match::{fnmatchcase, is_glob};
 use crate::termination::{EnvNameError, InternalError, SelectionError};
 use crate::workspace_files::{location, standalone_location};
@@ -215,7 +216,10 @@ pub(crate) fn warn_if_missing(
     path: &Path,
 ) -> Option<Missing> {
     let why = absence(files, path)?;
-    let fix = format!("%program% env create {env}");
+    let fix = format!(
+        "{} env create {env}",
+        naming::render(PROGRAM, diagnostics.program)
+    );
     warn(diagnostics, &format!("{env}/{repo}"), why, &fix);
     Some(why)
 }
@@ -238,7 +242,8 @@ pub fn standalones(
         match absence(files, &path) {
             Some(why) => {
                 let label = format!("standalone/{name}");
-                warn(diagnostics, &label, why, "%program% setup");
+                let fix = naming::render("%program% setup", diagnostics.program);
+                warn(diagnostics, &label, why, &fix);
                 missing.push((name.clone(), why));
             }
             None => present.push((name.clone(), path)),
@@ -351,6 +356,7 @@ mod tests {
             &mut Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
             Path::new("/ws"),
             &config(),
@@ -571,7 +577,7 @@ mod tests {
         assert_eq!(
             warnings,
             "warning: alpha/api — not a git repository\n\
-             warning: alpha/inner — missing on disk (run `%program% env create alpha`)\n"
+             warning: alpha/inner — missing on disk (run `winter-workspace env create alpha`)\n"
         );
     }
 

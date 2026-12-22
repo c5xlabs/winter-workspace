@@ -571,6 +571,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: debug_log(),
+            program: "winter-workspace",
         };
         let names: Vec<String> = names.iter().map(|name| (*name).to_owned()).collect();
         report_env(&ports, &mut diagnostics, Path::new("/ws"), &names);
@@ -689,6 +690,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: debug_log(),
+            program: "winter-workspace",
         };
         let resolved = changed(
             &ports,

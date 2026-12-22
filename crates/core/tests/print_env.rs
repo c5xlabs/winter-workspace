@@ -90,6 +90,7 @@ fn run(tree: &TempTree, scope: &str, resolve: bool) -> Result<ScopeEnv, EnvComma
         &mut Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         },
     );
     assert!(err.is_empty(), "{err:?}");

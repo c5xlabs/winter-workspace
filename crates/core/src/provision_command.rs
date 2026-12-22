@@ -19,6 +19,7 @@ pub(crate) fn run(cx: &mut Context<'_>, request: &Request, json: bool) -> Termin
     let mut diagnostics = Diagnostics {
         err: &mut *cx.err,
         log: cx.log,
+        program: cx.identity.invoked,
     };
     let mut results = output::Results::new(&mut *cx.out);
     let mut sink = |event: &ProvisionEvent, diagnostics: &mut Diagnostics<'_>| {

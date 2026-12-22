@@ -259,6 +259,7 @@ mod tests {
             &mut Diagnostics {
                 err: &mut Vec::new(),
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
         )
         .unwrap();

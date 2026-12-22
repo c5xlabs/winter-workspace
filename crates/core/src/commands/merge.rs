@@ -150,6 +150,7 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
     let mut diagnostics = Diagnostics {
         err: &mut *cx.err,
         log: cx.log,
+        program: cx.identity.invoked,
     };
     let terminal = cx.out_is_terminal;
     let mut results = output::Results::new(&mut *cx.out);
