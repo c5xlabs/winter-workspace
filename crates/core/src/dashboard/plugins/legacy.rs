@@ -12,7 +12,7 @@ use crate::files::ReadFiles;
 use super::PluginSource;
 
 /// The topic that says how to replace each legacy case.
-pub const MIGRATION_GUIDE: &str = "winter-workspace context dashboard";
+pub const MIGRATION_GUIDE: &str = "the `dashboard` context topic";
 
 const LEGACY_FILE: &str = "plugin.py";
 const PREFIX: &str = "plugin.";

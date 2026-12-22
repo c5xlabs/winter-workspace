@@ -40,7 +40,7 @@ pub use crate::init_events::{Action, Emit, InitEvent};
 /// A rule of workspace creation, reconciliation, or pruning that the invocation violates.
 #[derive(Debug, thiserror::Error)]
 pub enum BootstrapError {
-    #[error("{} already exists; run `winter-workspace setup` to reconcile it", .path.display())]
+    #[error("{} already exists; run `%program% setup` to reconcile it", .path.display())]
     AlreadyInitialized { path: PathBuf },
     #[error("`prune --json` needs `--force` or `--dry-run`")]
     JsonNeedsForce,

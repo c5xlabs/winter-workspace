@@ -140,6 +140,23 @@ fn the_library_sources_name_nothing_forbidden_and_hold_no_mod_file() {
 }
 
 #[test]
+fn topics_and_messages_name_commands_by_the_program_token() {
+    let root = repository_root();
+    let mut violations = Vec::new();
+    for directory in [LIBRARY_SOURCES, BINARY_SOURCES, "crates/core/topics"] {
+        let files = files_below(&root.join(directory));
+        assert!(!files.is_empty(), "{directory} holds no file");
+        for path in files {
+            let file = path.strip_prefix(&root).unwrap().to_str().unwrap();
+            let source = String::from_utf8_lossy(&std::fs::read(&path).unwrap()).into_owned();
+            violations.extend(architecture::program_names(file, &source));
+        }
+    }
+
+    assert_none("program names", &violations);
+}
+
+#[test]
 fn the_binary_sources_start_wait_on_and_signal_no_child() {
     let root = repository_root();
     let files = files_below(&root.join(BINARY_SOURCES));

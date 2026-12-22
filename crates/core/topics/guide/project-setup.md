@@ -13,7 +13,7 @@ confirm the findings with the user, or ask the questions below one at a time.
 ## Where each need goes
 
 1. **Dependencies:** how are they installed in each repository? A single command that is safe to repeat goes in that
-   repository's `cmd` list in `.winter/config.toml`. `winter-workspace setup` runs it every time. A step that branches
+   repository's `cmd` list in `.winter/config.toml`. `%program% setup` runs it every time. A step that branches
    or depends on the machine goes in the document. Do not invent a script to force a step into `cmd`; say what the user
    must do by hand.
 2. **Environment files:** which files and variables does the project need, and which values are secrets or differ
@@ -37,5 +37,5 @@ git_excludes = [".env.local"]
 Number the steps and give exact commands. Do not repeat what `cmd` or `git_excludes` already does, and do not write
 secrets into it. Write each sentence or paragraph on one line, so a later edit changes only that line.
 
-Then apply configuration changes with `winter-workspace setup`, and return to
-`winter-workspace context guide/walkthrough` for any step left.
+Then apply configuration changes with `%program% setup`, and return to
+`%program% context guide/walkthrough` for any step left.

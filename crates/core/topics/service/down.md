@@ -3,7 +3,7 @@ id: service/down
 title: Stop services
 ---
 
-`winter-workspace service down PATTERNS...` stops the services the patterns select. `service stop` is the same command.
+`%program% service down PATTERNS...` stops the services the patterns select. `service stop` is the same command.
 
 ## Patterns
 

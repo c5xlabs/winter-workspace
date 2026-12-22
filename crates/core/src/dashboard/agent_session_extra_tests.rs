@@ -219,9 +219,9 @@ fn extension_and_copy_changes_are_observed_on_refresh_and_reopen() {
     assert!(rig.files.writes().is_empty());
 }
 
-const STARTED: &str = "Running winter-workspace setup…";
-const COMPLETE: &str = "winter-workspace setup complete";
-const BUSY: &str = "winter-workspace setup is still running";
+const STARTED: &str = "Running workspace setup…";
+const COMPLETE: &str = "workspace setup complete";
+const BUSY: &str = "workspace setup is still running";
 const CONFIG_PATH: &str = "/ws/.winter/config.toml";
 
 fn init_rig() -> Rig {

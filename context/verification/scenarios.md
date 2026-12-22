@@ -70,6 +70,8 @@ What a reader would not guess:
 - Every path is relative and stays in the tree; no argument or `env` value starts with `/`, so name a path through
   `<ROOT>`. A step's `env` adds variables and replaces none of the pinned environment. Breaking any of this makes the
   scenario malformed and nothing runs.
+- The pinned environment has no `WINTER_INVOKED_AS`, so a record names commands as `winter-workspace …`; the executable
+  tests own the invoked name.
 - A `[[stub]]` call leaves `calls/<nnn>.json`, numbered in start order within the step, with the program, argv, cwd, and
   the declared `env` variables that were set. Its stdin is stored but never compared.
 - A step's `PATH` holds no `winter-workspace`, so a nested call that gets past its refusal fails to start and can look

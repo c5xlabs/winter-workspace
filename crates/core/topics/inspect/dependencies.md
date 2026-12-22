@@ -3,7 +3,7 @@ id: inspect/dependencies
 title: Print the module dependency graph
 ---
 
-`winter-workspace inspect dependencies` prints the module dependency graph: each extension of the workspace that declares a
+`%program% inspect dependencies` prints the module dependency graph: each extension of the workspace that declares a
 `winter-ext.toml`, with the module names its `requires` lists. It reads the workspace and writes nothing.
 
 Modules are sorted by name, bytewise. Each line is `<name> → <requires>`, the requires joined by `, ` as the manifest

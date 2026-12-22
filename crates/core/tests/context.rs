@@ -1,6 +1,6 @@
 //! `context`: one topic of the compiled guidance, printed without a workspace.
 
-use winter_workspace_core::{CommandError, ContextError, Termination, eager_text};
+use winter_workspace_core::{CommandError, ContextError, Termination, safety_text};
 use winter_workspace_test_support::{TempTree, WorkspaceBuilder, snapshot};
 
 #[path = "support/in_process.rs"]
@@ -25,7 +25,7 @@ fn no_topic_prints_the_title_of_the_root_a_blank_line_and_the_served_text() {
     let body = stdout
         .strip_prefix("Workspace guidance\n\n")
         .expect("the title of root, then a blank line");
-    assert!(body.starts_with(eager_text()), "{body}");
+    assert!(body.starts_with(&safety_text("winter-workspace")), "{body}");
     assert!(body.ends_with('\n') && !body.ends_with("\n\n"));
 }
 
@@ -59,7 +59,10 @@ fn a_text_that_ends_with_a_line_break_is_followed_by_no_second_one() {
 
     assert_eq!(
         stdout,
-        format!("Workspace safety rules\n\n{}", eager_text())
+        format!(
+            "Workspace safety rules\n\n{}",
+            safety_text("winter-workspace")
+        )
     );
     assert!(!stdout.ends_with("\n\n"));
 }
@@ -166,7 +169,7 @@ fn json_is_one_document_whose_text_is_the_served_text_and_whose_next_is_the_refe
 
     assert_eq!(document["id"], "safety");
     assert_eq!(document["title"], "Workspace safety rules");
-    assert_eq!(document["text"], eager_text());
+    assert_eq!(document["text"], safety_text("winter-workspace"));
     assert_eq!(document["next"], serde_json::json!(["root", "topics"]));
 
     let root = InProcess::new(&["context", "--json"])
@@ -223,10 +226,7 @@ fn an_unknown_topic_ends_as_a_context_error_with_nothing_on_stdout() {
             let message =
                 CommandError::Context(ContextError::UnknownTopic { id: named }).to_string();
             assert!(message.contains(&format!("{id:?}")), "{message}");
-            assert!(
-                message.contains("`winter-workspace context topics`"),
-                "{message}"
-            );
+            assert!(message.contains("`%program% context topics`"), "{message}");
         }
     }
 }

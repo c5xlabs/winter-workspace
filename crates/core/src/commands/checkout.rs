@@ -268,13 +268,13 @@ fn hint(report: &CheckoutReport, terminal: bool) -> String {
             "origin/{} doesn't resolve in any repo. Run {} first if the branch exists on the remote, or \
              re-run with {} to start it from each repo's origin/<main-branch>.",
             report.feature_branch,
-            bold("winter-workspace fetch"),
+            bold("%program% fetch"),
             bold("--new"),
         )
     } else if any(CheckoutResult::RefusedMissingRef) {
         format!(
             "Some repos have no local ref to reset to — run {} first.",
-            bold("winter-workspace fetch")
+            bold("%program% fetch")
         )
     } else {
         format!("Re-run with {} to bypass.", bold("--force"))
@@ -476,13 +476,13 @@ mod tests {
              api   refused-unknown-branch\n\
              web   refused-unknown-branch\n\
              \n✗ alpha not checked out — refused (no changes made). origin/feat/x doesn't resolve in any \
-             repo. Run winter-workspace fetch first if the branch exists on the remote, or re-run with --new to \
+             repo. Run %program% fetch first if the branch exists on the remote, or re-run with --new to \
              start it from each repo's origin/<main-branch>.\n"
         );
         assert!(
             text(&missing, false).ends_with(
                 "\n✗ alpha not checked out — refused (no changes made). Some repos have no local ref to \
-                 reset to — run winter-workspace fetch first.\n"
+                 reset to — run %program% fetch first.\n"
             ),
             "{}",
             text(&missing, false)

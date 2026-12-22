@@ -3,9 +3,9 @@ id: merge
 title: Merge a ref into matched worktrees and standalones
 ---
 
-`winter-workspace merge TARGET... REF` merges one ref into each matched worktree. The ref is the last positional
-argument, for example `winter-workspace merge alpha 'origin/{main}'`. It uses local refs only. Fetch first to merge
-what is on `origin` now; see `winter-workspace context fetch`.
+`%program% merge TARGET... REF` merges one ref into each matched worktree. The ref is the last positional
+argument, for example `%program% merge alpha 'origin/{main}'`. It uses local refs only. Fetch first to merge
+what is on `origin` now; see `%program% context fetch`.
 
 ## The ref
 
@@ -35,8 +35,8 @@ the merge and puts them back after it; when they cannot be put back, they stay i
 Pinned worktrees are merged like the others. `--exclude-pinned` leaves them out and reports each as skipped, and
 `--only-pinned` merges into them alone. The two cannot be given together.
 
-`winter-workspace merge --standalone REF` merges into the standalone repositories and takes just the ref and
-neither pinned option. `winter-workspace merge --all TARGET... REF` does the matched worktrees and the
+`%program% merge --standalone REF` merges into the standalone repositories and takes just the ref and
+neither pinned option. `%program% merge --all TARGET... REF` does the matched worktrees and the
 standalones. A standalone whose `ref` is a tag or a commit is held: nothing is merged into it. One whose `ref` is a
 branch is merged like any other, and `.winter/config.lock` is not written. A standalone whose `ref` names nothing fails.
 

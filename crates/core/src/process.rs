@@ -11,6 +11,7 @@ use crate::dashboard::terminal::OpenTerminal;
 use crate::diagnostics::{self, Record};
 use crate::files::{OsFiles, OsLogFiles, OsProviderHost};
 use crate::logging::Level;
+use crate::naming::Naming;
 use crate::output;
 use crate::parse::{self, Outcome, Parsed, Stage};
 use crate::programs::OsPrograms;
@@ -21,8 +22,10 @@ use crate::trace::{CommandTracer, TraceLog};
 
 /// The name and version the binary reports.
 pub struct Identity {
-    /// The program name; never derived from the first process argument.
+    /// The program name, which the version line reports; never derived from the first process argument.
     pub program: &'static str,
+    /// The name the program was invoked as, which usage lines, help, guidance, and messages name commands by.
+    pub invoked: &'static str,
     /// The version of the binary package.
     pub version: &'static str,
 }
@@ -258,6 +261,10 @@ pub(crate) fn run_with(entries: &[Entry], invocation: Invocation<'_>) -> Termina
             Some((invoked, options, log))
         }
     };
+    // Guidance and messages name the program by a token, replaced with the invoked name on both streams.
+    let mut stdout = Naming::new(stdout, identity.invoked);
+    let mut stderr = Naming::new(stderr, identity.invoked);
+    let (stdout, stderr): (&mut dyn Write, &mut dyn Write) = (&mut stdout, &mut stderr);
     match outcome {
         Outcome::Help(text) => output::text(stdout, &text),
         Outcome::Version(line) => output::line(stdout, &line),
@@ -325,6 +332,7 @@ pub(crate) fn run_in_memory(entries: &[Entry], args: &[&str]) -> (Termination, S
             env: ProcessEnv::from_vars([]),
             identity: Identity {
                 program: "winter-workspace",
+                invoked: "winter-workspace",
                 version: "0.1.0",
             },
             executable: PathBuf::from("/opt/winter/bin/winter-workspace"),
@@ -643,6 +651,7 @@ mod tests {
                 env: ProcessEnv::from_vars([]),
                 identity: Identity {
                     program: "winter-workspace",
+                    invoked: "winter-workspace",
                     version: "0.1.0",
                 },
                 executable: PathBuf::from("/opt/winter/bin/winter-workspace"),
@@ -722,6 +731,7 @@ mod tests {
                 env: ProcessEnv::from_vars([]),
                 identity: Identity {
                     program: "winter-workspace",
+                    invoked: "winter-workspace",
                     version: "0.1.0",
                 },
                 executable: PathBuf::from("/opt/winter/bin/winter-workspace"),
@@ -789,6 +799,7 @@ mod tests {
                 env: ProcessEnv::from_vars([]),
                 identity: Identity {
                     program: "winter-workspace",
+                    invoked: "winter-workspace",
                     version: "0.1.0",
                 },
                 executable: PathBuf::from("/opt/winter/bin/winter-workspace"),
@@ -841,6 +852,7 @@ mod tests {
                 env: ProcessEnv::from_vars([]),
                 identity: Identity {
                     program: "winter-workspace",
+                    invoked: "winter-workspace",
                     version: "0.1.0",
                 },
                 executable: PathBuf::from("/opt/other/winter-workspace"),
@@ -888,6 +900,7 @@ mod tests {
                     env: ProcessEnv::from_vars([]),
                     identity: Identity {
                         program: "winter-workspace",
+                        invoked: "winter-workspace",
                         version: "0.1.0",
                     },
                     executable: PathBuf::from("/opt/winter/bin/winter-workspace"),

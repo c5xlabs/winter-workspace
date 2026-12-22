@@ -63,7 +63,7 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
         output::text(
             cx.out,
             &format!(
-                "created {}/.winter/config.toml\nAGENTS.md: {agents_text}\nnext, read `winter-workspace context guide`, or declare repositories with `winter-workspace repo add` and run `winter-workspace setup`\n",
+                "created {}/.winter/config.toml\nAGENTS.md: {agents_text}\nnext, read `%program% context guide`, or declare repositories with `%program% repo add` and run `%program% setup`\n",
                 created.root.display()
             ),
         )

@@ -6,7 +6,7 @@ use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 use winter_workspace_core::{
-    CONTEXT_IMPORT, Conflict, OsFiles, Placement, SAFETY_BLOCK, eager_text, place, refresh,
+    CONTEXT_IMPORT, Conflict, OsFiles, Placement, SAFETY_BLOCK, place, refresh, safety_text,
 };
 use winter_workspace_test_support::TempTree;
 
@@ -20,7 +20,7 @@ const REFRESH: Entry = |files, root| refresh(files, root, false);
 const IMPORT: Entry = |files, root| refresh(files, root, true);
 
 fn current_block() -> String {
-    format!("{BEGIN}\n{}{END}\n", eager_text())
+    format!("{BEGIN}\n{}{END}\n", safety_text("winter workspace"))
 }
 
 /// A tree whose workspace holds `name` with `content`.
@@ -64,7 +64,7 @@ fn the_block_is_named_and_its_body_is_the_eager_text_line_for_line() {
     assert_eq!(lines.last(), Some(&END));
     assert_eq!(
         lines[1..lines.len() - 1],
-        eager_text().lines().collect::<Vec<_>>()
+        safety_text("winter workspace").lines().collect::<Vec<_>>()
     );
 }
 
@@ -186,7 +186,10 @@ fn refresh_leaves_a_file_without_the_begin_marker_line() {
 
 /// The block holding the eager text and then the import of `AGENTS.winter.md`.
 fn importing_block() -> String {
-    format!("{BEGIN}\n{}\n{CONTEXT_IMPORT}\n{END}\n", eager_text())
+    format!(
+        "{BEGIN}\n{}\n{CONTEXT_IMPORT}\n{END}\n",
+        safety_text("winter workspace")
+    )
 }
 
 #[test]

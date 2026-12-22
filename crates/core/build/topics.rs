@@ -29,7 +29,7 @@ const ROOT_LINES: usize = 80;
 
 /// The code-span text that requests a topic: alone it requests `root`, followed by a space and an id it requests
 /// that topic.
-const REQUEST: &str = "winter-workspace context";
+const REQUEST: &str = "%program% context";
 
 /// One topic of the compiled map.
 #[derive(Debug, PartialEq, Eq)]
@@ -604,10 +604,7 @@ mod tests {
 
     #[test]
     fn a_reference_to_an_id_no_topic_has_is_refused() {
-        let error = refused(&with_root(
-            "\nSee `winter-workspace context env/show`.\n",
-            &[],
-        ));
+        let error = refused(&with_root("\nSee `%program% context env/show`.\n", &[]));
 
         assert_eq!(
             error,
@@ -622,7 +619,7 @@ mod tests {
     #[test]
     fn an_unresolved_reference_in_safety_names_the_safety_file() {
         let mut files = minimal();
-        files[1].1 = source("safety", "\n`winter-workspace context nowhere`\n");
+        files[1].1 = source("safety", "\n`%program% context nowhere`\n");
 
         assert_eq!(
             refused(&files),
@@ -650,7 +647,7 @@ mod tests {
     #[test]
     fn a_topic_that_only_the_generated_listing_names_is_unreached() {
         let files = with_root(
-            "\nSee `winter-workspace context topics`.\n",
+            "\nSee `%program% context topics`.\n",
             &[("lonely.md", source("lonely", ""))],
         );
 
@@ -660,9 +657,9 @@ mod tests {
     #[test]
     fn a_topic_reached_through_another_topic_is_accepted() {
         let files = with_root(
-            "\n`winter-workspace context a`\n",
+            "\n`%program% context a`\n",
             &[
-                ("a.md", source("a", "\n`winter-workspace context b/c`\n")),
+                ("a.md", source("a", "\n`%program% context b/c`\n")),
                 ("deep/b.md", source("b/c", "\nEnd.\n")),
             ],
         );
@@ -673,7 +670,7 @@ mod tests {
     #[test]
     fn a_topic_that_only_safety_references_is_reached_through_root() {
         let mut files = with(&[("a.md", source("a", ""))]);
-        files[1].1 = source("safety", "\n`winter-workspace context a`\n");
+        files[1].1 = source("safety", "\n`%program% context a`\n");
 
         assert!(compiled(&files).is_ok());
     }
@@ -681,8 +678,8 @@ mod tests {
     #[test]
     fn a_span_with_text_after_the_id_is_refused() {
         for span in [
-            "winter-workspace context env/show --json",
-            "winter-workspace context env/show\t--json",
+            "%program% context env/show --json",
+            "%program% context env/show\t--json",
         ] {
             let files = with_root(
                 &format!("\n`{span}`\n"),
@@ -747,24 +744,21 @@ mod tests {
 
     #[test]
     fn the_bare_request_names_root_and_a_request_with_an_id_names_it() {
-        assert_eq!(links("`winter-workspace context`"), [link("root")]);
-        assert_eq!(
-            links("`winter-workspace context env/show`"),
-            [link("env/show")]
-        );
-        assert_eq!(links("`winter-workspace context topics`"), [link("topics")]);
+        assert_eq!(links("`%program% context`"), [link("root")]);
+        assert_eq!(links("`%program% context env/show`"), [link("env/show")]);
+        assert_eq!(links("`%program% context topics`"), [link("topics")]);
     }
 
     #[test]
     fn a_span_whose_rest_is_no_id_names_nothing() {
         for text in [
-            "`winter-workspace context <topic>`",
-            "`winter-workspace context <group>/<command>`",
-            "`winter-workspace context env/<cmd>`",
-            "`winter-workspace contexts`",
-            "`winter-workspace context  x`",
-            "`winter-workspace env show workspace`",
-            "winter-workspace context env/show",
+            "`%program% context <topic>`",
+            "`%program% context <group>/<command>`",
+            "`%program% context env/<cmd>`",
+            "`%program% contexts`",
+            "`%program% context  x`",
+            "`%program% env show workspace`",
+            "%program% context env/show",
         ] {
             assert_eq!(links(text), [], "{text}");
         }
@@ -772,9 +766,8 @@ mod tests {
 
     #[test]
     fn a_span_inside_a_code_block_names_nothing() {
-        let fenced =
-            "```\n`winter-workspace context env/show`\nwinter-workspace context env/show\n```\n";
-        let indented = "text\n\n    `winter-workspace context env/show`\n";
+        let fenced = "```\n`%program% context env/show`\n%program% context env/show\n```\n";
+        let indented = "text\n\n    `%program% context env/show`\n";
 
         assert_eq!(links(fenced), []);
         assert_eq!(links(indented), []);
@@ -783,7 +776,7 @@ mod tests {
     #[test]
     fn repeats_and_the_own_id_are_left_out_of_next_in_order_of_first_reference() {
         let spans = links(
-            "`winter-workspace context b` `winter-workspace context a` `winter-workspace context b` `winter-workspace context me` `winter-workspace context`",
+            "`%program% context b` `%program% context a` `%program% context b` `%program% context me` `%program% context`",
         );
 
         assert_eq!(next_of(&spans, "me"), ["b", "a", "root"]);
@@ -792,7 +785,7 @@ mod tests {
     #[test]
     fn next_of_a_compiled_topic_keeps_the_order_of_first_reference() {
         let files = with_root(
-            "\n`winter-workspace context z` `winter-workspace context a` `winter-workspace context z`\n",
+            "\n`%program% context z` `%program% context a` `%program% context z`\n",
             &[("z.md", source("z", "")), ("a.md", source("a", ""))],
         );
 
@@ -816,7 +809,7 @@ mod tests {
         let mut files = minimal();
         files[1].1 = source(
             "safety",
-            "\n`winter-workspace context topics` `winter-workspace context`\n",
+            "\n`%program% context topics` `%program% context`\n",
         );
 
         let topics = compiled(&files).unwrap();
@@ -839,7 +832,7 @@ mod tests {
     #[test]
     fn the_listing_holds_one_line_per_topic_in_byte_order_with_a_dash_before_a_slash() {
         let files = with_root(
-            "\n`winter-workspace context env/show` `winter-workspace context env-x`\n",
+            "\n`%program% context env/show` `%program% context env-x`\n",
             &[
                 ("env/show.md", source("env/show", "")),
                 ("env-x.md", source("env-x", "")),
@@ -853,11 +846,11 @@ mod tests {
         assert_eq!(
             listing.text,
             concat!(
-                "- `winter-workspace context env-x` — Title of env-x\n",
-                "- `winter-workspace context env/show` — Title of env/show\n",
-                "- `winter-workspace context root` — Title of root\n",
-                "- `winter-workspace context safety` — Title of safety\n",
-                "- `winter-workspace context topics` — Workspace topics\n",
+                "- `%program% context env-x` — Title of env-x\n",
+                "- `%program% context env/show` — Title of env/show\n",
+                "- `%program% context root` — Title of root\n",
+                "- `%program% context safety` — Title of safety\n",
+                "- `%program% context topics` — Workspace topics\n",
             )
         );
         assert_eq!(listing.next, ["env-x", "env/show", "root", "safety"]);
@@ -869,7 +862,7 @@ mod tests {
     fn the_input_order_does_not_change_the_map() {
         let files = with(&[("a.md", source("a", "")), ("b.md", source("b", ""))]);
         let mut files = with_root(
-            "\n`winter-workspace context a` `winter-workspace context b`\n",
+            "\n`%program% context a` `%program% context b`\n",
             &files[2..],
         );
         let forward = compiled(&files).unwrap();
@@ -904,7 +897,7 @@ mod tests {
     #[test]
     fn a_title_travels_to_the_generated_source() {
         let mut files = with_root(
-            "\n`winter-workspace context probe/x`\n",
+            "\n`%program% context probe/x`\n",
             &[("probe/x.md", source("probe/x", ""))],
         );
         let before = generate(&compiled(&files).unwrap());

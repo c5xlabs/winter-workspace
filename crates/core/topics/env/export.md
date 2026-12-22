@@ -3,13 +3,13 @@ id: env/export
 title: Scope environment variables
 ---
 
-`winter-workspace env export SCOPE` prints one scope's variables as POSIX-shell `export KEY=value` lines; add `--resolve` to
+`%program% env export SCOPE` prints one scope's variables as POSIX-shell `export KEY=value` lines; add `--resolve` to
 run value lookups.
 Values are shell-quoted, including empty values, quotes, and newlines. No heading or other result accompanies them.
 Check the command's exit status before evaluating its output:
 
 ```sh
-if scope_env="$(winter-workspace env export alpha)"; then
+if scope_env="$(%program% env export alpha)"; then
     eval "$scope_env"
 fi
 ```

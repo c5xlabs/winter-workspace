@@ -738,7 +738,7 @@ fn managed_agents(import: bool, rest: &str) -> String {
     let import = if import { "\n@AGENTS.winter.md\n" } else { "" };
     format!(
         "<!-- >>> winter-workspace/safety (managed by winter) -->\n{}{import}<!-- <<< winter-workspace/safety -->\n\n{rest}",
-        winter_workspace_core::eager_text()
+        winter_workspace_core::safety_text("winter workspace")
     )
 }
 
@@ -1620,4 +1620,40 @@ fn an_agents_dir_that_is_no_string_is_one_warning_record_naming_the_extension() 
         "{}",
         ended.stdout
     );
+}
+
+#[test]
+fn setup_refreshes_a_safety_block_that_names_the_executable_to_the_launcher_form_once() {
+    let tree = context_fixture("");
+    let executable_form = format!(
+        "<!-- >>> winter-workspace/safety (managed by winter) -->\n{}<!-- <<< winter-workspace/safety -->\n\nuser rules\n",
+        winter_workspace_core::safety_text("winter-workspace")
+    );
+    write(&tree, "AGENTS.md", &executable_form);
+
+    let first = run(&tree, true);
+    first.assert_success("first run");
+    assert!(
+        first
+            .events(0, "first run")
+            .iter()
+            .any(|e| e["action"] == "agents_md_updated")
+    );
+    let refreshed = read(&tree, "AGENTS.md");
+    assert_eq!(refreshed, managed_agents(false, "user rules\n"));
+    assert!(
+        refreshed.contains("`winter workspace env create <env>`"),
+        "{refreshed}"
+    );
+    assert!(!refreshed.contains("winter-workspace "), "{refreshed}");
+
+    let repeat = run(&tree, true);
+    repeat.assert_success("repeat");
+    assert!(
+        !repeat
+            .events(0, "repeat")
+            .iter()
+            .any(|e| e["action"] == "agents_md_updated")
+    );
+    assert_eq!(read(&tree, "AGENTS.md"), refreshed);
 }

@@ -3,7 +3,7 @@ id: inspect/path
 title: Artifact directories
 ---
 
-`winter-workspace inspect path KIND` prints the directory for an artifact kind as one line. KIND starts with an ASCII
+`%program% inspect path KIND` prints the directory for an artifact kind as one line. KIND starts with an ASCII
 letter or digit and contains only ASCII letters, digits, `.`, `_`, and `-`; it is a single name, not a path.
 Invalid kinds and configuration errors exit 1 with a diagnostic on stderr and no stdout.
 

@@ -3,7 +3,7 @@ id: provision
 title: Provision feature envs
 ---
 
-`winter-workspace provision <PATTERNS>...` installs the dependencies, creates the resources, and loads the data of
+`%program% provision <PATTERNS>...` installs the dependencies, creates the resources, and loads the data of
 each feature env the patterns select, with the commands the `[provision]` table of the workspace configuration
 declares. A pattern is a feature env name or a glob, and holds no `/`. Provision a feature env before you run it.
 
@@ -55,8 +55,8 @@ also stops what comes after. Nothing a handler did is undone. Ctrl-C waits for t
 reports what was not attempted, and ends with the notice `aborted`, exit code 1. Under `--dry-run` it ends the command
 at once.
 
-To provision a feature environment named `clean`, use `winter-workspace provision -- clean`. The `--` passes `clean`
+To provision a feature environment named `clean`, use `%program% provision -- clean`. The `--` passes `clean`
 as an environment name rather than selecting the cleanup subcommand.
 
-Read `winter-workspace context provision/clean` for running handlers' declared clean commands, and
-`winter-workspace context safety` before you use `--destroy` or `--reset`.
+Read `%program% context provision/clean` for running handlers' declared clean commands, and
+`%program% context safety` before you use `--destroy` or `--reset`.

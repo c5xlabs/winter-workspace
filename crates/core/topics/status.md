@@ -3,7 +3,7 @@ id: status
 title: The git state of worktrees, source checkouts, and standalones
 ---
 
-`winter-workspace status [PATTERNS...]` shows the git state of the workspace: each environment's worktrees, the
+`%program% status [PATTERNS...]` shows the git state of the workspace: each environment's worktrees, the
 project source checkouts under `projects/`, the standalone repositories, and the drift and orphans of the workspace. It
 writes to no repository and fetches nothing unless `--fetch` is given.
 
@@ -67,7 +67,7 @@ removed by `prune`.
 
 ## Fetching first
 
-`--fetch` runs `winter-workspace fetch` for the projects of the matched worktrees before the snapshot, which also
+`--fetch` runs `%program% fetch` for the projects of the matched worktrees before the snapshot, which also
 fast-forwards a source checkout that is on its main branch, and no standalone is fetched. Its rows come before the
 tables; under `--json` its events are lines of their own before the document.
 

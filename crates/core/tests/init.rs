@@ -30,6 +30,11 @@ fn creates_only_the_workspace_files_and_loads_the_configuration() {
             .unwrap()
             .contains("winter-workspace/safety")
     );
+    let agents = fs::read_to_string(root.join("AGENTS.md")).unwrap();
+    assert!(
+        agents.contains("`winter workspace env create <env>`") && !agents.contains("%program%"),
+        "{agents}"
+    );
     assert!(!root.join("CLAUDE.md").exists());
     let listing = InProcess::new(&["repo", "list", "--json"]).cwd(&root).run();
     assert_eq!(listing.document("repo list"), serde_json::json!([]));

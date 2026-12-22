@@ -3,7 +3,7 @@ id: env/create
 title: Create or reconcile one feature environment
 ---
 
-Run `winter-workspace env create alpha` to create or reconcile the feature environment `alpha`. The name identifies
+Run `%program% env create alpha` to create or reconcile the feature environment `alpha`. The name identifies
 the environment, its directory `<root>/<env>`, and its branch. It is one path component that does not start with `.`
 and is a valid Git branch name, other than `workspace`, `projects`, and the first directory of a declared standalone.
 The command loads configuration, checks the name, and reads `.winter/state.toml` before any Git call or write.
@@ -15,7 +15,7 @@ The command loads configuration, checks the name, and reads `.winter/state.toml`
    its position moves back, reported before the file changes. When no index can be allocated, nothing is created.
 2. Create `<root>/<env>` and its `winter-dir/<env>` block in the workspace exclude file.
 3. Check each declared project's source checkout under `projects/`. A missing one fails that project; run
-   `winter-workspace setup` first.
+   `%program% setup` first.
 4. Infer an upstream from the existing unpinned worktrees, if they agree on exactly one. New worktrees do not count.
 5. For each project, at most four at once: add its worktree on branch `<env>` (reuse an existing local branch or
    start a new one at the main branch), or verify the existing location is a worktree of the source checkout. Apply
@@ -31,9 +31,9 @@ new or tracks nothing. A detached worktree or one on another branch is reported 
 failure does not stop another, and no step is rolled back. A repeat runs configured commands and hooks again; make
 them safe to repeat.
 
-After creation, run `winter-workspace provision alpha`, then `winter-workspace service up alpha` if you need the
+After creation, run `%program% provision alpha`, then `%program% service up alpha` if you need the
 services. Creation alone does not provision the environment. For workspace reconciliation or reconciliation of all
-existing environments, read `winter-workspace context setup`.
+existing environments, read `%program% context setup`.
 
 ## A nested project
 

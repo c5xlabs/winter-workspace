@@ -179,7 +179,7 @@ fn a_reconciliation_that_runs_refuses_the_action_as_busy_and_starts_nothing() {
         press('3'),
         Step::Hold(Box::new(|| matrix_processed(1))),
         press('I'),
-        Step::Wait("Running winter-workspace setup…"),
+        Step::Wait("Running workspace setup…"),
         Step::Do(Box::new(|| rig.gate.wait_reached())),
         press('1'),
         press('j'),

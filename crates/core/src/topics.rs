@@ -23,7 +23,7 @@ include!(concat!(env!("OUT_DIR"), "/topics.rs"));
 /// A request for a topic that the map does not hold.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ContextError {
-    #[error("no topic {id:?}; `winter-workspace context topics` lists every topic")]
+    #[error("no topic {id:?}; `%program% context topics` lists every topic")]
     UnknownTopic { id: String },
 }
 
@@ -40,9 +40,14 @@ pub(crate) fn find(id: &str) -> Result<&'static Topic, ContextError> {
         .ok_or_else(|| ContextError::UnknownTopic { id: id.to_owned() })
 }
 
-/// The eager safety text: the body of the topic whose id is `safety`, byte for byte.
-pub fn eager_text() -> &'static str {
+/// The eager safety text: the body of the topic whose id is `safety`, byte for byte, the program's name a token.
+pub(crate) fn eager_text() -> &'static str {
     SAFETY.text
+}
+
+/// The eager safety text with the program named `program`.
+pub fn safety_text(program: &str) -> String {
+    crate::naming::render(eager_text(), program).into_owned()
 }
 
 /// The first fenced block of `language` under the dashboard topic's personal plugin heading.
@@ -144,7 +149,7 @@ mod tests {
             text.contains("Never run or exercise an environment that has not been provisioned")
         );
         assert!(text.contains("Never run a destructive command against a live environment"));
-        assert!(text.contains("`winter-workspace context topics`"));
+        assert!(text.contains("`%program% context topics`"));
     }
 
     /// The ids `entries` require that `ids` lacks: the path of each visible command joined by `/`, and the name of
@@ -163,12 +168,13 @@ mod tests {
         required.into_iter().collect()
     }
 
-    /// Each inline `winter-workspace ` example that parses as neither a command nor a help request, with its topic id.
+    /// Each inline `%program% ` example that parses as neither a command nor a help request, with its topic id.
     /// The body of `safety` states the rules for commands a build may lack, so neither it nor its copy at the head
     /// of `root` is checked.
     fn unrunnable(entries: &[Entry], topics: &[(&str, &str)]) -> Vec<(String, String)> {
         let identity = Identity {
             program: "winter-workspace",
+            invoked: "winter-workspace",
             version: "0.1.0",
         };
         let mut found = Vec::new();
@@ -180,7 +186,7 @@ mod tests {
             };
             for event in Parser::new(body) {
                 let Event::Code(span) = event else { continue };
-                let Some(rest) = span.strip_prefix("winter-workspace ") else {
+                let Some(rest) = span.strip_prefix("%program% ") else {
                     continue;
                 };
                 let args: Vec<OsString> = rest.split_whitespace().map(OsString::from).collect();
@@ -280,10 +286,7 @@ mod tests {
 
     #[test]
     fn a_span_with_an_option_or_a_command_the_build_lacks_is_named_except_in_safety() {
-        for span in [
-            "winter-workspace env index --cut",
-            "winter-workspace env restack",
-        ] {
+        for span in ["%program% env index --cut", "%program% env restack"] {
             let text = format!("Run `{span}`.\n");
             let root = format!("{}\n{text}", eager_text());
 
@@ -302,19 +305,16 @@ mod tests {
     #[test]
     fn explicit_help_and_runnable_groups_are_valid_examples_but_bare_groups_are_not() {
         let text = concat!(
-            "`winter-workspace env` `winter-workspace env index --help` ",
-            "`winter-workspace -h` `winter-workspace help env` `winter-workspace help env index` ",
-            "`winter-workspace help env missing` `winter-workspace provision alpha` ",
-            "`winter-workspace provision clean alpha --dry-run` `winter-workspace provision -- clean`",
-            "\n\n```text\nwinter-workspace env restack\n```\n"
+            "`%program% env` `%program% env index --help` ",
+            "`%program% -h` `%program% help env` `%program% help env index` ",
+            "`%program% help env missing` `%program% provision alpha` ",
+            "`%program% provision clean alpha --dry-run` `%program% provision -- clean`",
+            "\n\n```text\n%program% env restack\n```\n"
         );
 
         let found = unrunnable(REGISTRY, &[("x", text)]);
 
         let spans: Vec<&str> = found.iter().map(|(_, span)| span.as_str()).collect();
-        assert_eq!(
-            spans,
-            ["winter-workspace env", "winter-workspace help env missing"]
-        );
+        assert_eq!(spans, ["%program% env", "%program% help env missing"]);
     }
 }

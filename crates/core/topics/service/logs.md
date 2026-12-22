@@ -3,7 +3,7 @@ id: service/logs
 title: Print service logs
 ---
 
-`winter-workspace service logs PATTERNS...` prints the log backlog of the services the patterns match, then exits.
+`%program% service logs PATTERNS...` prints the log backlog of the services the patterns match, then exits.
 With `-f` or `--follow` it prints their lines as they arrive instead. At least one pattern is required.
 
 It computes no variables of a scope.
@@ -37,7 +37,7 @@ timestamp is printed without one, with one warning.
 
 ## Follow
 
-`winter-workspace service logs alpha/api --follow` prints each line as it arrives and returns once every provider has
+`%program% service logs alpha/api --follow` prints each line as it arrives and returns once every provider has
 ended. The providers are followed at once, and their lines come out in the order they arrive. Each provider is handed
 the tail and applies it itself; it is not applied again to the combined lines. The time bounds and `--timestamps` apply
 to each record.

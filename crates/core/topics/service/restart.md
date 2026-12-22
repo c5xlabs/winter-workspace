@@ -3,7 +3,7 @@ id: service/restart
 title: Restart services
 ---
 
-`winter-workspace service restart PATTERNS...` restarts the services the patterns match, and no others. At least one
+`%program% service restart PATTERNS...` restarts the services the patterns match, and no others. At least one
 pattern is required.
 
 It computes no variables of a scope, so no runtime value is loaded again unless the service provider runs
