@@ -359,6 +359,9 @@ fn exchange(
     batch: &Batch,
 ) -> BatchRun {
     let cancelled = || ports.interrupts.pending();
+    // The interrupt is taken over so that `cancelled` sees it and the exchange stops the program, which runs in a
+    // session of its own and never receives the terminal's interrupt.
+    ports.interrupts.defer();
     let (result, exchanged) = chunk::exchange(
         &ChunkPorts {
             files: ports.files,
@@ -371,6 +374,7 @@ fn exchange(
         observation,
         batch,
     );
+    ports.interrupts.release();
     BatchRun {
         request: batch.request.clone(),
         exchanged,
@@ -678,6 +682,7 @@ impl Act<'_> {
                 match self.action.mode {
                     Mode::Background => {
                         let cancelled = || ports.interrupts.pending();
+                        ports.interrupts.defer();
                         let exchanged = programs::background(
                             &programs,
                             self.action.command.argv(),
@@ -686,6 +691,7 @@ impl Act<'_> {
                             context,
                             &cancelled,
                         );
+                        ports.interrupts.release();
                         let ended = background_ended(exchanged.outcome);
                         run.exchanged = Some(exchanged);
                         ended

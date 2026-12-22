@@ -126,3 +126,27 @@ fn a_subject_outside_the_scopes_and_an_ungranted_plugin_are_refused_without_runn
     assert_eq!(f.received(&workspace, "observe"), None);
     assert_eq!(f.received(&directory, "observe"), None);
 }
+
+#[test]
+fn an_interrupt_stops_the_program_and_ends_the_invocation_as_interrupted() {
+    let f = Fixture::new();
+    let directory = f.personal("gl");
+    f.declare(&directory, OBSERVER);
+    f.slow_program(&directory, "observe");
+    let started = std::time::Instant::now();
+
+    let ended = f.run_interrupted(&["plugin", "observe", "gl/mr", "alpha/api"]);
+
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(10),
+        "the program was stopped, not waited for"
+    );
+    assert!(
+        matches!(
+            ended.termination,
+            winter_workspace_core::Termination::Interrupted
+        ),
+        "{:?}",
+        ended.termination
+    );
+}

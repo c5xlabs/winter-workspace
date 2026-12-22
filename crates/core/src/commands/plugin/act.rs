@@ -179,6 +179,7 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
         output::text(cx.out, &text)
     };
     match written {
+        Termination::Success if cx.interrupts.pending() => Termination::Interrupted,
         Termination::Success if !succeeded => Termination::Reported,
         written => written,
     }

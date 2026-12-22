@@ -119,3 +119,28 @@ fn a_subject_outside_the_scopes_and_an_invalid_plugin_are_refused_without_runnin
     );
     assert_eq!(f.received(&directory, "open"), None);
 }
+
+#[test]
+fn an_interrupt_stops_a_background_action_program_and_ends_the_invocation_as_interrupted() {
+    let f = Fixture::new();
+    let directory = f.personal("gl");
+    f.declare(&directory, ACTION);
+    f.program(&directory, "observe", "{}");
+    f.slow_program(&directory, "open");
+    let started = std::time::Instant::now();
+
+    let ended = f.run_interrupted(&["plugin", "act", "gl/open", "alpha/api"]);
+
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(10),
+        "the program was stopped, not waited for"
+    );
+    assert!(
+        matches!(
+            ended.termination,
+            winter_workspace_core::Termination::Interrupted
+        ),
+        "{:?}",
+        ended.termination
+    );
+}
