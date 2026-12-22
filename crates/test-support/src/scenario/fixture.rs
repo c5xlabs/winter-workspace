@@ -136,7 +136,7 @@ impl std::error::Error for FixtureError {
 /// that fails later removes its tree with the error.
 pub fn build(scenario: &Scenario) -> Result<TempTree, FixtureError> {
     let plan = Plan::of(scenario).map_err(FixtureError::Malformed)?;
-    let tree = TempTree::new().map_err(FixtureError::Tree)?;
+    let tree = TempTree::for_scenario().map_err(FixtureError::Tree)?;
     Builder::new(scenario, &tree, &plan)?.build(&plan)?;
     Ok(tree)
 }

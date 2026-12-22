@@ -43,7 +43,8 @@ is cleared first, so nothing of the developer's reaches it. `crates/test-support
 
 - `PATH` is the tree's `bin/`, the directory of the host's git, `/usr/bin`, and `/bin`.
 - Home, configuration, cache, and temporary directories are the tree's own.
-- Git reads only the tree's `gitconfig`, never prompts, and stops searching for a repository at the tree.
+- Git reads only the tree's `gitconfig`, never prompts, and stops searching for a repository at the tree. Outside the
+  golden scenarios it starts no automatic maintenance, which would outlive a command and change a snapshot.
 - Authors, committers, and dates are fixed; the time zone is UTC and the locale `C.UTF-8`.
 - Colour is off, the terminal is `dumb` at 80 by 24, and tracing is off.
 

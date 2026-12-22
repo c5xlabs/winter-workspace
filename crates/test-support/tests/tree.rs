@@ -208,7 +208,7 @@ fn a_tree_holds_its_layout_and_is_removed_on_drop_unless_kept() {
     assert_eq!(
         std::fs::read_to_string(root.join("gitconfig")).expect("the git configuration"),
         format!(
-            "[url \"{}/remotes/\"]\n\tinsteadOf = https://fixture.invalid/\n",
+            "[url \"{}/remotes/\"]\n\tinsteadOf = https://fixture.invalid/\n[maintenance]\n\tauto = false\n",
             root.display()
         )
     );

@@ -811,7 +811,7 @@ fn replay_one(entry: &Discovered, executable: &Path) -> Verdict {
             observed,
         )
     };
-    let tree = match TempTree::new() {
+    let tree = match TempTree::for_scenario() {
         Ok(tree) => tree,
         Err(error) => return Verdict::Failed(Failure::of(vec![unkept(error)])),
     };
