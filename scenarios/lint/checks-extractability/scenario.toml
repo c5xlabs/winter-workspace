@@ -1,4 +1,4 @@
-summary = "Extractability distinguishes dependencies, examples, cross-module imports, core layering, and cycles."
+summary = "Extractability distinguishes dependencies, examples, cross-module imports, references from outside any extension, and cycles."
 
 [[fixture.remote]]
 name = "api"

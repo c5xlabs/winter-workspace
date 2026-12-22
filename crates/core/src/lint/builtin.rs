@@ -938,9 +938,9 @@ fn verdict(
     }
     if is_core(module) {
         return Some((
-            format!("core module `{module}` references extension `{target}` (layering violation)"),
-            "A foundation must not depend on an extension. Drop the reference, move the content into core, \
-             or mark it `<!-- winter-lint:example -->` if purely illustrative."
+            format!("reference to extension `{target}` from outside any extension"),
+            "A reader here may not have that extension installed. Say what they need in this file, drop the \
+             reference, or mark it `<!-- winter-lint:example -->` if it is only an illustration."
                 .to_string(),
         ));
     }
@@ -1077,14 +1077,14 @@ mod tests {
     }
 
     #[test]
-    fn a_core_module_referencing_an_extension_is_a_layering_violation() {
+    fn a_reference_to_an_extension_from_outside_any_extension_is_refused() {
         assert_eq!(
             judged("workspace", &[], "winter-c"),
             Some((
-                "core module `workspace` references extension `winter-c` (layering violation)"
-                    .to_string(),
-                "A foundation must not depend on an extension. Drop the reference, move the content \
-                 into core, or mark it `<!-- winter-lint:example -->` if purely illustrative."
+                "reference to extension `winter-c` from outside any extension".to_string(),
+                "A reader here may not have that extension installed. Say what they need in this file, \
+                 drop the reference, or mark it `<!-- winter-lint:example -->` if it is only an \
+                 illustration."
                     .to_string()
             ))
         );

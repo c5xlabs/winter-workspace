@@ -97,7 +97,7 @@ fn the_module_tree_gives_three_findings_at_their_lines() {
 }
 
 #[test]
-fn a_root_document_referencing_an_extension_adds_the_layering_finding() {
+fn a_root_document_referencing_an_extension_adds_a_finding() {
     let (_tree, root) = tree();
     modules(&root);
     write(&root, "notes.md", b"winter-c:/z.md\n");
@@ -107,15 +107,15 @@ fn a_root_document_referencing_an_extension_adds_the_layering_finding() {
         std::slice::from_ref(&root),
     );
     assert_eq!(findings.len(), 4);
-    let layering: Vec<_> = findings
+    let outside: Vec<_> = findings
         .iter()
         .filter(|finding| finding.file.as_deref() == Some("notes.md"))
         .collect();
-    assert_eq!(layering.len(), 1);
-    assert_eq!(layering[0].line, Some(1));
+    assert_eq!(outside.len(), 1);
+    assert_eq!(outside[0].line, Some(1));
     assert_eq!(
-        layering[0].message,
-        "core module `workspace` references extension `winter-c` (layering violation)"
+        outside[0].message,
+        "reference to extension `winter-c` from outside any extension"
     );
 }
 
@@ -153,7 +153,7 @@ fn end_to_end_rules_judge_each_block_on_its_own() {
             (Some("modA/doc.md"), Some(11)),
         ]
     );
-    assert!(findings[0].message.contains("layering"));
+    assert!(findings[0].message.contains("outside any extension"));
 }
 
 #[test]

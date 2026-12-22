@@ -26,6 +26,10 @@ Each scope runs the three `core` checks, `extractability`, `file-size`, and `req
 of the workspace, then the lint scripts of each adopted extension. A finding has a source, a check, a status of `pass`,
 `warn`, or `fail`, a message, and optionally a file, a line, and a remediation.
 
+`extractability` fails a reference to an extension from a file that belongs to no extension, since its reader may not
+have that extension installed, and a reference from one extension to another that its `requires` does not declare. A file
+belongs to the extension whose `winter-ext.toml` is nearest above it.
+
 A suppressed finding is counted and not reported unless `--show-ignored` is given.
 
 ## Ignore rules
