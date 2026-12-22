@@ -483,30 +483,6 @@ copied from the selected observation. Actions that omit `requires` receive no `t
 
 ### Running an action
 
-#### Program limits
-
-| Program | Deadline | Request | Reply or output |
-| ------- | -------- | ------- | --------------- |
-| Background action | 10 seconds from spawn | At most 1 MiB | At most 1 MiB stdout |
-| Observation batch | 10 seconds from spawn | At most 1 MiB | At most 1 MiB stdout |
-| Terminal action | No deadline | No dashboard size bound; on fd 3 | No dashboard size bound; terminal output |
-
-An observation request can carry many items: its deadline applies to the entire batch, not each item. The dashboard
-splits requests into batches that fit; a subject too large even alone is not sent and gets a `!` mark.
-An oversized background action request is refused before spawn and reported as `its request is too large` in its
-failure notice and Diagnostics. On a deadline or oversized stdout, a background action fails with `its program did not
-end in time` or `its program wrote more output than allowed`, respectively, in the notice and Diagnostics. For an
-observation batch, those failures mark its subjects `!` and are recorded in Diagnostics with the same reason.
-Stderr is drained but is not the reply and is not shown.
-
-When the dashboard stops a program, it sends SIGTERM to its process group, then SIGKILL after at most 500 ms. It may
-send SIGKILL earlier: for a background action or observation batch, once the leader ends and its output pipes close;
-for a terminal action, once the leader ends. A remaining descendant is not guaranteed the full grace period. A stream
-or process-watching error can also end the wait early. This applies to background actions and observation batches stopped
-on deadline, output overrun or cancellation, and to terminal actions when the dashboard ends them; terminal actions have
-no deadline or captured reply to overrun. When a program ends on its own, the dashboard sends SIGKILL to any remaining
-group members without a SIGTERM grace period.
-
 A `background` action runs when its key completes. The dashboard captures the selection the screen showed, as a JSON
 [request](#the-request). It checks that the plugin directory and the selected checkouts are still what they were, then
 runs the declared `command` once, literally and without a shell, with the plugin directory as its working directory. The
@@ -538,6 +514,30 @@ dashboard itself ends the program and then the session, with exit 130.
 `requires` is optional. If declared, it must name an observer in the same plugin that covers every action scope;
 otherwise the action remains unbound. Reports appear as notices when a screen opens, and the plugin inventory in
 Diagnostics lists the effective keys by area and every key conflict.
+
+#### Program limits
+
+| Program | Deadline | Request | Reply or output |
+| ------- | -------- | ------- | --------------- |
+| Background action | 10 seconds from spawn | At most 1 MiB | At most 1 MiB stdout |
+| Observation batch | 10 seconds from spawn | At most 1 MiB | At most 1 MiB stdout |
+| Terminal action | No deadline | No dashboard size bound; on fd 3 | No dashboard size bound; terminal output |
+
+An observation request can carry many items: its deadline applies to the entire batch, not each item. The dashboard
+splits requests into batches that fit; a subject too large even alone is not sent and gets a `!` mark.
+An oversized background action request is refused before spawn and reported as `its request is too large` in its
+failure notice and Diagnostics. On a deadline or oversized stdout, a background action fails with `its program did not
+end in time` or `its program wrote more output than allowed`, respectively, in the notice and Diagnostics. For an
+observation batch, those failures mark its subjects `!` and are recorded in Diagnostics with the same reason.
+Stderr is drained but is not the reply and is not shown.
+
+When the dashboard stops a program, it sends SIGTERM to its process group, then SIGKILL after at most 500 ms. It may
+send SIGKILL earlier: for a background action or observation batch, once the leader ends and its output pipes close;
+for a terminal action, once the leader ends. A remaining descendant is not guaranteed the full grace period. A stream
+or process-watching error can also end the wait early. This applies to background actions and observation batches stopped
+on deadline, output overrun or cancellation, and to terminal actions when the dashboard ends them; terminal actions have
+no deadline or captured reply to overrun. When a program ends on its own, the dashboard sends SIGKILL to any remaining
+group members without a SIGTERM grace period.
 
 ## Layouts
 
