@@ -268,7 +268,8 @@ the service-orchestration topic. No test starts a real tmux.
 **Setup.** The scratch workspace of `workspace:manual`, configured with the tmux provider and a couple of services whose
 commands print a line a second. Keep the run's tmux server private: `TMUX_TMPDIR` inside the scratch directory and
 `TMUX` unset in every shell. A service launch line calls `<executable> env export <scope> --resolve` of the built binary
-that ran `service up`, which reads only the scratch workspace. A `~/.tmux.conf` that sets `base-index` changes the pane targets.
+that ran `service up`, which reads only the scratch workspace. A `~/.tmux.conf` that sets `base-index` changes the pane
+targets.
 
 **Success.** `service up`, `status`, `logs` (with and without `--follow`), `restart`, and `down` behave as `context
 guide/service-orchestration` describes: the session and its panes exist, logs are captured and rotate on restart, and
@@ -280,8 +281,9 @@ Run services under a real process-compose daemon. Use it when changing the proce
 service-orchestration topic. No test starts a real process-compose.
 
 **Setup.** The scratch workspace of `workspace:manual`, configured for process-compose, with services that depend on one
-another. Give the run a `PATH` of a scratch `bin/` (a link to the host's `process-compose`) plus the base system, and point `TMPDIR` and `XDG_RUNTIME_DIR` inside the scratch directory.
-Keep the scratch path short: the daemon's socket path must fit in 107 bytes.
+another. Give the run a `PATH` of a scratch `bin/` (a link to the host's `process-compose`) plus the base system, and
+point `TMPDIR` and `XDG_RUNTIME_DIR` inside the scratch directory. Keep the scratch path short: the daemon's socket path
+must fit in 107 bytes.
 
 **Success.** Services start in dependency order, a second `up` updates the running daemon, `restart` and `logs --follow`
 behave as the topic says, a killed daemon is recovered on the next command, and no daemon or service process remains
