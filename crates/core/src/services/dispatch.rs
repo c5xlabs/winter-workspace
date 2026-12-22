@@ -627,6 +627,7 @@ mod tests {
             let mut diagnostics = Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             };
             let answer = dispatch(
                 &self.ports(programs),
@@ -733,6 +734,7 @@ mod tests {
             &mut Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
             index,
             verb,
@@ -907,6 +909,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         let mut scopes = PerDispatch::new([("alpha".to_owned(), 1)].into());
         assert!(
@@ -939,6 +942,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         let mut scopes = PerDispatch::new([("alpha".to_owned(), 1)].into());
         let mut shared = |consumer| {
@@ -967,6 +971,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         let mut scopes = PerDispatch::new([("alpha".to_owned(), 1)].into());
 
@@ -1008,6 +1013,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         let mut scopes = RefusesAlpha {
             refusal: Err(EnvError::RecordedIndex {
@@ -1257,6 +1263,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
 
         let answer = dispatch(
@@ -1516,6 +1523,7 @@ mod tests {
             &mut Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
             &index,
             Verb::Down,
@@ -1540,6 +1548,7 @@ mod tests {
             &mut Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
             &[&fixture.provider],
             ReadDeclared::WhenSeveral,

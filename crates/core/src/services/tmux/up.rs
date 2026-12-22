@@ -902,6 +902,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         let mut call = Invocation {
             root: Path::new("/ws"),
@@ -973,6 +974,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut sink,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         let loaded = declarations::load(&files, Path::new("/ws"), &mut diagnostics).expect("loads");
         loaded.services[0].clone()
@@ -1045,6 +1047,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         let mut call = Invocation {
             root: Path::new("/ws"),
@@ -1208,6 +1211,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         let mut call = Invocation {
             root: Path::new("/ws"),

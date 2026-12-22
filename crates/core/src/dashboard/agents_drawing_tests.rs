@@ -30,6 +30,7 @@ fn draw(tables: Tables, width: u16) -> Buffer {
         plugins: crate::dashboard::plugins::PluginRegistry::empty(),
         plugin_bindings: Default::default(),
         clock: Clock::new(&host, UtcOffset::UTC),
+        program: "winter-workspace",
     };
     let mut view = AgentView {
         seen_runs: 0,
@@ -76,6 +77,7 @@ fn fixture() -> Tables {
         &mut Diagnostics {
             err: &mut Vec::new(),
             log: Log::DEFAULT,
+            program: "winter-workspace",
         },
     )
     .unwrap();

@@ -160,6 +160,22 @@ fn each_change_appears_in_its_mode_alone_and_an_untracked_file_in_none() {
 }
 
 #[test]
+fn a_change_that_holds_the_program_token_is_written_as_it_is() {
+    let fixture = Fixture::new();
+    fixture.write("alpha/api/a", b"run `%program% setup`\n");
+
+    let ended = InProcess::new(&["diff"])
+        .cwd(&fixture.root)
+        .pinned(&fixture.tree.env())
+        .invoked("winter workspace")
+        .run();
+    let text = written(&ended);
+
+    assert!(text.contains("+run `%program% setup`\n"), "{text}");
+    assert!(!text.contains("winter workspace"), "{text}");
+}
+
+#[test]
 fn nothing_changed_writes_nothing() {
     let fixture = Fixture::new();
 

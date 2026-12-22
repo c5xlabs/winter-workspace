@@ -186,6 +186,8 @@ pub(crate) struct SharedPorts<'env> {
     pub start: &'env Path,
     pub env: &'env ProcessEnv,
     pub log: Log,
+    /// The name the program was invoked as.
+    pub program: &'static str,
 }
 
 /// The ports a worker reaches. Its `Diagnostics`, handed beside them, is over a buffer of its own with `log`.
@@ -201,6 +203,8 @@ pub(crate) struct WorkerPorts<'p> {
     pub start: &'p Path,
     pub env: &'p ProcessEnv,
     pub log: Log,
+    /// The name the program was invoked as.
+    pub program: &'static str,
 }
 
 pub(crate) struct MutatingPorts<'p> {
@@ -632,10 +636,12 @@ impl Run<'_> {
                 start: shared.start,
                 env: shared.env,
                 log: shared.log,
+                program: shared.program,
             };
             let mut writer = Diagnostics {
                 err: &mut diagnostics,
                 log: shared.log,
+                program: shared.program,
             };
             task(&ports, &mut writer)
         };
@@ -758,6 +764,7 @@ mod tests {
                     threshold: Level::Warning,
                     switched: false,
                 },
+                program: "winter-workspace",
             }
         }
     }

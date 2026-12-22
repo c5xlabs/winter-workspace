@@ -86,6 +86,7 @@ pub struct InProcess {
     has_controlling_terminal: bool,
     interrupts: Interrupts,
     homes: Homes,
+    invoked: &'static str,
 }
 
 /// No user is known: the default of an invocation, so no test reads the host's password database.
@@ -110,6 +111,7 @@ impl InProcess {
                 own: None,
                 user: no_user,
             },
+            invoked: "winter-workspace",
         }
     }
 
@@ -181,6 +183,12 @@ impl InProcess {
         self
     }
 
+    /// Makes `name` the name the program was invoked as.
+    pub fn invoked(mut self, name: &'static str) -> Self {
+        self.invoked = name;
+        self
+    }
+
     /// Makes the invocation one of a process that has a controlling terminal.
     pub fn controlling_terminal(mut self) -> Self {
         self.has_controlling_terminal = true;
@@ -213,7 +221,7 @@ impl InProcess {
             env: ProcessEnv::from_vars(self.env),
             identity: Identity {
                 program: "winter-workspace",
-                invoked: "winter-workspace",
+                invoked: self.invoked,
                 version: "0.1.0",
             },
             executable: PathBuf::from("/opt/winter/bin/winter-workspace"),

@@ -31,6 +31,7 @@ fn run(tree: &TempTree) -> (Result<RunEnd, InitError>, Vec<InitEvent>) {
     let mut diagnostics = Diagnostics {
         err: &mut stderr,
         log: Log::DEFAULT,
+        program: "winter-workspace",
     };
     let mut events = Vec::new();
     let homes = Homes {

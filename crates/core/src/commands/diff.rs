@@ -108,6 +108,7 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
     let mut diagnostics = Diagnostics {
         err: &mut *cx.err,
         log: cx.log,
+        program: cx.identity.invoked,
     };
     let read = diff::diff(
         &ports,

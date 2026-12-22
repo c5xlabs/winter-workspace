@@ -27,6 +27,7 @@ pub(crate) fn run(
     let mut diagnostics = Diagnostics {
         err: &mut *cx.err,
         log: cx.log,
+        program: cx.identity.invoked,
     };
     let ports = Ports {
         files: cx.files,

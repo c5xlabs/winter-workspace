@@ -102,6 +102,7 @@ impl Fixture {
             &workspace,
             &worktree,
             &nesting,
+            "winter-workspace",
             &mut |event| {
                 events.push(event);
             },

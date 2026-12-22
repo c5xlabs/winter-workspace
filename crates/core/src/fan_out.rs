@@ -160,6 +160,7 @@ fn run_group<T, R>(
             &mut Diagnostics {
                 err: &mut lines,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
         );
         // An unfinished line goes out before the result of its task.

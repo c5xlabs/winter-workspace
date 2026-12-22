@@ -77,6 +77,7 @@ impl Fixture {
             &mut Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
             &workspace,
             &PhaseScope::Env("alpha".to_owned()),

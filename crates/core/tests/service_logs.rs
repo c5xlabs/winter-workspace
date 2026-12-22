@@ -286,6 +286,7 @@ fn an_interrupt_during_a_follow_leaves_no_writer_of_the_followed_childs_fifo() {
         &mut Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         },
         &["alpha/api".to_owned()],
         &LogRequest {

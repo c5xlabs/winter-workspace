@@ -84,6 +84,7 @@ pub(crate) fn read(
     let mut diagnostics = Diagnostics {
         err: &mut discard,
         log: Log::DEFAULT,
+        program: "winter-workspace",
     };
     let mut call = dispatch.invocation(&mut diagnostics);
     let mut observed = Vec::with_capacity(providers.len());

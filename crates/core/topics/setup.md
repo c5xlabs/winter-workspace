@@ -132,7 +132,8 @@ places it. Every line outside the markers stays byte for byte, and a repeat leav
 is committed, so the block names commands as `winter workspace …`, however the program was invoked; a block that named
 them otherwise is refreshed to it.
 
-- A line `@AGENTS.winter.md` outside the markers already imports the file, so the block holds no second import.
+- A line `@AGENTS.winter.md` outside the markers already imports the file, so the block holds no second import. A
+  line inside a fenced code block is an example, not an import.
 - `import_agents_winter = false` in the configuration keeps the import out of the block and removes one placed
   earlier. The key is a boolean and defaults to `true`.
 - With no `AGENTS.winter.md`, the block holds no import.

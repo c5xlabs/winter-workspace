@@ -175,6 +175,7 @@ fn extension_and_copy_changes_are_observed_on_refresh_and_reopen() {
                 &mut Diagnostics {
                     err: &mut Vec::new(),
                     log: Log::DEFAULT,
+                    program: "winter-workspace",
                 },
             )
             .unwrap();

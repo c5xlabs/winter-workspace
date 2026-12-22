@@ -26,9 +26,13 @@ pub fn create(
     files: &dyn ReadFiles,
     cwd: &Path,
     version: &str,
+    program: &'static str,
 ) -> Result<Created, CreateError> {
     let path = cwd.join(".winter/config.toml");
-    let conflict = || BootstrapError::AlreadyInitialized { path: path.clone() };
+    let conflict = || BootstrapError::AlreadyInitialized {
+        path: path.clone(),
+        program,
+    };
     if files.exists(&path) || files.read_link(&path).ok().flatten().is_some() {
         return Err(conflict().into());
     }

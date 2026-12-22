@@ -606,6 +606,7 @@ mod tests {
                 threshold: Level::Debug,
                 switched: true,
             },
+            program: "winter-workspace",
         };
         let answer = compute(
             &ports,

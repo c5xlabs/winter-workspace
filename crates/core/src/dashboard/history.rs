@@ -22,6 +22,7 @@ use crate::dashboard::widgets::{
 };
 use crate::dashboard::work::{Done, Work};
 use crate::dashboard::{Notice, PALETTE, Screen, ScreenKind, Session, Severity, Transition};
+use crate::naming;
 use crate::termination::{ConfigError, InternalError, RepoError};
 
 mod detail;
@@ -306,7 +307,7 @@ fn record_entry(session: &mut Session<'_>, failure: Failure, stamp: Stamp) -> Op
         cause,
         ..
     } = failure;
-    let message = cause.message();
+    let message = naming::render(&cause.message(), session.program).into_owned();
     let mut entry = Entry {
         time: session.clock.now_local(),
         location,
@@ -759,6 +760,7 @@ mod tests {
             plugins: crate::dashboard::plugins::PluginRegistry::empty(),
             plugin_bindings: Default::default(),
             clock: Clock::new(host, offset),
+            program: "winter-workspace",
         }
     }
 
@@ -799,6 +801,22 @@ mod tests {
             .open(session.clock.monotonic())
             .cloned()
             .collect()
+    }
+
+    #[test]
+    fn a_message_names_the_invoked_program_in_the_entry_and_the_notice() {
+        let host = MemoryHost::default();
+        let mut session = a_session(&host, UtcOffset::UTC);
+        session.program = "other workspace";
+        capture(
+            &mut session,
+            other("source checkout missing at /ws/projects/api. Run `%program% setup` first."),
+        );
+        let wanted =
+            "source checkout missing at /ws/projects/api. Run `other workspace setup` first.";
+        assert_eq!(session.history.entries()[0].message, wanted);
+        let notices = open_notices(&session);
+        assert!(notices[0].text.starts_with(wanted), "{:?}", notices[0].text);
     }
 
     #[test]
@@ -1004,6 +1022,7 @@ mod tests {
                         threshold: Level::Warning,
                         switched: false,
                     },
+                    program: "winter-workspace",
                 },
             );
             body(&mut work)

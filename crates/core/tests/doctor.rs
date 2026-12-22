@@ -448,3 +448,36 @@ fn the_sources_come_in_run_order_with_each_sources_rows_together() {
         ]
     );
 }
+
+#[test]
+fn a_remediation_names_the_invoked_program_in_both_forms() {
+    let tree = TempTree::new().expect("tree");
+    let root = WorkspaceBuilder::new(&tree)
+        .config("[[project_repository]]\nname = \"api\"\n")
+        .build()
+        .expect("a workspace")
+        .root;
+    let run = |args: &[&str]| {
+        InProcess::new(&[&["doctor"], args].concat())
+            .cwd(&root)
+            .invoked("other workspace")
+            .run()
+    };
+    let wanted = "Run `other workspace setup` to clone declared repos.";
+
+    let text = run(&[]);
+    assert!(text.stdout.contains(wanted), "{}", text.stdout);
+    assert!(!text.stdout.contains("%program%"), "{}", text.stdout);
+
+    let json = run(&["--json"]);
+    let remediations: Vec<_> = json
+        .events(1, "doctor --json")
+        .iter()
+        .filter_map(|event| event["remediation"].as_str().map(str::to_owned))
+        .collect();
+    assert!(remediations.iter().any(|r| r == wanted), "{remediations:?}");
+    assert!(
+        remediations.iter().all(|r| !r.contains("%program%")),
+        "{remediations:?}"
+    );
+}

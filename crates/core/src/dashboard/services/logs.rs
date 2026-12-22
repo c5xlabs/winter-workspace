@@ -125,6 +125,7 @@ pub(super) fn stream(
     let mut diagnostics = Diagnostics {
         err: &mut io::sink(),
         log: ports.log,
+        program: ports.program,
     };
     let Ok(active) = services::active(&dispatch) else {
         return sink.push(UNVERIFIED);

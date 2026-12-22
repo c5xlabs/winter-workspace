@@ -1347,7 +1347,11 @@ name = \"web\"
             log: Log,
         ) -> (Result<Listing, ListError>, String) {
             let mut err = Vec::new();
-            let mut diagnostics = Diagnostics { err: &mut err, log };
+            let mut diagnostics = Diagnostics {
+                err: &mut err,
+                log,
+                program: "winter-workspace",
+            };
             let listing = list(files, Path::new(start), &mut diagnostics);
             (listing, String::from_utf8(err).expect("UTF-8"))
         }

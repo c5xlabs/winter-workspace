@@ -681,6 +681,7 @@ mod tests {
             start: Path::new("/ws"),
             env: &env,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         })
     }
 
@@ -1243,6 +1244,7 @@ mod tests {
             &mut Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
             Path::new("/ws"),
             &[],

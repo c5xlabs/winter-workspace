@@ -394,6 +394,7 @@ mod tests {
             &mut Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
             &required(tokens),
             &mut scopes,

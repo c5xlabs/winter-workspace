@@ -231,6 +231,7 @@ impl Fixture {
             let mut diagnostics = Diagnostics {
                 err: &mut stderr,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             };
             let index = active(&dispatch).map(|active| {
                 declared_index(

@@ -115,7 +115,11 @@ impl Preview<'_, '_, '_, '_> {
                 continue;
             };
             self.send(&started(plan, phase))?;
-            let outcome = unstarted(plan, phase, env_missing(self.workspace, env));
+            let outcome = unstarted(
+                plan,
+                phase,
+                env_missing(self.workspace, env, self.diagnostics.program),
+            );
             self.send(&ProvisionEvent::Finished(outcome))?;
         }
         Ok(outcomes)
@@ -126,7 +130,7 @@ impl Preview<'_, '_, '_, '_> {
         if let PhaseScope::Env(env) = &phase.scope
             && !self.ports.files.is_dir(&self.workspace.root.join(env))
         {
-            let stop = env_missing(self.workspace, env);
+            let stop = env_missing(self.workspace, env, self.diagnostics.program);
             return Ok(unstarted(self.plan, phase, stop));
         }
         let mut previewed = Previewed::default();
@@ -595,6 +599,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         let executed = if run_it {
             let mut scopes = Scopes::new(registry.clone());

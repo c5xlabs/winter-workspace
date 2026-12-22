@@ -172,6 +172,7 @@ fn cancelled_matrix_task_reads_nothing_and_reports_no_effects() {
                 start: Path::new("/ws"),
                 env: &rig.env,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
         );
         work.start(

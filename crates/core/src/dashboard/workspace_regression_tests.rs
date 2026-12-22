@@ -57,6 +57,7 @@ fn long_project_and_mark_render_in_all_layouts() {
         plugins: crate::dashboard::plugins::PluginRegistry::empty(),
         plugin_bindings: Default::default(),
         clock: Clock::new(&host, UtcOffset::UTC),
+        program: "winter-workspace",
     };
     let name = "a-project-name-longer-than-forty-terminal-cells";
     for layout in [
@@ -115,6 +116,7 @@ fn wide_branch_clipped_at_right_edge_does_not_reach_next_row() {
         plugins: crate::dashboard::plugins::PluginRegistry::empty(),
         plugin_bindings: Default::default(),
         clock: Clock::new(&host, UtcOffset::UTC),
+        program: "winter-workspace",
     };
     let mut screen = WorkspaceScreen::new(&session);
     screen.chosen = DashboardLayout::ReposAsRows;
@@ -202,6 +204,7 @@ fn an_identical_overview_refresh_keeps_a_held_plugin_key_and_a_changed_one_drops
         plugins: crate::dashboard::plugins::PluginRegistry::empty(),
         plugin_bindings: Default::default(),
         clock: Clock::new(&host, UtcOffset::UTC),
+        program: "winter-workspace",
     };
     let snapshot = |state: Read<collect::CheckoutRead>| Overview {
         workspace: Arc::new(workspace.clone()),

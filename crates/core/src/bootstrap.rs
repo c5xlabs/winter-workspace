@@ -40,8 +40,12 @@ pub use crate::init_events::{Action, Emit, InitEvent};
 /// A rule of workspace creation, reconciliation, or pruning that the invocation violates.
 #[derive(Debug, thiserror::Error)]
 pub enum BootstrapError {
-    #[error("{} already exists; run `%program% setup` to reconcile it", .path.display())]
-    AlreadyInitialized { path: PathBuf },
+    #[error("{} already exists; run `{program} setup` to reconcile it", .path.display())]
+    AlreadyInitialized {
+        path: PathBuf,
+        /// The name the program was invoked as.
+        program: &'static str,
+    },
     #[error("`prune --json` needs `--force` or `--dry-run`")]
     JsonNeedsForce,
     #[error(
@@ -469,6 +473,7 @@ fn reconcile_loaded(
 ) -> Result<bool, Termination> {
     let root = &workspace.root;
     let config = &workspace.config;
+    let program = diagnostics.program;
     let mut emit = |event: InitEvent| init_steps::deliver(&event, diagnostics, sink);
     let emit: &mut Emit<'_> = &mut emit;
     emit(InitEvent::TargetStarted {
@@ -491,6 +496,7 @@ fn reconcile_loaded(
         identity: config.git_identity.as_ref(),
         projects: &config.project_repositories,
         standalones: &config.standalone_repositories,
+        program,
     };
     let excludes = |own: &[String]| config.git_excludes.iter().chain(own).cloned().collect();
     let projects: Vec<_> = config
@@ -1380,6 +1386,7 @@ mod tests {
             identity: None,
             projects: &[],
             standalones: &[],
+            program: "winter-workspace",
         };
         let names: Vec<_> = (0..9).map(|i| format!("repo{i}")).collect();
         let commands = vec!["setup".to_owned()];

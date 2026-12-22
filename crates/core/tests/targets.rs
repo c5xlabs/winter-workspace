@@ -30,6 +30,7 @@ fn a_missing_standalone_is_warned_and_left_out_in_declaration_order() {
         &mut Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         },
         &workspace.root,
         &workspace.config,
@@ -48,7 +49,7 @@ fn a_missing_standalone_is_warned_and_left_out_in_declaration_order() {
     );
     assert_eq!(
         String::from_utf8(err).expect("utf-8"),
-        "warning: standalone/zeta — missing on disk (run `%program% setup`)\n\
+        "warning: standalone/zeta — missing on disk (run `winter-workspace setup`)\n\
          warning: standalone/plain — not a git repository\n"
     );
 }

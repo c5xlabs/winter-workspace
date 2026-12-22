@@ -160,6 +160,7 @@ pub(super) fn read(
     let diagnostics = &mut Diagnostics {
         err: warnings,
         log: worker.log,
+        program: worker.program,
     };
     snapshot.root = workspace.root.clone();
     let ports = DispatchPorts {

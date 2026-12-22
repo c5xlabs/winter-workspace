@@ -11,7 +11,6 @@ use crate::dashboard::terminal::OpenTerminal;
 use crate::diagnostics::{self, Record};
 use crate::files::{OsFiles, OsLogFiles, OsProviderHost};
 use crate::logging::Level;
-use crate::naming::Naming;
 use crate::output;
 use crate::parse::{self, Outcome, Parsed, Stage};
 use crate::programs::OsPrograms;
@@ -261,10 +260,6 @@ pub(crate) fn run_with(entries: &[Entry], invocation: Invocation<'_>) -> Termina
             Some((invoked, options, log))
         }
     };
-    // Guidance and messages name the program by a token, replaced with the invoked name on both streams.
-    let mut stdout = Naming::new(stdout, identity.invoked);
-    let mut stderr = Naming::new(stderr, identity.invoked);
-    let (stdout, stderr): (&mut dyn Write, &mut dyn Write) = (&mut stdout, &mut stderr);
     match outcome {
         Outcome::Help(text) => output::text(stdout, &text),
         Outcome::Version(line) => output::line(stdout, &line),

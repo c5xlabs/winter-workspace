@@ -581,10 +581,11 @@ fn stop_kind(stop: &Stop) -> &'static str {
 fn stop_message(stop: &Stop) -> String {
     match stop {
         // The wording of the refusal for the same condition.
-        Stop::Precondition(Precondition::EnvMissing { env, path }) => {
+        Stop::Precondition(Precondition::EnvMissing { env, path, program }) => {
             ProvisionCommandError::EnvMissing {
                 env: env.clone(),
                 path: path.clone(),
+                program,
             }
             .to_string()
         }
@@ -727,6 +728,7 @@ mod tests {
         Stop::Precondition(Precondition::EnvMissing {
             env: "alpha".to_owned(),
             path: PathBuf::from("/ws/alpha"),
+            program: "w w",
         })
     }
 
@@ -1138,7 +1140,7 @@ mod tests {
             (
                 env_missing(),
                 "precondition",
-                "environment alpha does not exist (expected /ws/alpha); run `%program% env create alpha`",
+                "environment alpha does not exist (expected /ws/alpha); run `w w env create alpha`",
             ),
             (
                 Stop::Precondition(worktree),
@@ -1354,7 +1356,7 @@ mod tests {
         assert_eq!(
             text(&event, Action::Apply),
             stderr(&format!(
-                "\nError.\n  precondition: environment alpha does not exist (expected /ws/alpha); run `%program% env create alpha`\n  not attempted: {LABEL} db (resource), project/data[feature-environment] (data)"
+                "\nError.\n  precondition: environment alpha does not exist (expected /ws/alpha); run `w w env create alpha`\n  not attempted: {LABEL} db (resource), project/data[feature-environment] (data)"
             ))
         );
     }

@@ -255,6 +255,7 @@ pub fn service_status(
         &mut Diagnostics {
             err: &mut written,
             log: diagnostics.log,
+            program: diagnostics.program,
         },
         &index,
         patterns,
@@ -575,6 +576,7 @@ mod tests {
             &mut Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
             &owned(patterns),
             wait,
@@ -867,6 +869,7 @@ mod tests {
             &mut Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
             &index,
             &owned(&["alpha"]),
@@ -1054,6 +1057,7 @@ mod tests {
             &mut Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
             &owned(patterns),
             json,
@@ -1081,6 +1085,7 @@ mod tests {
             &mut Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
             &mut out,
         );
@@ -1173,6 +1178,7 @@ mod tests {
             &mut Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
             &mut Failing(kind),
         );
@@ -1345,6 +1351,7 @@ mod tests {
             &mut Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
             &cells,
         );
@@ -1553,6 +1560,7 @@ mod tests {
             &mut Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
             &owned(patterns),
         );
@@ -1627,6 +1635,7 @@ mod tests {
             &mut Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
             &owned(&["ghost", "x/y"]),
         );

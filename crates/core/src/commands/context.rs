@@ -5,6 +5,7 @@ use clap::{Arg, ArgAction, ArgMatches};
 
 use crate::arguments;
 use crate::context::Context;
+use crate::naming;
 use crate::output;
 use crate::registry::Registration;
 use crate::termination::{CommandError, Termination};
@@ -55,33 +56,38 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
     };
     let found = match &params.topic {
         None => Ok(topics::root()),
-        Some(id) => topics::find(id),
+        Some(id) => topics::find(id, cx.identity.invoked),
     };
     let topic = match found {
         Ok(topic) => topic,
         Err(error) => return Termination::Command(Box::new(CommandError::Context(error))),
     };
     if params.json {
-        output::document(cx.out, &document(topic))
+        output::document(cx.out, &document(topic, cx.identity.invoked))
     } else {
-        output::text(cx.out, &text(topic))
+        output::text(cx.out, &text(topic, cx.identity.invoked))
     }
 }
 
-/// The title, a blank line, and the text as served, then a line break unless the text ends with one.
-fn text(topic: &Topic) -> String {
-    let mut printed = format!("{}\n\n{}", topic.title, topic.text);
+/// The title, a blank line, and the text as served with the program named `program`, then a line break unless the
+/// text ends with one.
+fn text(topic: &Topic, program: &str) -> String {
+    let mut printed = format!(
+        "{}\n\n{}",
+        naming::render(topic.title, program),
+        naming::render(topic.text, program)
+    );
     if !printed.ends_with('\n') {
         printed.push('\n');
     }
     printed
 }
 
-fn document(topic: &Topic) -> serde_json::Value {
+fn document(topic: &Topic, program: &str) -> serde_json::Value {
     serde_json::json!({
         "id": topic.id.0,
-        "title": topic.title,
-        "text": topic.text,
+        "title": naming::render(topic.title, program),
+        "text": naming::render(topic.text, program),
         "next": topic.next.iter().map(|id| id.0).collect::<Vec<_>>(),
     })
 }
@@ -132,7 +138,21 @@ mod tests {
 
     #[test]
     fn a_text_without_a_final_line_break_gains_one_and_one_with_it_gains_none() {
-        assert_eq!(text(&topic_with("body")), "Title\n\nbody\n");
-        assert_eq!(text(&topic_with("body\n")), "Title\n\nbody\n");
+        assert_eq!(text(&topic_with("body"), "w"), "Title\n\nbody\n");
+        assert_eq!(text(&topic_with("body\n"), "w"), "Title\n\nbody\n");
+    }
+
+    #[test]
+    fn the_text_and_the_document_name_the_program_as_given() {
+        let topic = topic_with("Run `%program% setup`.\n");
+
+        assert_eq!(
+            text(&topic, "winter workspace"),
+            "Title\n\nRun `winter workspace setup`.\n"
+        );
+        assert_eq!(
+            document(&topic, "w w")["text"],
+            serde_json::json!("Run `w w setup`.\n")
+        );
     }
 }

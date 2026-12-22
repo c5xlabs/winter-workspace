@@ -259,6 +259,7 @@ mod tests {
             &mut Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
             &fixture.workspace,
             &BTreeMap::from([("alpha".to_owned(), 1), ("beta".to_owned(), 2)]),

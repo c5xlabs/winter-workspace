@@ -324,6 +324,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         let mut call = super::Invocation {
             root: Path::new("/ws"),

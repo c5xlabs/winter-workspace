@@ -71,6 +71,7 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
     let mut diagnostics = Diagnostics {
         err: &mut *cx.err,
         log: cx.log,
+        program: cx.identity.invoked,
     };
     let run = match tracking::disconnect(&ports, &mut diagnostics, cx.cwd, &params.patterns) {
         Ok(run) => run,

@@ -78,7 +78,14 @@ fn check_declared(
         interrupts: &interrupts,
     };
     let mut err = Vec::new();
-    let findings = required_services(&ports, &mut Diagnostics { err: &mut err, log });
+    let findings = required_services(
+        &ports,
+        &mut Diagnostics {
+            err: &mut err,
+            log,
+            program: "winter-workspace",
+        },
+    );
     (findings, String::from_utf8(err).unwrap())
 }
 

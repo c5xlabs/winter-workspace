@@ -2071,6 +2071,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         let answer = act(&mut Invocation {
             root: Path::new("/ws"),
@@ -2855,6 +2856,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         let before = host.monotonic();
         let answer = Docker::default().up(
@@ -2916,6 +2918,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         Docker::default()
             .up(
@@ -2999,6 +3002,7 @@ mod tests {
                 &mut Diagnostics {
                     err: &mut Vec::new(),
                     log: Log::DEFAULT,
+                    program: "winter-workspace",
                 },
             ) else {
                 panic!("ps output");
@@ -3648,6 +3652,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         let output = parse_ps(stdout, &mut diagnostics);
         (output, String::from_utf8(err).expect("UTF-8"))
@@ -4554,6 +4559,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         Docker::default().logs(
             &mut Invocation {
@@ -4860,6 +4866,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         let options = LogOptions {
             follow: true,

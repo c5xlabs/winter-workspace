@@ -232,6 +232,7 @@ mod tests {
             &mut Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
         )
         .unwrap();
@@ -403,6 +404,7 @@ mod tests {
                 &mut Diagnostics {
                     err: &mut Vec::new(),
                     log: Log::DEFAULT,
+                    program: "winter-workspace",
                 }
             )
             .is_err()
@@ -420,6 +422,7 @@ mod tests {
             &mut Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
         );
         assert_eq!(
@@ -433,6 +436,7 @@ mod tests {
             &mut Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
         );
         assert!(err.is_empty());

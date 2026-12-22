@@ -66,7 +66,12 @@ pub enum Stop {
 #[derive(Debug, Clone)]
 pub enum Precondition {
     /// `path`, `<root>/<env>`, is not a directory.
-    EnvMissing { env: String, path: PathBuf },
+    EnvMissing {
+        env: String,
+        path: PathBuf,
+        /// The name the program was invoked as, which the refusal names a command by.
+        program: &'static str,
+    },
     /// `path`, the worktree a handler's `project` names, is not a directory.
     ProjectWorktreeMissing {
         label: String,
@@ -579,7 +584,11 @@ impl Run<'_, '_, '_, '_> {
                 continue;
             };
             self.send(&started(plan, phase))?;
-            let outcome = unstarted(plan, phase, env_missing(self.workspace, env));
+            let outcome = unstarted(
+                plan,
+                phase,
+                env_missing(self.workspace, env, self.diagnostics.program),
+            );
             self.send(&ProvisionEvent::Finished(outcome))?;
         }
         Ok(outcomes)
@@ -591,7 +600,7 @@ impl Run<'_, '_, '_, '_> {
         if let PhaseScope::Env(env) = &phase.scope {
             let path = self.workspace.root.join(env);
             if !self.ports.files.is_dir(&path) {
-                let stop = env_missing(self.workspace, env);
+                let stop = env_missing(self.workspace, env, self.diagnostics.program);
                 return Ok(unstarted(self.plan, phase, stop));
             }
         }
@@ -816,11 +825,12 @@ pub(crate) fn unstarted(plan: &Plan, phase: &Phase, stop: Stop) -> PhaseOutcome 
     }
 }
 
-/// The stop of a phase whose environment `env` is no directory.
-pub(crate) fn env_missing(workspace: &Workspace, env: &str) -> Stop {
+/// The stop of a phase whose environment `env` is no directory, its refusal naming the program `program`.
+pub(crate) fn env_missing(workspace: &Workspace, env: &str, program: &'static str) -> Stop {
     Stop::Precondition(Precondition::EnvMissing {
         env: env.to_owned(),
         path: workspace.root.join(env),
+        program,
     })
 }
 
@@ -1218,6 +1228,7 @@ mod tests {
             &mut Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
             &workspace(),
             scope,
@@ -1743,6 +1754,7 @@ mod tests {
             &mut Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
+                program: "winter-workspace",
             },
             &workspace,
             &plan,
@@ -2167,7 +2179,7 @@ mod tests {
         assert!(
             matches!(
                 &outcomes[0].stop,
-                Some(Stop::Precondition(Precondition::EnvMissing { env, path }))
+                Some(Stop::Precondition(Precondition::EnvMissing { env, path, .. }))
                     if env == "alpha" && path == Path::new("/ws/alpha")
             ),
             "{outcomes:?}"
@@ -2793,6 +2805,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
+            program: "winter-workspace",
         };
         for ask in asks {
             let answered = match *ask {

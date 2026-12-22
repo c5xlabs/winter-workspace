@@ -1733,6 +1733,7 @@ mod tests {
             &mut Diagnostics {
                 err: &mut err,
                 log: crate::logging::Log::DEFAULT,
+                program: "winter-workspace",
             },
             Path::new("/ws"),
             &nested,

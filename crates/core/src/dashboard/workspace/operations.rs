@@ -9,6 +9,7 @@ use crate::dashboard::history::{self, Cause, Failure};
 use crate::dashboard::keys::ActionId;
 use crate::dashboard::work::{Outcome, Work, WorkKind};
 use crate::dashboard::{BatchNotice, Notice, Session, Severity};
+use crate::naming;
 
 mod run;
 
@@ -46,7 +47,7 @@ impl Operation {
             Notice {
                 title: Some(self.label().into()),
                 severity,
-                text,
+                text: naming::render(&text, session.program).into_owned(),
                 hidden_on: None,
                 batch: None,
             },
@@ -171,7 +172,10 @@ impl WorkspaceScreen {
             session.init.reconciled();
         }
         let (severity, _) = report.summary();
-        let batch = report.batch();
+        let mut batch = report.batch();
+        for row in &mut batch.rows {
+            *row = naming::render(row, session.program).into_owned();
+        }
         for failure in report.failures {
             history::record_notified(session, failure);
         }

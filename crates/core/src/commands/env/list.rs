@@ -35,6 +35,7 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
     let mut diagnostics = Diagnostics {
         err: &mut *cx.err,
         log: cx.log,
+        program: cx.identity.invoked,
     };
     let listing = match env_list::list(&ports, &mut diagnostics, cx.cwd) {
         Ok(listing) => listing,

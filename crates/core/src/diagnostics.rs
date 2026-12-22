@@ -77,6 +77,8 @@ pub struct Diagnostics<'a> {
         reason = "the reporting contract: the log stays whether or not a present entry writes a record"
     )]
     pub log: Log,
+    /// The name the program was invoked as, which a warning names a command by.
+    pub program: &'static str,
 }
 
 /// The name a switched record carries for its level.
@@ -298,7 +300,11 @@ mod tests {
             switched(Level::Critical),
         ] {
             let mut err = Vec::new();
-            let diagnostics = Diagnostics { err: &mut err, log };
+            let diagnostics = Diagnostics {
+                err: &mut err,
+                log,
+                program: "winter-workspace",
+            };
 
             notice(diagnostics.err, "warning: something drifted");
 

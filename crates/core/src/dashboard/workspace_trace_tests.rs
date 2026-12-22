@@ -74,6 +74,7 @@ fn workspace_refresh_uses_the_dashboard_workspace_root() {
         plugins: crate::dashboard::plugins::PluginRegistry::empty(),
         plugin_bindings: Default::default(),
         clock: Clock::new(&host, UtcOffset::UTC),
+        program: "winter-workspace",
     };
     let ports = SharedPorts {
         files: &files,
@@ -86,6 +87,7 @@ fn workspace_refresh_uses_the_dashboard_workspace_root() {
             threshold: Level::Warning,
             switched: false,
         },
+        program: "winter-workspace",
     };
 
     let writer = crate::files::MemoryTree::default();

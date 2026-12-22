@@ -11,6 +11,7 @@ use crate::config_model::WorkspaceConfig;
 use crate::diagnostics::{self, Diagnostics, Record};
 use crate::git::{self, GitFailure};
 use crate::logging::Level;
+use crate::naming;
 use crate::pins::outcome::rendered;
 use crate::pins::resolve;
 use crate::ports::Ports;
@@ -403,7 +404,7 @@ impl Run<'_, '_, '_> {
                 return Ok(PushOutcome::refused(
                     repo,
                     PushStatus::NoUpstream,
-                    NO_DESTINATION.to_owned(),
+                    naming::render(NO_DESTINATION, self.diagnostics.program).into_owned(),
                 ));
             };
             let published = remote_ref(branch);

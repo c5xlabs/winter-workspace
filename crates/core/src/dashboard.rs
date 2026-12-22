@@ -177,6 +177,7 @@ fn open_session(
         plugins,
         plugin_bindings,
         clock: Clock::new(cx.host, cx.local_offset),
+        program: cx.identity.invoked,
     };
     if session.launch.config.debug_logger_test {
         session.history.seed_demo(session.clock.now_local());
@@ -189,6 +190,7 @@ fn open_session(
         start: cx.cwd,
         env: cx.env,
         log: cx.log,
+        program: cx.identity.invoked,
     };
     let interrupts = cx.interrupts;
     let stop = AtomicBool::new(false);
@@ -1123,6 +1125,8 @@ pub(crate) struct Session<'h> {
     /// The enabled plugin actions the keymap's handles name, and their compiled bindings.
     pub plugin_bindings: PluginBindings,
     pub clock: Clock<'h>,
+    /// The name the program was invoked as, which a message names a command by.
+    pub program: &'static str,
 }
 
 /// Notifications: each is kept, oldest first, until `now` passes its expiry; a key never dismisses one.

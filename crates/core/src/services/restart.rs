@@ -188,6 +188,7 @@ mod tests {
                 &mut Diagnostics {
                     err: &mut err,
                     log: Log::DEFAULT,
+                    program: "winter-workspace",
                 },
                 &owned(patterns),
             );

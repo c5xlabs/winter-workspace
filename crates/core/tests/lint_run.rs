@@ -138,6 +138,7 @@ impl Fixture {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: QUIET,
+            program: "winter-workspace",
         };
         run_lint(
             &ports,

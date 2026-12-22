@@ -125,7 +125,12 @@ impl Fixture {
             programs: &self.programs,
             tracer: &Spans::default(),
         };
-        materialize(&ports, self.tree.root(), &standalone(reference))
+        materialize(
+            &ports,
+            self.tree.root(),
+            &standalone(reference),
+            "other workspace",
+        )
     }
 }
 
@@ -198,7 +203,8 @@ fn a_stale_entry_with_an_untracked_file_is_refused_and_leaves_head_and_lock() {
     assert_eq!(
         message,
         RepoMessage::DirtyRePin {
-            name: "clone".to_owned()
+            name: "clone".to_owned(),
+            program: "other workspace",
         }
     );
     assert_eq!(f.head(), f.first);

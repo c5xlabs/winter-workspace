@@ -100,6 +100,7 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
     let mut diagnostics = Diagnostics {
         err: &mut *cx.err,
         log: cx.log,
+        program: cx.identity.invoked,
     };
     let terminal = cx.out_is_terminal;
     // The question and the events share stdout, and each borrows it only while it writes.
