@@ -203,22 +203,34 @@ fn race_site_classifier_rejects_unqualified_and_unrelated_io_failures() {
 }
 
 fn outcome(observed: &Observation, races: bool, root: &Path) {
-    assert!(observed.stderr.is_empty(), "{observed:?}");
+    let stderr = String::from_utf8_lossy(&observed.stderr);
+    assert!(
+        stderr.is_empty(),
+        "unexpected stderr: {stderr}\n{observed:?}"
+    );
     let events: Vec<Value> = String::from_utf8_lossy(&observed.stdout)
         .lines()
-        .map(|line| serde_json::from_str(line).expect("a whole JSON event"))
+        .map(|line| {
+            serde_json::from_str(line)
+                .unwrap_or_else(|error| panic!("not a whole JSON event ({error}): {line}"))
+        })
         .collect();
     let errors: Vec<_> = events
         .iter()
         .filter(|event| event["type"] == "repo_error")
         .collect();
     for event in &errors {
-        assert!(races, "repair must succeed: {observed:?}");
-        assert_eq!(event["repo"], "workspace", "{observed:?}");
-        let error = event["error"].as_str().expect("error text");
+        assert!(races, "repair must succeed, but reported: {event}");
+        assert_eq!(
+            event["repo"], "workspace",
+            "error outside workspace: {event}"
+        );
+        let error = event["error"]
+            .as_str()
+            .unwrap_or_else(|| panic!("error event without text: {event}"));
         assert!(
             projection_race_site(error, root),
-            "not a qualified projection failure site: {observed:?}"
+            "not a qualified projection failure site: {error}\nevent: {event}"
         );
     }
     // This fixture bounds possible failure sites while checking whole publication
@@ -228,21 +240,24 @@ fn outcome(observed: &Observation, races: bool, root: &Path) {
     assert_eq!(
         observed.exit,
         Exit::Code(if errors.is_empty() { 0 } else { 1 }),
-        "{observed:?}"
+        "exit does not match error events {errors:?}"
     );
+    let installed: Vec<_> = events
+        .iter()
+        .filter(|event| event["action"] == "workspace_skills_installed")
+        .collect();
     assert_eq!(
-        events
-            .iter()
-            .filter(|event| event["action"] == "workspace_skills_installed")
-            .count(),
+        installed.len(),
         usize::from(errors.is_empty()),
-        "{observed:?}"
+        "installed events {installed:?} do not match error events {errors:?}"
     );
-    assert!(events.iter().all(|event| {
-        !event["action"]
+    if let Some(event) = events.iter().find(|event| {
+        event["action"]
             .as_str()
             .is_some_and(|action| action.starts_with("skill_"))
-    }));
+    }) {
+        panic!("per-skill action outside workspace summary: {event}");
+    }
 }
 
 fn expected(source: &Path, name: &str) -> BTreeMap<PathBuf, Found> {

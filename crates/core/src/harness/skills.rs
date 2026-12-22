@@ -300,12 +300,20 @@ fn link(
                 .map_err(|error| link_error("symlink", target, destination, error))?;
             Ok(Some(Action::SkillCreated))
         }
-        Ok(None) => Err(InstallError::NotASymlink {
-            name: destination
-                .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_default(),
-        }),
+        // A peer can publish the link between the two reads; only a link that is still no link is refused.
+        Ok(None) => match files.read_link(destination) {
+            Ok(Some(text)) if text == target => Ok(None),
+            Ok(Some(_)) | Err(_) => {
+                replace(writer, dir, destination, target, prefix)?;
+                Ok(Some(Action::SkillUpdated))
+            }
+            Ok(None) => Err(InstallError::NotASymlink {
+                name: destination
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+            }),
+        },
     }
 }
 
@@ -416,7 +424,11 @@ fn copy_skill(
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default()
     };
-    let replaced = if files.is_dir(destination) {
+    // A peer can publish the copy between `is_dir` and `missing`: reading `is_dir` again before refusing
+    // treats that copy as the destination it now is.
+    let present =
+        files.is_dir(destination) || (!files.missing(destination) && files.is_dir(destination));
+    let replaced = if present {
         let wanted = skill_copy::hash(files, &skill.dir, Some(&skill.installed))?;
         if wanted == skill_copy::hash(files, destination, None)? {
             return Ok(None);
@@ -989,6 +1001,98 @@ mod tests {
             relative(Path::new("/ws/.claude/skills"), Path::new("/ws/x/a")),
             Path::new("../../x/a")
         );
+    }
+
+    /// A read port over `files` that answers as if `peer` were published at `destination` right after the
+    /// first look at it: that look finds nothing there, every later one finds the published entry.
+    struct PeerPublishes {
+        files: MemoryFiles,
+        destination: PathBuf,
+        looked: std::sync::atomic::AtomicBool,
+    }
+
+    impl PeerPublishes {
+        fn new(files: MemoryFiles, destination: &str) -> Self {
+            Self {
+                files,
+                destination: PathBuf::from(destination),
+                looked: std::sync::atomic::AtomicBool::new(false),
+            }
+        }
+        fn first_look(&self, path: &Path) -> bool {
+            path == self.destination && !self.looked.swap(true, std::sync::atomic::Ordering::SeqCst)
+        }
+    }
+
+    impl ReadFiles for PeerPublishes {
+        fn read(&self, path: &Path) -> io::Result<Option<Vec<u8>>> {
+            self.files.read(path)
+        }
+        fn is_file(&self, path: &Path) -> bool {
+            self.files.is_file(path)
+        }
+        fn exists(&self, path: &Path) -> bool {
+            self.files.exists(path)
+        }
+        fn missing(&self, path: &Path) -> bool {
+            path != self.destination && self.files.missing(path)
+        }
+        fn is_dir(&self, path: &Path) -> bool {
+            !self.first_look(path) && self.files.is_dir(path)
+        }
+        fn entries(&self, path: &Path) -> io::Result<Vec<std::ffi::OsString>> {
+            self.files.entries(path)
+        }
+        fn read_link(&self, path: &Path) -> io::Result<Option<PathBuf>> {
+            if self.first_look(path) {
+                return Ok(None);
+            }
+            self.files.read_link(path)
+        }
+        fn is_executable(&self, path: &Path) -> bool {
+            self.files.is_executable(path)
+        }
+    }
+
+    #[test]
+    fn a_link_a_peer_publishes_between_the_looks_is_kept() {
+        let files = PeerPublishes::new(
+            MemoryFiles::default()
+                .dir("/ws/.claude/skills")
+                .link("/ws/.claude/skills/kit-a", "../../../ext/skills/a"),
+            "/ws/.claude/skills/kit-a",
+        );
+        let writer = Recording::default();
+        install(&files, &writer, Vendor::Claude, Some(&skill()), &at(), None)
+            .expect("no termination")
+            .expect("the published link is the wanted one");
+        assert!(writer.calls.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_copy_a_peer_publishes_between_the_looks_is_kept() {
+        let body = "# a\n";
+        let files = PeerPublishes::new(
+            MemoryFiles::default()
+                .with("/ext/skills/a/SKILL.md", body.as_bytes())
+                .with(
+                    "/ws/.opencode/skill/kit-a/SKILL.md",
+                    skill_copy::transform("kit-a", body).as_bytes(),
+                ),
+            "/ws/.opencode/skill/kit-a",
+        );
+        let writer = Recording::default();
+        install(
+            &files,
+            &writer,
+            Vendor::Opencode,
+            Some(&skill()),
+            &at(),
+            None,
+        )
+        .expect("no termination")
+        .expect("the published copy is the wanted one");
+        assert!(writer.calls.lock().unwrap().is_empty());
     }
 
     #[test]
