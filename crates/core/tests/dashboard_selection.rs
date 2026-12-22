@@ -5,8 +5,8 @@ use std::fs;
 use std::path::PathBuf;
 
 use winter_workspace_core::{
-    CapturedSelection, FocusIdentity, NoTrace, OsFiles, OsPrograms, PluginScope, SelectedScope,
-    SelectionRefusal, TableTarget, capture_selection, confirm_selection,
+    CapturedSelection, EXECUTABLE, FocusIdentity, NoTrace, OsFiles, OsPrograms, PluginScope,
+    SelectedScope, SelectionRefusal, TableTarget, capture_selection, confirm_selection,
 };
 use winter_workspace_test_support::{CommitSpec, Git, TempTree, WorkspaceBuilder};
 
@@ -68,11 +68,26 @@ impl Fixture {
         focus: &FocusIdentity,
         scope: PluginScope,
     ) -> Result<CapturedSelection, SelectionRefusal> {
-        capture_selection(&OsFiles, &self.programs, &NoTrace, &self.root, focus, scope)
+        capture_selection(
+            &OsFiles,
+            &self.programs,
+            &NoTrace,
+            &self.root,
+            focus,
+            scope,
+            EXECUTABLE,
+        )
     }
 
     fn confirm(&self, captured: &CapturedSelection) -> Result<(), SelectionRefusal> {
-        confirm_selection(&OsFiles, &self.programs, &NoTrace, &self.root, captured)
+        confirm_selection(
+            &OsFiles,
+            &self.programs,
+            &NoTrace,
+            &self.root,
+            captured,
+            EXECUTABLE,
+        )
     }
 }
 

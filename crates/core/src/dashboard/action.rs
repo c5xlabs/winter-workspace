@@ -252,6 +252,7 @@ fn dispatch(
             ports.tracer,
             ports.start,
             &job.captured,
+            ports.program,
         )
         .map_err(Ended::Refused)
     };

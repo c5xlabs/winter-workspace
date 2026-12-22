@@ -474,6 +474,7 @@ pub fn capture(
     start: &Path,
     focus: &FocusIdentity,
     scope: Scope,
+    program: &'static str,
 ) -> Result<Captured, Refusal> {
     let workspace = config_load::load(files, start).map_err(|_| Refusal::Unreadable {
         target: "the workspace configuration".to_owned(),
@@ -489,6 +490,7 @@ pub fn capture(
                 tracer,
                 &workspace,
                 environment,
+                program,
             )?)
         }
         FocusIdentity::Table {
@@ -529,6 +531,7 @@ fn read_environment(
     tracer: &dyn CommandTracer,
     workspace: &Loaded,
     name: &str,
+    program: &'static str,
 ) -> Result<EnvironmentRead, Refusal> {
     let directory: PathBuf = workspace.root.join(name);
     if !files.is_dir(&directory) {
@@ -573,7 +576,7 @@ fn read_environment(
             Err(_) => Read::Unreadable,
         }
     };
-    let cells = fan_out(STATUS_PROBES, groups, &work, &mut |_| Ok(())).map_err(|_| {
+    let cells = fan_out(STATUS_PROBES, program, groups, &work, &mut |_| Ok(())).map_err(|_| {
         Refusal::Unreadable {
             target: name.to_owned(),
         }
@@ -599,6 +602,7 @@ pub fn confirm(
     tracer: &dyn CommandTracer,
     start: &Path,
     captured: &Captured,
+    program: &'static str,
 ) -> Result<(), Refusal> {
     let now = capture(
         files,
@@ -607,6 +611,7 @@ pub fn confirm(
         start,
         &captured.focus,
         captured.scope,
+        program,
     )?;
     if now.context == captured.context {
         Ok(())

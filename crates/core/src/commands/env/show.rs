@@ -59,7 +59,15 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
         programs: cx.programs,
         tracer: cx.tracer,
     };
-    let shown = match env_show::show(&ports, cx.host, cx.env, cx.interrupts, cx.cwd, params.scope) {
+    let shown = match env_show::show(
+        &ports,
+        cx.host,
+        cx.env,
+        cx.interrupts,
+        cx.cwd,
+        params.scope,
+        cx.identity.invoked,
+    ) {
         Ok(shown) => shown,
         Err(ShowError::Config(error)) => return Termination::Config(error),
         Err(ShowError::Env(error)) => return Termination::Env(error),

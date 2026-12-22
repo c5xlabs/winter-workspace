@@ -930,12 +930,18 @@ fn probe_each<T: Sync, R: Send>(
             tasks: vec![task],
         })
         .collect();
-    fan_out(STATUS_PROBES, groups, work, &mut |message| {
-        if let Message::Line(_, line) = message {
-            diagnostics::notice(diagnostics.err, line);
-        }
-        Ok(())
-    })
+    fan_out(
+        STATUS_PROBES,
+        diagnostics.program,
+        groups,
+        work,
+        &mut |message| {
+            if let Message::Line(_, line) = message {
+                diagnostics::notice(diagnostics.err, line);
+            }
+            Ok(())
+        },
+    )
     .map_err(|ending| -> Cause {
         match ending {
             Termination::Internal(error) => error,

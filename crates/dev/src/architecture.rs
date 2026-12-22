@@ -310,6 +310,9 @@ pub enum Violation {
     /// A topic source or a library or binary message names the program by its executable's name or its launcher
     /// form instead of the program token or the invoked name. `line` counts from 1.
     ProgramName { file: String, line: usize },
+    /// A library or binary source writes the executable's name as a string literal outside the lines of
+    /// [`EXECUTABLE_LITERALS`]. `line` counts from 1.
+    ExecutableLiteral { file: String, line: usize },
     /// A topic source or a library or binary message names a workspace command as `winter <command>`, a command
     /// the `winter` launcher does not have. `line` counts from 1.
     LauncherCommand {
@@ -404,6 +407,10 @@ impl fmt::Display for Violation {
             Self::ProgramName { file, line } => write!(
                 f,
                 "{file}:{line}: the program named as `{EXECUTABLE_NAME}` or `{LAUNCHER_NAME}`; write `{PROGRAM_TOKEN}`, or the invoked name a message is given, so it follows the invoked name"
+            ),
+            Self::ExecutableLiteral { file, line } => write!(
+                f,
+                "{file}:{line}: the executable's name written as a literal; pass the invoked name down, or name `naming::EXECUTABLE` where `WINTER_INVOKED_AS` is resolved"
             ),
             Self::LauncherCommand {
                 file,
@@ -993,6 +1000,58 @@ pub fn program_names(file: &str, source: &str, commands: &[&str]) -> Vec<Violati
                 file: file.to_owned(),
                 line: index + 1,
                 command: command.to_owned(),
+            });
+        }
+    }
+    violations
+}
+
+/// The lines of the library and binary sources that may write the executable's name as a string literal, each a
+/// file and a text its line holds: the one fallback for the invoked name, the nested child the program starts by
+/// its executable's name, and the telemetry names a trace is recorded under, which do not follow the invocation.
+const EXECUTABLE_LITERALS: [(&str, &str); 4] = [
+    (
+        "crates/core/src/naming.rs",
+        "pub const EXECUTABLE: &str = \"winter-workspace\";",
+    ),
+    (
+        "crates/core/src/programs.rs",
+        "Self::Workspace => \"winter-workspace\",",
+    ),
+    (
+        "crates/core/src/trace.rs",
+        "const DEFAULT_SERVICE_NAME: &str = \"winter-workspace\";",
+    ),
+    (
+        "crates/cli/src/trace.rs",
+        "const SCOPE: &str = \"winter-workspace\";",
+    ),
+];
+
+/// Each line of one library or binary source that writes the executable's name as a string literal, so that no
+/// code names the program by a default in place of the invoked name it is given. `file` is its path as
+/// [`forbidden_tokens`] takes it. A source is read up to its first `#[cfg(test)]` line, and neither a comment
+/// line nor a file of tests is read. The lines of [`EXECUTABLE_LITERALS`] pass.
+pub fn executable_literals(file: &str, source: &str) -> Vec<Violation> {
+    if file.ends_with("tests.rs") || file.contains("/tests/") {
+        return Vec::new();
+    }
+    let literal = format!("\"{EXECUTABLE_NAME}\"");
+    let mut violations = Vec::new();
+    for (index, text) in source.lines().enumerate() {
+        if text.trim_start().starts_with("#[cfg(test)]") {
+            break;
+        }
+        if text.trim_start().starts_with("//") || !text.contains(&literal) {
+            continue;
+        }
+        let allowed = EXECUTABLE_LITERALS
+            .iter()
+            .any(|(allowed, held)| *allowed == file && text.contains(held));
+        if !allowed {
+            violations.push(Violation::ExecutableLiteral {
+                file: file.to_owned(),
+                line: index + 1,
             });
         }
     }
@@ -3186,6 +3245,61 @@ Runs in a scratch copy of the checkout.
         assert!(matrix_command_ids(text).is_empty());
         assert!(matrix_manual_methods(text).is_empty());
         assert!(matrix_tool_ids(text).is_empty());
+    }
+
+    fn executable_literal_lines(file: &str, source: &str) -> Vec<usize> {
+        executable_literals(file, source)
+            .into_iter()
+            .map(|violation| match violation {
+                Violation::ExecutableLiteral { line, .. } => line,
+                other => panic!("{other}"),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_executable_name_as_a_literal_is_reported_outside_its_allowed_lines() {
+        let source = concat!(
+            "// \"winter-workspace\" in a comment\n",
+            "let d = Diagnostics { program: \"winter-workspace\" };\n",
+            "let words = \"winter-workspace service\";\n",
+            "#[cfg(test)]\n",
+            "let d = Diagnostics { program: \"winter-workspace\" };\n",
+        );
+
+        assert_eq!(
+            executable_literal_lines("crates/core/src/observe.rs", source),
+            [2]
+        );
+        assert_eq!(
+            executable_literal_lines("crates/cli/src/main.rs", source),
+            [2]
+        );
+        assert_eq!(
+            executable_literal_lines("crates/core/src/observe_tests.rs", source),
+            Vec::<usize>::new()
+        );
+    }
+
+    #[test]
+    fn the_executable_name_passes_on_its_allowed_lines_alone() {
+        let constant = "pub const EXECUTABLE: &str = \"winter-workspace\";\n";
+
+        assert_eq!(
+            executable_literal_lines("crates/core/src/naming.rs", constant),
+            Vec::<usize>::new()
+        );
+        assert_eq!(
+            executable_literal_lines("crates/core/src/other.rs", constant),
+            [1]
+        );
+        assert_eq!(
+            executable_literal_lines(
+                "crates/core/src/naming.rs",
+                "pub const OTHER: &str = \"winter-workspace\";\n"
+            ),
+            [1]
+        );
     }
 
     const COMMANDS: [&str; 5] = ["service", "env", "setup", "doctor", "status"];

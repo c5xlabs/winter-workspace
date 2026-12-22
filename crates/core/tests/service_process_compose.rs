@@ -28,8 +28,8 @@ const BOTH_SCOPES: &str = "\
 /// The stand-in `process-compose`, of shell builtins alone. Each call takes the next free number under `calls/`
 /// by creating that file with no clobbering, which only one of several calls at once can, and records its
 /// arguments there, each ended by a NUL. `up` leaves a file at the path after its `-u`; a `process list` call
-/// prints `list.json` of the tree, or no process when there is none; `version` prints a version the provider
-/// drives.
+/// prints `list.json` of the tree, or no process when there is none, and fails when the tree holds `refused`;
+/// `version` prints a version the provider drives.
 const STUB: &str = r#"#!/bin/sh
 tree='@TREE@'
 n=1
@@ -48,7 +48,10 @@ case $1 in
         ;;
     process)
         if [ "$2" = list ]; then
-            if [ -f "$tree/list.json" ]; then
+            if [ -f "$tree/refused" ]; then
+                printf 'connection refused\n' >&2
+                exit 1
+            elif [ -f "$tree/list.json" ]; then
                 while IFS= read -r line || [ -n "$line" ]; do printf '%s\n' "$line"; done <"$tree/list.json"
             else
                 printf '[]\n'
@@ -227,6 +230,32 @@ fn status_prints_the_document_mapped_from_the_process_list() {
     assert_eq!(services.len(), 1, "{document}");
     assert_eq!(services[0]["name"], "api");
     assert_eq!(services[0]["state"], "running");
+}
+
+#[test]
+fn status_over_an_unreachable_daemon_names_the_remedy_by_the_invoked_program() {
+    let fixture = fixture(Some(SERVICES));
+    fixture.launched();
+    fs::write(fixture.tree.root().join("refused"), "").expect("the refusal");
+
+    let ended = InProcess::new(&["service", "status", "alpha"])
+        .cwd(&fixture.root)
+        .pinned(&fixture.env)
+        .invoked("other workspace")
+        .run();
+
+    assert!(
+        ended.stderr.contains(
+            "run `other workspace service up alpha` or `other workspace service down alpha`"
+        ),
+        "{}",
+        ended.stderr
+    );
+    assert!(
+        !ended.stderr.contains("winter-workspace service"),
+        "{}",
+        ended.stderr
+    );
 }
 
 #[test]

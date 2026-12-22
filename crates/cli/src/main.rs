@@ -29,8 +29,8 @@ use std::thread::{self, ThreadId};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use winter_workspace_core::{
-    HoldPanics, Homes, Identity, InternalError, Invocation, ProcessEnv, Termination, TraceSettings,
-    invoked_name, run, settings,
+    EXECUTABLE, HoldPanics, Homes, Identity, InternalError, Invocation, ProcessEnv, Termination,
+    TraceSettings, invoked_name, run, settings,
 };
 
 mod http;
@@ -74,7 +74,7 @@ impl winter_workspace_core::OpenTerminal for NoTerminal {
 /// not empty; else the executable's own name. Read once for the life of the process, so it is kept for that life.
 fn invoked_as(env: &ProcessEnv) -> &'static str {
     match invoked_name(env.get("WINTER_INVOKED_AS").and_then(OsStr::to_str)) {
-        "winter-workspace" => "winter-workspace",
+        EXECUTABLE => EXECUTABLE,
         name => Box::leak(name.to_owned().into_boxed_str()),
     }
 }
@@ -130,7 +130,7 @@ fn main() -> ExitCode {
                 cwd,
                 env,
                 identity: Identity {
-                    program: "winter-workspace",
+                    program: EXECUTABLE,
                     invoked,
                     version: env!("CARGO_PKG_VERSION"),
                 },

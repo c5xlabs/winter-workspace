@@ -455,7 +455,7 @@ fn run(
         merge_target(ports, &mut diagnostics, task, mode, autostash)
     };
     let mut success = true;
-    let results = fan_out(REMOTE_TASKS, groups, &work, &mut |message| {
+    let results = fan_out(REMOTE_TASKS, program, groups, &work, &mut |message| {
         let (index, result) = match message {
             Message::Line(_, line) => {
                 diagnostics::notice(diagnostics.err, line);

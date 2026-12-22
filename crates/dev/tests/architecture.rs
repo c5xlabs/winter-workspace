@@ -179,6 +179,23 @@ fn topics_and_messages_name_commands_by_the_program_token() {
 }
 
 #[test]
+fn library_and_binary_sources_write_the_executable_name_only_where_allowed() {
+    let root = repository_root();
+    let mut violations = Vec::new();
+    for directory in [LIBRARY_SOURCES, BINARY_SOURCES] {
+        let files = files_below(&root.join(directory));
+        assert!(!files.is_empty(), "{directory} holds no file");
+        for path in files {
+            let file = path.strip_prefix(&root).unwrap().to_str().unwrap();
+            let source = String::from_utf8_lossy(&std::fs::read(&path).unwrap()).into_owned();
+            violations.extend(architecture::executable_literals(file, &source));
+        }
+    }
+
+    assert_none("executable literals", &violations);
+}
+
+#[test]
 fn the_binary_sources_start_wait_on_and_signal_no_child() {
     let root = repository_root();
     let files = files_below(&root.join(BINARY_SOURCES));
