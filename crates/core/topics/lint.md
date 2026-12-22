@@ -26,8 +26,21 @@ Each scope runs the three `core` checks, `extractability`, `file-size`, and `req
 of the workspace, then the lint scripts of each adopted extension. A finding has a source, a check, a status of `pass`,
 `warn`, or `fail`, a message, and optionally a file, a line, and a remediation.
 
-`[lint.ignore]` rules in the workspace configuration suppress findings by path. A suppressed finding is counted and not
-reported unless `--show-ignored` is given. A rule that matches nothing is reported as a stale-rule warning.
+A suppressed finding is counted and not reported unless `--show-ignored` is given.
+
+## Ignore rules
+
+`[lint.ignore]` suppresses findings by path. `paths` holds globs that apply to every check, and `[lint.ignore.checks]`
+holds globs by check name.
+
+- A repository declares its own rules in its `winter-ext.toml`, with globs relative to the repository. A manifest that
+  also contributes lint scripts lists them as `scripts` under `[lint]`.
+- The workspace configuration declares rules with globs relative to the workspace root. For one project repository, in
+  every environment, it uses `paths` and `checks` under `[lint.ignore.repo.<name>]`, with globs relative to that
+  repository. `repos` names project repositories to leave out whole.
+
+A rule is reported as stale when its globs match no file, or when they match files the scope covers and suppress no
+finding there.
 
 ## Report
 
