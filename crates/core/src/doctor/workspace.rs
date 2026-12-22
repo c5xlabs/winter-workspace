@@ -11,6 +11,7 @@ use crate::config_model::Workspace;
 use crate::environments;
 use crate::extensions::context_file::CONTEXT_FILE;
 use crate::files::ReadFiles;
+use crate::naming;
 use crate::ports::Ports;
 use crate::programs::{Call, Exit, Group, Program, Stdin};
 use crate::workspace_files;
@@ -23,13 +24,16 @@ pub(super) fn core(
     ports: &Ports<'_>,
     workspace: &Workspace,
     registry: &Registry,
+    program: &str,
 ) -> Vec<ProbeResult> {
     let mut results = vec![git_binary(ports, &workspace.root), config_parses()];
-    results.extend(repositories(ports.files, workspace));
-    results.extend(envs(ports, workspace, registry));
-    results.extend(extension_symlinks(ports.files, &workspace.root));
+    results.extend(repositories(ports.files, workspace, program));
+    results.extend(envs(ports, workspace, registry, program));
+    results.extend(extension_symlinks(ports.files, &workspace.root, program));
     results.extend(agents_shim(ports.files, &workspace.root));
-    results.extend(context_import(ports.files, &workspace.root));
+    if workspace.config.import_agents_winter {
+        results.extend(context_import(ports.files, &workspace.root, program));
+    }
     results
 }
 
@@ -125,7 +129,7 @@ fn config_parses() -> ProbeResult {
     row(CheckStatus::Pass, ".winter/config.toml", "parses", None)
 }
 
-fn repositories(files: &dyn ReadFiles, workspace: &Workspace) -> Vec<ProbeResult> {
+fn repositories(files: &dyn ReadFiles, workspace: &Workspace, program: &str) -> Vec<ProbeResult> {
     let root = &workspace.root;
     let config = &workspace.config;
     let projects = config.project_repositories.iter().map(|project| {
@@ -140,18 +144,21 @@ fn repositories(files: &dyn ReadFiles, workspace: &Workspace) -> Vec<ProbeResult
     });
     projects
         .chain(standalones)
-        .map(|(kind, name, path)| repository(files, format!("{kind}: {name}"), &path))
+        .map(|(kind, name, path)| repository(files, format!("{kind}: {name}"), &path, program))
         .collect()
 }
 
-fn repository(files: &dyn ReadFiles, name: String, path: &Path) -> ProbeResult {
+fn repository(files: &dyn ReadFiles, name: String, path: &Path, program: &str) -> ProbeResult {
     let shown = path.display();
     if !files.is_dir(path) {
         return row(
             CheckStatus::Fail,
             name,
             format!("missing directory {shown}"),
-            Some("Run `%program% setup` to clone declared repos."),
+            Some(&naming::render(
+                "Run `%program% setup` to clone declared repos.",
+                program,
+            )),
         );
     }
     if !files.exists(&path.join(".git")) {
@@ -159,13 +166,21 @@ fn repository(files: &dyn ReadFiles, name: String, path: &Path) -> ProbeResult {
             CheckStatus::Fail,
             name,
             format!("not a git repository ({shown})"),
-            Some("Remove the stray directory and re-run `%program% setup`."),
+            Some(&naming::render(
+                "Remove the stray directory and re-run `%program% setup`.",
+                program,
+            )),
         );
     }
     row(CheckStatus::Pass, name, shown.to_string(), None)
 }
 
-fn envs(ports: &Ports<'_>, workspace: &Workspace, registry: &Registry) -> Vec<ProbeResult> {
+fn envs(
+    ports: &Ports<'_>,
+    workspace: &Workspace,
+    registry: &Registry,
+    program: &str,
+) -> Vec<ProbeResult> {
     let enumeration_failed = |cause: String| {
         vec![row(
             CheckStatus::Fail,
@@ -185,11 +200,11 @@ fn envs(ports: &Ports<'_>, workspace: &Workspace, registry: &Registry) -> Vec<Pr
         };
     present
         .iter()
-        .map(|env| env_row(ports, workspace, env))
+        .map(|env| env_row(ports, workspace, env, program))
         .collect()
 }
 
-fn env_row(ports: &Ports<'_>, workspace: &Workspace, env: &str) -> ProbeResult {
+fn env_row(ports: &Ports<'_>, workspace: &Workspace, env: &str, program: &str) -> ProbeResult {
     let name = format!("env: {env}");
     let projects = &workspace.config.project_repositories;
     let problems: Vec<String> = projects
@@ -234,13 +249,13 @@ fn env_row(ports: &Ports<'_>, workspace: &Workspace, env: &str) -> ProbeResult {
             name,
             problems.join("; "),
             Some(&format!(
-                "Run `%program% env create {env}` to reconcile worktrees."
+                "Run `{program} env create {env}` to reconcile worktrees."
             )),
         )
     }
 }
 
-fn extension_symlinks(files: &dyn ReadFiles, root: &Path) -> Option<ProbeResult> {
+fn extension_symlinks(files: &dyn ReadFiles, root: &Path, program: &str) -> Option<ProbeResult> {
     let mut orphans = Vec::new();
     let mut unlisted = Vec::new();
     let mut any = false;
@@ -283,17 +298,25 @@ fn extension_symlinks(files: &dyn ReadFiles, root: &Path) -> Option<ProbeResult>
         CheckStatus::Fail,
         "extension symlinks",
         parts.join("; "),
-        Some("Run `%program% setup` to prune stale extension symlinks."),
+        Some(&naming::render(
+            "Run `%program% setup` to prune stale extension symlinks.",
+            program,
+        )),
     ))
 }
 
 /// The row of `CLAUDE.md`, and none when there is no such file. Claude Code reads `AGENTS.md` without it, so
-/// only a file that neither imports `AGENTS.md` nor is empty is warned of; nothing here fails.
+/// only a file that neither imports `AGENTS.md`, is `AGENTS.md` through a symbolic link, nor is empty is warned of;
+/// nothing here fails.
 fn agents_shim(files: &dyn ReadFiles, root: &Path) -> Option<ProbeResult> {
     let name = "AGENTS.md shim";
     let claude = root.join("CLAUDE.md");
     if !files.is_file(&claude) {
         return None;
+    }
+    let agents = root.join("AGENTS.md");
+    if files.is_file(&agents) && files.resolve(&claude) == files.resolve(&agents) {
+        return Some(row(CheckStatus::Pass, name, "CLAUDE.md is AGENTS.md", None));
     }
     let text = match files.read(&claude) {
         Ok(Some(bytes)) => String::from_utf8(bytes).map_err(|e| e.to_string()),
@@ -330,8 +353,9 @@ fn agents_shim(files: &dyn ReadFiles, root: &Path) -> Option<ProbeResult> {
     })
 }
 
-/// A warning when `AGENTS.winter.md` is there and no line of `AGENTS.md` imports it, and none otherwise.
-fn context_import(files: &dyn ReadFiles, root: &Path) -> Option<ProbeResult> {
+/// A warning when `AGENTS.winter.md` is there and `AGENTS.md` does not import it, and none otherwise. Asked only
+/// while the configuration lets the managed block import the file.
+fn context_import(files: &dyn ReadFiles, root: &Path, program: &str) -> Option<ProbeResult> {
     if !files.is_file(&root.join(CONTEXT_FILE)) {
         return None;
     }
@@ -344,9 +368,10 @@ fn context_import(files: &dyn ReadFiles, root: &Path) -> Option<ProbeResult> {
         CheckStatus::Warn,
         "AGENTS.winter.md import",
         "AGENTS.winter.md exists but AGENTS.md does not import it",
-        Some(
+        Some(&naming::render(
             "Add a line `@AGENTS.winter.md` to AGENTS.md, or run `%program% setup` where AGENTS.md holds the managed safety block.",
-        ),
+            program,
+        )),
     ))
 }
 
@@ -432,7 +457,7 @@ mod tests {
             programs,
             tracer: &NoTrace,
         };
-        core(&ports, &workspace, registry)
+        core(&ports, &workspace, registry, "%program%")
     }
 
     fn git_ok() -> io::Result<Finished> {
@@ -880,10 +905,13 @@ mod tests {
             base().with("/ws/AGENTS.winter.md", b"x"),
             base()
                 .with("/ws/AGENTS.winter.md", b"x")
-                .with("/ws/AGENTS.md", b"See @AGENTS.winter.md\n"),
+                .with("/ws/AGENTS.md", b"See `@AGENTS.winter.md`\n"),
             base()
                 .with("/ws/AGENTS.winter.md", b"x")
                 .with("/ws/AGENTS.md", b"```\n@AGENTS.winter.md\n```\n"),
+            base()
+                .with("/ws/AGENTS.winter.md", b"x")
+                .with("/ws/AGENTS.md", b"````\n```\n@AGENTS.winter.md\n````\n"),
         ] {
             let row = context_row(files).unwrap();
 
@@ -907,5 +935,43 @@ mod tests {
             )
             .is_none()
         );
+        for agents in [
+            &b"See @AGENTS.winter.md\n"[..],
+            include_bytes!("../../tests/data/workspace-agents.md"),
+        ] {
+            let files = base()
+                .with("/ws/AGENTS.winter.md", b"x")
+                .with("/ws/AGENTS.md", agents);
+            assert!(context_row(files).is_none());
+        }
+    }
+
+    #[test]
+    fn an_opted_out_workspace_gives_no_import_row() {
+        let files = MemoryFiles::default()
+            .with(
+                "/ws/.winter/config.toml",
+                format!("import_agents_winter = false\n{CONFIG}").as_bytes(),
+            )
+            .with("/ws/projects/api/.git/HEAD", b"")
+            .with("/ws/projects/web/.git/HEAD", b"")
+            .with("/ws/tools/.git/HEAD", b"")
+            .with("/ws/AGENTS.winter.md", b"x")
+            .with("/ws/AGENTS.md", b"# Mine\n");
+
+        assert!(context_row(files).is_none());
+    }
+
+    #[test]
+    fn a_claude_md_linked_to_agents_md_passes() {
+        for target in ["AGENTS.md", "/ws/AGENTS.md"] {
+            let files = base()
+                .with("/ws/AGENTS.md", b"# Rules of my own\n")
+                .link("/ws/CLAUDE.md", target);
+            let row = shim(files).unwrap();
+
+            assert_eq!(row.status, CheckStatus::Pass, "{target}");
+            assert_eq!(row.message, "CLAUDE.md is AGENTS.md", "{target}");
+        }
     }
 }
