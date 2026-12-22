@@ -1,7 +1,7 @@
-//! The eager safety block of the workspace's `AGENTS.md`, and the `CLAUDE.md` shim.
+//! The eager safety block of the workspace's `AGENTS.md`.
 //!
-//! Both files are shared with the user: nothing outside the block is rewritten, and a conflict writes nothing.
-//! Each entry is one update of one file through the file port.
+//! The file is shared with the user: nothing outside the block is rewritten, and a conflict writes nothing.
+//! Each entry is one update of the file through the file port.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -14,9 +14,6 @@ use crate::topics::eager_text;
 pub const SAFETY_BLOCK: &str = "winter-workspace/safety";
 
 const AGENTS_FILE: &str = "AGENTS.md";
-const SHIM_FILE: &str = "CLAUDE.md";
-/// The line of `CLAUDE.md` that includes `AGENTS.md`.
-const SHIM_LINE: &str = "@AGENTS.md";
 
 /// What placing or refreshing the safety block did to `AGENTS.md`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,18 +42,6 @@ pub enum Conflict {
     },
 }
 
-/// What [`shim`] found or did.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Shim {
-    Created,
-    /// The file includes `AGENTS.md` already.
-    Present,
-    /// The file is there without the line that includes `AGENTS.md`.
-    Conflict {
-        path: PathBuf,
-    },
-}
-
 /// Whether an `AGENTS.md` without the block gets it.
 #[derive(Clone, Copy)]
 enum Missing {
@@ -74,26 +59,6 @@ pub fn place(writer: &dyn WriteFiles, root: &Path) -> io::Result<Placement> {
 /// alone, whatever else it holds, and none is created.
 pub fn refresh(writer: &dyn WriteFiles, root: &Path) -> io::Result<Placement> {
     write_block(writer, root, Missing::Leave)
-}
-
-/// Writes `<root>/CLAUDE.md` as the include of `AGENTS.md` when there is no such file.
-pub fn shim(writer: &dyn WriteFiles, root: &Path) -> io::Result<Shim> {
-    let path = root.join(SHIM_FILE);
-    let mut outcome = Shim::Present;
-    writer.update(&path, &mut |current| {
-        let Some(bytes) = current else {
-            outcome = Shim::Created;
-            return Some(format!("{SHIM_LINE}\n").into_bytes());
-        };
-        if !bytes
-            .split(|byte| *byte == b'\n')
-            .any(|line| line == SHIM_LINE.as_bytes())
-        {
-            outcome = Shim::Conflict { path: path.clone() };
-        }
-        None
-    })?;
-    Ok(outcome)
 }
 
 fn write_block(writer: &dyn WriteFiles, root: &Path, missing: Missing) -> io::Result<Placement> {

@@ -631,7 +631,7 @@ mod tests {
         let files = workspace("doctor = \"probe.sh\"\n")
             .with_mode("/ws/probe.sh", b"#!/bin/sh\n", 0o755)
             .failing_dir("/ws/.claude/skills", std::io::ErrorKind::PermissionDenied)
-            .with("/ws/AGENTS.md", b"x");
+            .with("/ws/CLAUDE.md", b"x");
         let programs = Scripted::answering([ended(0, WORKSPACE_PROBE, "")]);
 
         let outcome = run_with(&files, programs, None);
@@ -642,7 +642,7 @@ mod tests {
                 GIT,
                 CONFIG,
                 ("core", "extension symlinks", CheckStatus::Fail),
-                ("core", "AGENTS.md shim", CheckStatus::Fail),
+                ("core", "AGENTS.md shim", CheckStatus::Warn),
                 ("port", "port config invariant", CheckStatus::Pass),
                 ("port", "registry drift", CheckStatus::Pass),
                 ("project", "alpha", CheckStatus::Pass),

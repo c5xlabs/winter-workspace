@@ -1,4 +1,4 @@
-summary = "A CLAUDE.md with no AGENTS.md fails the shim row as a missing AGENTS.md."
+summary = "A CLAUDE.md shim with no AGENTS.md beside it passes the shim row."
 
 [fixture]
 workspace_git = true

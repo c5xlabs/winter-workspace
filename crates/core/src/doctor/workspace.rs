@@ -1,5 +1,5 @@
 //! The core step of a doctor run: git, the configuration, the declared repositories, the envs' worktrees, the
-//! extension links, and the `AGENTS.md` shim. Every result has the source `core`, and the step reads only.
+//! extension links, and `CLAUDE.md`. Every result has the source `core`, and the step reads only.
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -284,59 +284,53 @@ fn extension_symlinks(files: &dyn ReadFiles, root: &Path) -> Option<ProbeResult>
     ))
 }
 
+/// The row of `CLAUDE.md`, and none when there is no such file. Claude Code reads `AGENTS.md` without it, so
+/// only a file that neither imports `AGENTS.md` nor is empty is warned of; nothing here fails.
 fn agents_shim(files: &dyn ReadFiles, root: &Path) -> Option<ProbeResult> {
     let name = "AGENTS.md shim";
     let claude = root.join("CLAUDE.md");
-    let agents = files.is_file(&root.join("AGENTS.md"));
-    let has_claude = files.is_file(&claude);
-    Some(match (has_claude, agents) {
-        (false, false) => return None,
-        (true, false) => row(
-            CheckStatus::Fail,
+    if !files.is_file(&claude) {
+        return None;
+    }
+    let text = match files.read(&claude) {
+        Ok(Some(bytes)) => String::from_utf8(bytes).map_err(|e| e.to_string()),
+        Ok(None) => Err("no such file".to_owned()),
+        Err(error) => Err(error.to_string()),
+    };
+    Some(match text {
+        Err(cause) => row(
+            CheckStatus::Warn,
             name,
-            "CLAUDE.md exists but AGENTS.md is missing",
-            Some(
-                "Create AGENTS.md with the canonical body and reduce CLAUDE.md to a single `@AGENTS.md` import.",
-            ),
+            format!("cannot read CLAUDE.md: {cause}"),
+            None,
         ),
-        (false, true) => row(
-            CheckStatus::Fail,
+        Ok(text) if checks::strip(&text) == "@AGENTS.md" => row(
+            CheckStatus::Pass,
             name,
-            "AGENTS.md exists but CLAUDE.md is missing",
-            Some(
-                "Create CLAUDE.md containing a single `@AGENTS.md` import so Claude Code retains its entry point.",
-            ),
+            "CLAUDE.md is the @AGENTS.md shim",
+            None,
         ),
-        (true, true) => {
-            let text = match files.read(&claude) {
-                Ok(Some(bytes)) => String::from_utf8(bytes).map_err(|e| e.to_string()),
-                Ok(None) => Err("no such file".to_owned()),
-                Err(error) => Err(error.to_string()),
-            };
-            match text {
-                Err(cause) => row(
-                    CheckStatus::Fail,
-                    name,
-                    format!("cannot read CLAUDE.md: {cause}"),
-                    None,
-                ),
-                Ok(text) if checks::strip(&text) == "@AGENTS.md" => row(
-                    CheckStatus::Pass,
-                    name,
-                    "CLAUDE.md is the @AGENTS.md shim",
-                    None,
-                ),
-                Ok(_) => row(
-                    CheckStatus::Fail,
-                    name,
-                    "CLAUDE.md is not the @AGENTS.md shim (body has drifted back or shim points elsewhere)",
-                    Some(
-                        "Reduce CLAUDE.md to a single `@AGENTS.md` import and move its body into AGENTS.md.",
-                    ),
-                ),
-            }
+        Ok(text) if imports(&text, "AGENTS.md") => {
+            row(CheckStatus::Pass, name, "CLAUDE.md imports AGENTS.md", None)
         }
+        Ok(text) if checks::strip(&text).is_empty() => {
+            row(CheckStatus::Pass, name, "CLAUDE.md is empty", None)
+        }
+        Ok(_) => row(
+            CheckStatus::Warn,
+            name,
+            "CLAUDE.md neither imports AGENTS.md nor is empty",
+            Some(
+                "Add a line `@AGENTS.md` to CLAUDE.md, or move its body into AGENTS.md and delete it.",
+            ),
+        ),
     })
+}
+
+/// Whether a line of `text`, trimmed, is the import `@<file>`.
+fn imports(text: &str, file: &str) -> bool {
+    text.lines()
+        .any(|line| checks::strip(line).strip_prefix('@') == Some(file))
 }
 
 #[cfg(test)]
@@ -795,88 +789,59 @@ mod tests {
     }
 
     #[test]
-    fn neither_file_gives_no_shim_row() {
+    fn no_claude_md_gives_no_shim_row_whether_or_not_agents_md_is_there() {
         assert!(shim(base()).is_none());
+        assert!(shim(base().with("/ws/AGENTS.md", b"x")).is_none());
     }
 
     #[test]
-    fn one_file_without_the_other_fails_with_its_text() {
-        let claude = shim(base().with("/ws/CLAUDE.md", b"x")).unwrap();
-        let agents = shim(base().with("/ws/AGENTS.md", b"x")).unwrap();
+    fn a_claude_md_that_imports_agents_md_or_is_empty_passes() {
+        for (content, message) in [
+            ("\u{1c}@AGENTS.md\n", "CLAUDE.md is the @AGENTS.md shim"),
+            (
+                "# Mine\n\n @AGENTS.md \nmore\n",
+                "CLAUDE.md imports AGENTS.md",
+            ),
+            ("", "CLAUDE.md is empty"),
+            (" \n\n", "CLAUDE.md is empty"),
+        ] {
+            let row = shim(base().with("/ws/CLAUDE.md", content.as_bytes())).unwrap();
 
-        assert_eq!(claude.message, "CLAUDE.md exists but AGENTS.md is missing");
-        assert_eq!(agents.message, "AGENTS.md exists but CLAUDE.md is missing");
-        assert!(
-            claude
-                .remediation
-                .as_deref()
-                .unwrap()
-                .starts_with("Create AGENTS.md")
-        );
-        assert!(
-            agents
-                .remediation
-                .as_deref()
-                .unwrap()
-                .starts_with("Create CLAUDE.md")
-        );
+            assert_eq!(row.status, CheckStatus::Pass, "{content:?}");
+            assert_eq!(row.message, message, "{content:?}");
+        }
     }
 
     #[test]
-    fn the_shim_passes_when_claude_md_is_the_import_alone_trimmed() {
-        let files = base()
-            .with("/ws/AGENTS.md", b"x")
-            .with("/ws/CLAUDE.md", "\u{1c}@AGENTS.md\n".as_bytes());
-
-        let row = shim(files).unwrap();
-
-        assert_eq!(row.status, CheckStatus::Pass);
-        assert_eq!(row.message, "CLAUDE.md is the @AGENTS.md shim");
-    }
-
-    #[test]
-    fn a_drifted_claude_md_fails() {
-        let files = base()
-            .with("/ws/AGENTS.md", b"x")
-            .with("/ws/CLAUDE.md", b"@AGENTS.md\nmore\n");
-
-        let row = shim(files).unwrap();
-
-        assert_eq!(row.status, CheckStatus::Fail);
-        assert!(
-            row.message
-                .starts_with("CLAUDE.md is not the @AGENTS.md shim")
-        );
-        assert!(
-            row.remediation
-                .as_deref()
-                .unwrap()
-                .starts_with("Reduce CLAUDE.md")
-        );
-    }
-
-    #[test]
-    fn an_unreadable_or_non_utf8_claude_md_fails_with_the_cause_and_no_remediation() {
-        let bad = shim(
+    fn a_claude_md_with_a_body_of_its_own_is_warned_of_with_or_without_agents_md() {
+        for files in [
+            base().with("/ws/CLAUDE.md", b"rules\nSee @AGENTS.md\n"),
             base()
                 .with("/ws/AGENTS.md", b"x")
-                .with("/ws/CLAUDE.md", b"\xff\xfe"),
-        )
-        .unwrap();
-        let denied = shim(
-            base()
-                .with("/ws/AGENTS.md", b"x")
-                .failing("/ws/CLAUDE.md", io::ErrorKind::PermissionDenied),
-        );
+                .with("/ws/CLAUDE.md", b"@AGENTS.winter.md\n"),
+        ] {
+            let row = shim(files).unwrap();
 
-        assert_eq!(bad.status, CheckStatus::Fail);
-        assert!(bad.message.starts_with("cannot read CLAUDE.md: "));
-        assert_eq!(bad.remediation, None);
-        if let Some(denied) = denied {
+            assert_eq!(row.status, CheckStatus::Warn);
+            assert_eq!(
+                row.message,
+                "CLAUDE.md neither imports AGENTS.md nor is empty"
+            );
             assert!(
-                denied.message.starts_with("cannot read CLAUDE.md: ")
-                    || denied.status == CheckStatus::Fail
+                row.remediation
+                    .as_deref()
+                    .unwrap()
+                    .starts_with("Add a line `@AGENTS.md`")
             );
         }
+    }
+
+    #[test]
+    fn an_unreadable_or_non_utf8_claude_md_is_warned_of_with_the_cause() {
+        let bad = shim(base().with("/ws/CLAUDE.md", b"\xff\xfe")).unwrap();
+
+        assert_eq!(bad.status, CheckStatus::Warn);
+        assert!(bad.message.starts_with("cannot read CLAUDE.md: "));
+        assert_eq!(bad.remediation, None);
     }
 }

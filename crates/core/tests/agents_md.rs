@@ -1,4 +1,4 @@
-//! The eager safety block of `AGENTS.md`, and the `CLAUDE.md` shim.
+//! The eager safety block of `AGENTS.md`.
 
 use std::fs;
 use std::io;
@@ -6,7 +6,7 @@ use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 use winter_workspace_core::{
-    Conflict, OsFiles, Placement, SAFETY_BLOCK, Shim, eager_text, place, refresh, shim,
+    Conflict, OsFiles, Placement, SAFETY_BLOCK, eager_text, place, refresh,
 };
 use winter_workspace_test_support::TempTree;
 
@@ -180,51 +180,5 @@ fn refresh_leaves_a_file_without_the_begin_marker_line() {
         });
 
         assert_eq!(placement, Placement::Absent, "{content:?}");
-    }
-}
-
-#[test]
-fn shim_writes_the_include_when_there_is_no_file() {
-    let tree = TempTree::new().expect("a tree");
-
-    let outcome = shim(&OsFiles, &tree.workspace_dir()).expect("an update");
-
-    assert_eq!(outcome, Shim::Created);
-    assert_eq!(
-        fs::read(tree.workspace_dir().join("CLAUDE.md")).expect("the file"),
-        b"@AGENTS.md\n"
-    );
-}
-
-#[test]
-fn shim_leaves_a_file_that_holds_the_include_line() {
-    for content in [
-        b"@AGENTS.md\n".as_slice(),
-        b"@AGENTS.md",
-        b"# Mine\n\n@AGENTS.md\nmore\n",
-    ] {
-        let (outcome, _) = untouched("CLAUDE.md", content, |root| {
-            shim(&OsFiles, root).expect("an update")
-        });
-
-        assert_eq!(outcome, Shim::Present, "{content:?}");
-    }
-}
-
-#[test]
-fn shim_leaves_any_other_file_as_a_conflict() {
-    for content in [
-        b"".as_slice(),
-        b"# Mine\n",
-        b" @AGENTS.md\n",
-        b"@AGENTS.md \n",
-        b"See @AGENTS.md\n",
-        b"\xff\n",
-    ] {
-        let (outcome, path) = untouched("CLAUDE.md", content, |root| {
-            shim(&OsFiles, root).expect("an update")
-        });
-
-        assert_eq!(outcome, Shim::Conflict { path }, "{content:?}");
     }
 }

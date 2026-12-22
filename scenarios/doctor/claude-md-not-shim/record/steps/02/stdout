@@ -3,8 +3,7 @@
   ✓ git binary — git 2.56
   ✓ .winter/config.toml — parses
   ✓ project repo: api — <ROOT>/workspace/projects/api
-  ✗ AGENTS.md shim — CLAUDE.md is not the @AGENTS.md shim (body has drifted back or shim points elsewhere)
-      → Reduce CLAUDE.md to a single `@AGENTS.md` import and move its body into AGENTS.md.
+  ! AGENTS.md shim — CLAUDE.md neither imports AGENTS.md nor is empty
 
 [port]
   ✓ port config invariant — envs_per_workspace=48 >= len(env_aliases)+2=12
@@ -26,3 +25,5 @@
   ✓ agent copies: codex — 0 agent(s) in sync
   ✓ agent copies: opencode — 0 agent(s) in sync
   ✓ agent names: uniqueness — all canonical agent names are unique across extensions
+
+! 2 warn / 17 total

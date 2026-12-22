@@ -3,14 +3,13 @@
 use std::path::{Path, PathBuf};
 
 use super::BootstrapError;
-use crate::agents_md::{self, Placement, Shim};
+use crate::agents_md::{self, Placement};
 use crate::files::{ReadFiles, WriteFiles};
 use crate::termination::ConfigError;
 
 pub struct Created {
     pub root: PathBuf,
     pub agents_md: Placement,
-    pub claude_md: Shim,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -58,11 +57,8 @@ pub fn create(
     }
     let agents_md =
         agents_md::place(writer, cwd).map_err(|e| write_error(cwd.join("AGENTS.md"), e))?;
-    let claude_md =
-        agents_md::shim(writer, cwd).map_err(|e| write_error(cwd.join("CLAUDE.md"), e))?;
     Ok(Created {
         root: cwd.to_owned(),
         agents_md,
-        claude_md,
     })
 }

@@ -1,4 +1,4 @@
-summary = "A CLAUDE.md whose body is not the @AGENTS.md import fails the shim row."
+summary = "A CLAUDE.md that neither imports AGENTS.md nor is empty is warned of on the shim row, and the run exits 0."
 
 [fixture]
 workspace_git = true
