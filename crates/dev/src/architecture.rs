@@ -950,8 +950,8 @@ fn wrapped(next: Option<&str>) -> bool {
 /// instead of the program token: `winter-workspace` or `winter workspace` followed by a space and a subcommand, an
 /// option, or a placeholder (a format argument included), or wrapped onto the next line before one; or
 /// `winter-workspace` ending a sentence. `file` is its path as [`forbidden_tokens`] takes it. A Rust source is
-/// read up to its first `#[cfg(test)]` line, and neither a comment line nor a file of tests is read; a topic is
-/// read whole. The lines of [`EXECUTABLE_COMMANDS`] pass.
+/// read as [`product_lines`] answers it, and neither a comment line nor a file of tests is read; a topic is read
+/// whole. The lines of [`EXECUTABLE_COMMANDS`] pass.
 ///
 /// A line that writes `winter` as a word before one of `commands`, the workspace's top-level commands, is reported
 /// too: the launcher has no such command. The lines of [`LAUNCHER_SPELLINGS`] pass.
@@ -961,11 +961,13 @@ pub fn program_names(file: &str, source: &str, commands: &[&str]) -> Vec<Violati
         return Vec::new();
     }
     let lines: Vec<&str> = source.lines().collect();
+    let read: Vec<(usize, &str)> = if rust {
+        product_lines(source)
+    } else {
+        lines.iter().copied().enumerate().collect()
+    };
     let mut violations = Vec::new();
-    for (index, text) in lines.iter().enumerate() {
-        if rust && text.trim_start().starts_with("#[cfg(test)]") {
-            break;
-        }
+    for (index, text) in read {
         if rust && text.trim_start().starts_with("//") {
             continue;
         }
@@ -1030,18 +1032,15 @@ const EXECUTABLE_LITERALS: [(&str, &str); 4] = [
 
 /// Each line of one library or binary source that writes the executable's name as a string literal, so that no
 /// code names the program by a default in place of the invoked name it is given. `file` is its path as
-/// [`forbidden_tokens`] takes it. A source is read up to its first `#[cfg(test)]` line, and neither a comment
-/// line nor a file of tests is read. The lines of [`EXECUTABLE_LITERALS`] pass.
+/// [`forbidden_tokens`] takes it. A source is read as [`product_lines`] answers it, and neither a comment line
+/// nor a file of tests is read. The lines of [`EXECUTABLE_LITERALS`] pass.
 pub fn executable_literals(file: &str, source: &str) -> Vec<Violation> {
     if file.ends_with("tests.rs") || file.contains("/tests/") {
         return Vec::new();
     }
     let literal = format!("\"{EXECUTABLE_NAME}\"");
     let mut violations = Vec::new();
-    for (index, text) in source.lines().enumerate() {
-        if text.trim_start().starts_with("#[cfg(test)]") {
-            break;
-        }
+    for (index, text) in product_lines(source) {
         if text.trim_start().starts_with("//") || !text.contains(&literal) {
             continue;
         }
@@ -1056,6 +1055,166 @@ pub fn executable_literals(file: &str, source: &str) -> Vec<Violation> {
         }
     }
     violations
+}
+
+/// The lines of a Rust `source` outside every item annotated `#[cfg(test)]`, each with its index from 0. The
+/// annotated item runs from the attribute through the further attributes after it to the `;` that ends a
+/// declaration such as `mod tests;`, or to the brace that closes the body it opens. Braces inside comments and
+/// string, raw string, and character literals are not counted. The lines after the item are read again, so
+/// product code after an early test module is still scanned.
+pub fn product_lines(source: &str) -> Vec<(usize, &str)> {
+    let lines: Vec<&str> = source.lines().collect();
+    let mut kept = Vec::new();
+    let mut index = 0;
+    while index < lines.len() {
+        let text = lines[index];
+        let Some(rest) = text.trim_start().strip_prefix("#[cfg(test)]") else {
+            kept.push((index, text));
+            index += 1;
+            continue;
+        };
+        index = item_end(&lines, index, rest) + 1;
+    }
+    kept
+}
+
+/// The index of the last line of the item whose text begins with `first`, the rest of line `start` after its
+/// attribute.
+fn item_end(lines: &[&str], start: usize, first: &str) -> usize {
+    let mut braces = Braces::default();
+    let mut text = first;
+    let mut index = start;
+    loop {
+        if braces.scan(text) {
+            return index;
+        }
+        index += 1;
+        let Some(line) = lines.get(index) else {
+            return lines.len().saturating_sub(1);
+        };
+        text = line;
+    }
+}
+
+/// The state of a scan for the end of an item across its lines.
+#[derive(Default)]
+struct Braces {
+    depth: usize,
+    opened: bool,
+    /// The number of `#` of the raw string the scan is inside, or `None` outside one.
+    raw: Option<usize>,
+    /// Inside a block comment, at this depth.
+    comment: usize,
+    string: bool,
+}
+
+impl Braces {
+    /// Scans `line`, answering whether the item ends on it.
+    fn scan(&mut self, line: &str) -> bool {
+        let bytes = line.as_bytes();
+        let mut at = 0;
+        while at < bytes.len() {
+            let rest = &bytes[at..];
+            if self.comment > 0 {
+                if rest.starts_with(b"*/") {
+                    self.comment -= 1;
+                    at += 2;
+                } else if rest.starts_with(b"/*") {
+                    self.comment += 1;
+                    at += 2;
+                } else {
+                    at += 1;
+                }
+                continue;
+            }
+            if let Some(hashes) = self.raw {
+                let mut end = vec![b'"'];
+                end.extend(std::iter::repeat_n(b'#', hashes));
+                if rest.starts_with(&end) {
+                    self.raw = None;
+                    at += end.len();
+                } else {
+                    at += 1;
+                }
+                continue;
+            }
+            if self.string {
+                match rest[0] {
+                    b'\\' => at += 2,
+                    b'"' => {
+                        self.string = false;
+                        at += 1;
+                    }
+                    _ => at += 1,
+                }
+                continue;
+            }
+            if rest.starts_with(b"//") {
+                break;
+            }
+            if rest.starts_with(b"/*") {
+                self.comment = 1;
+                at += 2;
+                continue;
+            }
+            if rest[0] == b'r' && (at == 0 || !is_ident(bytes[at - 1])) {
+                let hashes = rest[1..].iter().take_while(|b| **b == b'#').count();
+                if rest.get(1 + hashes) == Some(&b'"') {
+                    self.raw = Some(hashes);
+                    at += 2 + hashes;
+                    continue;
+                }
+            }
+            match rest[0] {
+                b'"' => {
+                    self.string = true;
+                    at += 1;
+                }
+                b'\'' => at += char_literal(rest),
+                b'{' => {
+                    self.depth += 1;
+                    self.opened = true;
+                    at += 1;
+                }
+                b'}' => {
+                    self.depth = self.depth.saturating_sub(1);
+                    at += 1;
+                    if self.opened && self.depth == 0 {
+                        return true;
+                    }
+                }
+                b';' if !self.opened => return true,
+                _ => at += 1,
+            }
+        }
+        false
+    }
+}
+
+/// Whether `byte` may continue an identifier.
+fn is_ident(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || byte == b'_'
+}
+
+/// How many bytes of `rest`, which begins with `'`, a character literal takes: the whole literal, or one byte for
+/// the quote of a lifetime or label.
+fn char_literal(rest: &[u8]) -> usize {
+    if rest.get(1) == Some(&b'\\') {
+        return rest[2..]
+            .iter()
+            .position(|b| *b == b'\'')
+            .map_or(1, |end| end + 3);
+    }
+    // The quote is one byte of a line, so what follows it is the rest of that line, whole characters.
+    let width = std::str::from_utf8(&rest[1..])
+        .ok()
+        .and_then(|tail| tail.chars().next())
+        .map_or(1, char::len_utf8);
+    if rest.get(1 + width) == Some(&b'\'') {
+        width + 2
+    } else {
+        1
+    }
 }
 
 /// No library module is spelled `mod.rs`. `file` is a path as [`forbidden_tokens`] takes it.
@@ -3278,6 +3437,59 @@ Runs in a scratch copy of the checkout.
         assert_eq!(
             executable_literal_lines("crates/core/src/observe_tests.rs", source),
             Vec::<usize>::new()
+        );
+    }
+
+    /// A source with test items early on and product code after each, every product line naming the executable.
+    const AFTER_TESTS: &str = concat!(
+        "#[cfg(test)]\n",
+        "mod support;\n",
+        "#[cfg(test)] mod inline;\n",
+        "let a = \"winter-workspace\";\n",
+        "#[cfg(test)]\n",
+        "#[allow(dead_code)]\n",
+        "mod tests {\n",
+        "    const OPEN: char = '{';\n",
+        "    const TEXT: &str = \"}\";\n",
+        "    const RAW: &str = r#\"{ \"winter-workspace\" \"#;\n",
+        "    // }\n",
+        "    /* { */\n",
+        "    fn f<'a>(x: &'a str) -> &'a str { let _ = \"winter-workspace\"; x }\n",
+        "}\n",
+        "let b = \"winter-workspace\";\n",
+        "#[cfg(test)]\n",
+        "fn helper() {\n",
+        "    let _ = \"winter-workspace\";\n",
+        "}\n",
+        "let c = \"winter-workspace\";\n",
+    );
+
+    #[test]
+    fn product_code_after_an_early_test_item_is_still_read() {
+        assert_eq!(
+            executable_literal_lines("crates/core/src/observe.rs", AFTER_TESTS),
+            [4, 15, 20]
+        );
+        let lines: Vec<usize> = product_lines(AFTER_TESTS)
+            .into_iter()
+            .map(|(index, _)| index + 1)
+            .collect();
+        assert_eq!(lines, [4, 15, 20]);
+    }
+
+    #[test]
+    fn a_program_name_after_an_early_test_module_is_reported() {
+        let source = concat!(
+            "#[cfg(test)]\n",
+            "mod tests {\n",
+            "    const S: &str = \"run `winter-workspace setup`\";\n",
+            "}\n",
+            "const T: &str = \"run `winter-workspace setup`\";\n",
+        );
+
+        assert_eq!(
+            program_name_lines("crates/core/src/observe.rs", source),
+            [5]
         );
     }
 

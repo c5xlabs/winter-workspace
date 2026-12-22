@@ -231,7 +231,9 @@ A few modules are the single owner of a concern, and a change must route through
   thread and fan-out — a provider call, a followed log, a `fan_out` task — is handed the caller's. `naming::EXECUTABLE`
   is the one fallback, named where the binary resolves `WINTER_INVOKED_AS` and in test helpers, and the architecture
   test refuses the executable's name as a string literal anywhere else in the library and binary sources, but for the
-  nested child and the telemetry names.
+  nested child and the telemetry names. Both checks skip only the items annotated `#[cfg(test)]` and comment lines, so
+  product code after a test module is still read. A doctor remediation names the program where it is made, in its
+  fixed text, never by replacing the token over the finished text.
 
 Pure modules stay pure: `env_index`, `ref_tokens`, `managed_block`, `init_events`, `naming`, `nested/state` read and start
 nothing. `topics.rs` and the `context` command read no file and no environment, which the architecture test enforces.
