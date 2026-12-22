@@ -504,3 +504,36 @@ fn a_bad_envelope_or_a_failed_program_is_a_batch_error_with_no_item_outcome() {
         );
     }
 }
+#[test]
+fn dashboard_topic_tones_match_parser() {
+    let topic = crate::topics::find("dashboard").unwrap().text;
+    let table = topic.split_once("| Tone | Use |").unwrap().1;
+    let names: Vec<_> = table
+        .lines()
+        .skip(2)
+        .take_while(|line| line.starts_with('|'))
+        .map(|line| line.split('|').nth(1).unwrap().trim().trim_matches('`'))
+        .collect();
+    let expected = [
+        ("normal", Tone::Normal),
+        ("muted", Tone::Muted),
+        ("accent", Tone::Accent),
+        ("success", Tone::Success),
+        ("warning", Tone::Warning),
+        ("error", Tone::Error),
+    ];
+    assert_eq!(names, expected.map(|(name, _)| name));
+    let source = include_str!("../observation.rs");
+    let parser = source.split_once("impl Tone {").unwrap().1;
+    let parser = parser.split_once("\n}\n").unwrap().0;
+    let parsed_names: Vec<_> = parser
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix('"'))
+        .filter_map(|line| line.split_once("\" => Self::").map(|(name, _)| name))
+        .collect();
+    assert_eq!(names, parsed_names);
+    for (name, tone) in expected {
+        assert_eq!(Tone::parse(name), Some(tone));
+    }
+    assert_eq!(Tone::parse("unknown"), None);
+}

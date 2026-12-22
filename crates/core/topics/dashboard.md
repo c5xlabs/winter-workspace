@@ -300,6 +300,20 @@ An item may instead contain `empty: true` or an `error` string. Missing or dupli
 unknown refs are discarded. Observers must only read the workspace and external systems: a grant permits execution,
 but does not enforce read-only behavior.
 
+Each span needs a string `tone` from this palette:
+
+| Tone | Use |
+| ---- | --- |
+| `normal` | Ordinary text |
+| `muted` | Secondary, subdued text |
+| `accent` | Emphasized text |
+| `success` | A successful or healthy state |
+| `warning` | A caution or degraded state |
+| `error` | A failure or error |
+
+A missing, non-string, or unknown tone makes the entire result for that ref malformed, not just the span; it is shown
+as a failure. Other results in the batch are still considered.
+
 When `m` is eligible on the first worktree, the action reads the normal action request with the additional top-level
 `"target": {"url": "https://gitlab.example/team/api/-/merge_requests/482"}`. The URL is private: the dashboard
 does not render or log it. The action may use it to open the MR; it must treat the request as data. If the observation
@@ -469,13 +483,32 @@ copied from the selected observation. Actions that omit `requires` receive no `t
 
 ### Running an action
 
+#### Program limits
+
+| Program | Deadline | Request | Reply or output |
+| ------- | -------- | ------- | --------------- |
+| Background action | 10 seconds from spawn | At most 1 MiB | At most 1 MiB stdout |
+| Observation batch | 10 seconds from spawn | At most 1 MiB | At most 1 MiB stdout |
+| Terminal action | No deadline | No dashboard size bound; on fd 3 | No dashboard size bound; terminal output |
+
+An observation request can carry many items: its deadline applies to the entire batch, not each item. The dashboard
+splits requests into batches that fit; a subject too large even alone is not sent and gets a `!` mark.
+An oversized background action request is refused before spawn and reported as `its request is too large` in its
+failure notice and Diagnostics. On a deadline or oversized stdout, a background action fails with `its program did not
+end in time` or `its program wrote more output than allowed`, respectively, in the notice and Diagnostics. For an
+observation batch, those failures mark its subjects `!` and are recorded in Diagnostics with the same reason.
+Stderr is drained but is not the reply and is not shown.
+
+When the dashboard stops a program, it sends SIGTERM to its process group, then SIGKILL after 500 ms if the group
+remains. This applies to background actions and observation batches stopped on deadline, output overrun or cancellation,
+and to terminal actions when the dashboard ends them; terminal actions have no deadline or captured reply to overrun.
+
 A `background` action runs when its key completes. The dashboard captures the selection the screen showed, as a JSON
 [request](#the-request). It checks that the plugin directory and the selected checkouts are still what they were, then
 runs the declared `command` once, literally and without a shell, with the plugin directory as its working directory. The
 request is its only input, on stdin, then end of input. The program runs in a session of its own with no controlling
 terminal, with the dashboard's environment and, when tracing is on, the action's own `TRACEPARENT` (and `TRACESTATE`, or
-none). Its output is never read into a notice, Diagnostics, or a trace. It has 10 seconds; quitting the dashboard stops
-it.
+none). Its output is never read into a notice, Diagnostics, or a trace. Quitting the dashboard stops it.
 
 Moving the cursor never retargets a captured request. Before dispatch, switching or closing screens, refreshing,
 resizing, or losing sight of the full observation revokes a linked action. Once dispatched, the action receives the
