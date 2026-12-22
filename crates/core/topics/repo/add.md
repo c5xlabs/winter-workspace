@@ -16,6 +16,8 @@ followed, is that of a declared standalone. A file that writes the repositories 
   each option may be repeated.
 - `winter-workspace repo add <url> --standalone --ref <ref> --path <path> --prefix <prefix>` declares a standalone;
   `--ref`, `--path`, and `--prefix` are for standalones only. The path is relative to the workspace root and may not
-  leave it through `..`.
+  leave it through `..`. A location reserved by `setup` is refused, with symbolic links followed: anything in
+  `projects/` or `.winter`, except below `.winter/ext/`, so `.winter/ext/<name>` is accepted and `.winter/config/<name>`
+  is not.
 - `winter-workspace repo add <url> --local` edits the machine-local file, creating it when absent.
 - `winter-workspace repo add <url> --json` prints the result as one document.

@@ -12,7 +12,7 @@ use crate::drift;
 use crate::files::{ReadFiles, WriteFiles};
 use crate::termination::{ConfigError, ConfigFileName, FileCause, InternalError, TomlParseError};
 use crate::workspace_files::{
-    CONFIG_FILE, LOCAL_CONFIG_FILE, PROJECTS_DIR, location, standalone_location,
+    CONFIG_FILE, LOCAL_CONFIG_FILE, PROJECTS_DIR, location, reserved_location, standalone_location,
 };
 
 /// The directory of the implicit repository `product`, relative to a workspace root.
@@ -236,8 +236,8 @@ struct SharedFileMissing {
 /// The workspace is loaded first, so a configuration the load refuses ends the addition with both files as
 /// they were. Then the checks run in order: the shape of the URL, the options that do not fit the kind, the
 /// `--path` rule, a declared repository of the kind with the URL or with the name, the URL test first of
-/// each entry, and, for a standalone, a declared standalone at the same location with symbolic links
-/// followed. Then the one file is replaced through the writer with its text and the block appended; only
+/// each entry, and, for a standalone, a location that is reserved or where a standalone is declared, with
+/// symbolic links followed. Then the one file is replaced through the writer with its text and the block appended; only
 /// that file is read for the edit, and it is replaced once. The local file is created when absent. The shared
 /// file must exist.
 pub(crate) fn add(
@@ -295,8 +295,8 @@ pub(crate) fn add(
 }
 
 /// Checks 5 and 6 of an addition on `workspace`: no declared repository of the kind with the URL or the name
-/// of `request`, the URL test first of each entry, and, for a standalone, none declared at the same location
-/// with symbolic links followed. `name` is the name the block would carry.
+/// of `request`, the URL test first of each entry, and, for a standalone, a location that is not reserved
+/// and where none is declared, with symbolic links followed. `name` is the name the block would carry.
 fn check_not_declared(
     files: &dyn ReadFiles,
     workspace: &Workspace,
@@ -338,6 +338,11 @@ fn check_not_declared(
             _ => name,
         };
         let new = files.resolve(&location(&workspace.root, Path::new(given)));
+        if reserved_location(&files.resolve(&workspace.root), &new) {
+            return Err(CatalogError::ReservedPath {
+                path: given.to_owned(),
+            });
+        }
         for entry in &workspace.config.standalone_repositories {
             let declared = location(&workspace.root, Path::new(&entry.path));
             if files.resolve(&declared) == new {

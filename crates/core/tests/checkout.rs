@@ -452,13 +452,68 @@ fn a_standalone_outside_the_workspace_or_in_a_reserved_directory_is_refused() {
         refused(&f, &standalone("lib", "link/lib", None)),
         UnsafeReason::OutsideWorkspace
     );
-    for path in [".winter/lib", "projects/lib"] {
+    for path in [
+        ".winter",
+        ".winter/lib",
+        ".winter/config/lib",
+        ".winter/ext",
+        "projects/lib",
+    ] {
         assert_eq!(
             refused(&f, &standalone("lib", path, None)),
             UnsafeReason::ReservedDirectory,
             "{path}"
         );
     }
+}
+
+#[test]
+fn a_standalone_below_winter_ext_is_cloned_there() {
+    let f = fixture();
+    let url = url("api");
+    let entry = standalone("lib", ".winter/ext/lib", None);
+
+    let ran = f.standalone(
+        &entry,
+        &Repo {
+            url: Some(&url),
+            ..Repo::default()
+        },
+    );
+
+    done(&ran);
+    assert_eq!(actions(&ran.0), [cloned()]);
+    assert!(f.root.join(".winter/ext/lib/.git").exists());
+}
+
+#[test]
+fn a_link_is_followed_into_or_out_of_winter_ext() {
+    let f = fixture();
+    std::fs::create_dir_all(f.root.join(".winter/ext")).expect("a directory");
+    std::fs::create_dir_all(f.root.join(".winter/config")).expect("a directory");
+    // Below .winter/ext, a link that leads back into a reserved directory.
+    symlink("../config", f.root.join(".winter/ext/back")).expect("a link");
+    // Outside .winter, links that lead into a reserved directory and into .winter/ext.
+    symlink(".winter/config", f.root.join("config")).expect("a link");
+    symlink(".winter/ext", f.root.join("ext")).expect("a link");
+
+    for path in [".winter/ext/back/lib", "config/lib"] {
+        assert_eq!(
+            refused(&f, &standalone("lib", path, None)),
+            UnsafeReason::ReservedDirectory,
+            "{path}"
+        );
+    }
+    let url = url("api");
+    let ran = f.standalone(
+        &standalone("lib", "ext/lib", None),
+        &Repo {
+            url: Some(&url),
+            ..Repo::default()
+        },
+    );
+    done(&ran);
+    assert!(f.root.join(".winter/ext/lib/.git").exists());
 }
 
 #[test]

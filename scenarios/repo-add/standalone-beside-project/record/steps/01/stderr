@@ -1,0 +1,1 @@
+error: projects/api: the location is reserved; a standalone may not go in projects/ or .winter/ except below .winter/ext/

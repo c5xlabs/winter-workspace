@@ -16,7 +16,6 @@ worktrees
 status
     # branch.oid 33106cdac98aa72c1cf8a393da8fdc93108f648b
     # branch.head main
-    1 .M N... 100644 100644 100644 c63172f655b6390bd7e37a79d73857f20aef2ee3 c63172f655b6390bd7e37a79d73857f20aef2ee3 .winter/config.toml
 stash
 config
     core.bare=false

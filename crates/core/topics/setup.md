@@ -33,7 +33,9 @@ For each repository, in order:
 
 1. Clone a missing checkout from its declared URL, or verify that an existing location is a Git worktree root with the
    declared origin URL. A missing standalone is refused if its destination escapes the workspace, occupies a reserved
-   directory, or overlaps another declared repository.
+   location, or overlaps another declared repository. With symbolic links followed, `projects/` and `.winter` are
+   reserved, except below `.winter/ext/`: a standalone may be cloned to `.winter/ext/<name>`, never to `.winter`
+   itself, `.winter/ext`, `.winter/config/<name>`, or anywhere else under `.winter`.
 2. Apply the configured Git identity.
 3. Append configured Git excludes that are not already present.
 4. Run each configured `cmd` through `/bin/sh` in declaration order, from the checkout, streaming its output.
