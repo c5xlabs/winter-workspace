@@ -1069,6 +1069,7 @@ mod tests {
         for hidden in 0..=4 {
             let files = PeerPublishes::new(
                 MemoryFiles::default()
+                    .with("/ext/skills/a/SKILL.md", b"# a\n")
                     .dir("/ws/.claude/skills")
                     .link("/ws/.claude/skills/kit-a", "../../../ext/skills/a"),
                 "/ws/.claude/skills/kit-a",
@@ -1079,6 +1080,35 @@ mod tests {
                 .expect("no termination");
             assert!(done.is_ok(), "published after {hidden} looks: {done:?}");
         }
+    }
+
+    /// A peer's link to another target, published between the two looks, is replaced, not refused.
+    #[test]
+    fn a_link_a_peer_publishes_to_another_target_between_the_looks_is_replaced() {
+        let files = PeerPublishes::new(
+            MemoryFiles::default()
+                .with("/ext/skills/a/SKILL.md", b"# a\n")
+                .with("/ext/skills/other/SKILL.md", b"# other\n")
+                .dir("/ws/.claude/skills")
+                .link("/ws/.claude/skills/kit-a", "../../../ext/skills/other"),
+            "/ws/.claude/skills/kit-a",
+            1,
+        );
+        let writer = Recording::default();
+        install(&files, &writer, Vendor::Claude, Some(&skill()), &at(), None)
+            .expect("no termination")
+            .expect("the peer's link is replaced");
+        let calls = writer.calls.lock().unwrap();
+        assert_eq!(calls.len(), 2, "{calls:?}");
+        assert!(
+            calls[0].starts_with("symlink /ws/.claude/skills/kit-.winter-staging-"),
+            "{calls:?}"
+        );
+        assert!(
+            calls[1].starts_with("rename /ws/.claude/skills/kit-.winter-staging-"),
+            "{calls:?}"
+        );
+        assert!(writer.staged.lock().unwrap().is_empty());
     }
 
     #[test]
