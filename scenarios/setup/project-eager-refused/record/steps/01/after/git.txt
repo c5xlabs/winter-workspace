@@ -38,7 +38,6 @@ worktrees
 status
     # branch.oid ddb7b7ca4fd586f766b512db0a84b074a6e2db73
     # branch.head main
-    ? AGENTS.winter.md
 stash
 config
     core.bare=false
@@ -53,6 +52,9 @@ exclude
     
     # >>> winter-workspace/artifacts (managed by winter)
     /.winter/logs/
+    /.winter/state.toml
+    /.winter/process-compose/
+    /AGENTS.winter.md
     # <<< winter-workspace/artifacts
     
     # >>> winter-workspace/workspace-skills (managed by winter)
@@ -66,6 +68,7 @@ exclude
     
     # >>> winter-config (managed by winter)
     .winter/config/**/*.local.*
+    /.winter/config.local.toml
     # <<< winter-config
     
     # >>> pkg (managed by winter)

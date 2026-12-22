@@ -19,8 +19,8 @@ use crate::trace::CommandTracer;
 const REPO: &str = "winter";
 
 /// The block of the local configuration files, written whatever the adoption mode and never stripped.
-const CONFIG_BLOCK: &str = "winter-config";
-const CONFIG_LINE: &str = ".winter/config/**/*.local.*";
+pub(crate) const CONFIG_BLOCK: &str = "winter-config";
+const CONFIG_LINES: [&str; 2] = [".winter/config/**/*.local.*", "/.winter/config.local.toml"];
 
 /// An exclude file that cannot be edited as text.
 #[derive(Debug, thiserror::Error)]
@@ -225,7 +225,7 @@ pub fn finalize(
     };
     let config = Markers::exclude(CONFIG_BLOCK);
     if let Err(failure) = rewrite(ports.writer, &file, &mut |existing| {
-        replace_or_insert(existing, &config, &[CONFIG_LINE], Position::Append)
+        replace_or_insert(existing, &config, &CONFIG_LINES, Position::Append)
     }) {
         return Ok(Err(failure));
     }

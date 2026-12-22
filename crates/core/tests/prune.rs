@@ -337,6 +337,25 @@ fn a_stale_block_directory_without_git_is_retained_and_its_block_survives_the_re
 }
 
 #[test]
+fn the_lines_of_the_winter_config_block_name_no_candidate() {
+    let tree = fixture(&[], true);
+    fs::write(root(&tree).join(".winter/config.local.toml"), "").expect("the local file");
+    write_blocks(
+        &tree,
+        &[(
+            "winter-config",
+            &[".winter/config/**/*.local.*", "/.winter/config.local.toml"],
+        )],
+    );
+
+    let ended = prune(&tree, &["--force"], "");
+
+    ended.assert_success("a forced run");
+    assert_eq!(ended.stdout, "Nothing to prune. Workspace is clean.\n");
+    assert!(root(&tree).join(".winter/config.local.toml").is_file());
+}
+
+#[test]
 fn a_declared_checkout_or_a_directory_that_holds_one_is_no_candidate() {
     let tree = fixture(&[], true);
     let standalone = "[[standalone_repository]]\nname = 'lib'\nurl = 'https://fixture.invalid/lib.git'\npath = 'holder/lib'\n";

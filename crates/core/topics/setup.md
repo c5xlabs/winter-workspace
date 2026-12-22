@@ -12,7 +12,8 @@ To create or reconcile a single feature environment, read `winter-workspace cont
 
 The command loads the workspace configuration before changing anything, then runs:
 
-1. **Projects:** create `projects/`, maintain workspace exclude blocks, and reconcile each declared project there.
+1. **Projects:** create `projects/`, maintain workspace exclude blocks, as [Workspace excludes](#workspace-excludes)
+   describes, and reconcile each declared project there.
    After project reconciliation, project workspace-authored skills from the configured skills directory into
    `.claude/skills`, `.codex/skills`, and `.opencode/skill`, using the workspace prefix (`ws` by default). Claude and
    Codex receive relative links; OpenCode receives copies with installed frontmatter names. This runs under every
@@ -40,6 +41,22 @@ For each repository, in order:
 
 At most four repositories run at once. Events from different repositories may interleave; each repository's steps stay
 ordered. A failed step prevents that repository's later steps, not other repositories, finalization, or safety refresh.
+
+## Workspace excludes
+
+The workspace exclude file is `info/exclude` under the git directory of the workspace root; a root that is not a git
+repository gets none. Setup keeps these blocks in it whatever `adopt_extensions` says, creating a missing one and
+leaving an unchanged file unchanged:
+
+- `winter-dir/projects`: `/projects/`.
+- `winter-workspace/artifacts`: the machine-local files winter writes at the root, `/.winter/logs/`,
+  `/.winter/state.toml`, `/.winter/process-compose/`, and `/AGENTS.winter.md`.
+- `winter-config`: `.winter/config/**/*.local.*` and `/.winter/config.local.toml`.
+- `winter-workspace/workspace-skills`: the workspace skill projections of the prefix.
+
+`AGENTS.winter.md` is excluded because setup regenerates it; the committed `AGENTS.md` imports it. Each extension's
+block is described under [Extensions](#extensions). Lines outside the blocks, and blocks winter does not own, are left
+as they are.
 
 ## Extensions
 

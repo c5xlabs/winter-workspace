@@ -22,6 +22,15 @@ use crate::termination::{ConfigError, InternalError, Termination};
 use crate::workspace_exclude::{self, BlockChange, Eligible, Finalized};
 use crate::workspace_files::{PROJECTS_DIR, standalone_location};
 
+/// The lines of the `winter-workspace/artifacts` exclude block: the machine-local files and directories winter
+/// writes at the workspace root.
+const ARTIFACT_EXCLUDES: [&str; 4] = [
+    "/.winter/logs/",
+    "/.winter/state.toml",
+    "/.winter/process-compose/",
+    "/AGENTS.winter.md",
+];
+
 pub(crate) mod checkout;
 pub(crate) mod create;
 pub(crate) use create::{CreateError, create};
@@ -470,11 +479,12 @@ fn reconcile_loaded(
         error(emit, "winter", cause.to_string())?;
         projects_ok = false;
     }
-    for (name, line) in [
-        ("winter-dir/projects", "/projects/"),
-        ("winter-workspace/artifacts", "/.winter/logs/"),
+    for (name, lines) in [
+        ("winter-dir/projects", &["/projects/"][..]),
+        ("winter-workspace/artifacts", &ARTIFACT_EXCLUDES[..]),
     ] {
-        projects_ok &= block(ports, root, name, &[line.to_owned()], true, emit)?;
+        let lines: Vec<String> = lines.iter().map(|line| (*line).to_owned()).collect();
+        projects_ok &= block(ports, root, name, &lines, true, emit)?;
     }
     let declared = checkout::Declared {
         root,

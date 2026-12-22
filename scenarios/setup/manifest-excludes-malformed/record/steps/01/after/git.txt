@@ -39,7 +39,6 @@ status
     # branch.oid 73f59de56bec05d035c2597d9e954ebd882917b6
     # branch.head main
     1 .M S..U 160000 160000 160000 f64d2161f51893920ef883570bf6ef665a4991e4 f64d2161f51893920ef883570bf6ef665a4991e4 kit
-    ? AGENTS.winter.md
 stash
 config
     core.bare=false
@@ -54,6 +53,9 @@ exclude
     
     # >>> winter-workspace/artifacts (managed by winter)
     /.winter/logs/
+    /.winter/state.toml
+    /.winter/process-compose/
+    /AGENTS.winter.md
     # <<< winter-workspace/artifacts
     
     # >>> winter-workspace/workspace-skills (managed by winter)
@@ -67,6 +69,7 @@ exclude
     
     # >>> winter-config (managed by winter)
     .winter/config/**/*.local.*
+    /.winter/config.local.toml
     # <<< winter-config
     
     # >>> kit (managed by winter)
