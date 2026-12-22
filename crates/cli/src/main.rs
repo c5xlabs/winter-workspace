@@ -72,8 +72,11 @@ impl winter_workspace_core::OpenTerminal for NoTerminal {
 
 /// The name the launcher says the program was invoked as, in `WINTER_INVOKED_AS`, when it is set, valid UTF-8, and
 /// not empty; else the executable's own name. Read once for the life of the process, so it is kept for that life.
-fn invoked_as(env: &ProcessEnv) -> &'static str {
-    match invoked_name(env.get("WINTER_INVOKED_AS").and_then(OsStr::to_str)) {
+/// The variable is taken out of the snapshot, which every child's environment is built from, so no child inherits
+/// it.
+fn invoked_as(env: &mut ProcessEnv) -> &'static str {
+    let value = env.remove("WINTER_INVOKED_AS");
+    match invoked_name(value.as_deref().and_then(OsStr::to_str)) {
         EXECUTABLE => EXECUTABLE,
         name => Box::leak(name.to_owned().into_boxed_str()),
     }
@@ -97,8 +100,8 @@ fn main() -> ExitCode {
     // started as, so no command fails over a path only the tmux launch reads.
     let executable = std::env::current_exe().unwrap_or_else(|_| program.into());
     let cwd = std::env::current_dir();
-    let env = ProcessEnv::from_vars(std::env::vars_os());
-    let invoked = invoked_as(&env);
+    let mut env = ProcessEnv::from_vars(std::env::vars_os());
+    let invoked = invoked_as(&mut env);
     let homes = Homes {
         own: std::env::home_dir(),
         user: user_home,
