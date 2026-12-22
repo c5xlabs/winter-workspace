@@ -2182,7 +2182,7 @@ mod flow {
                 .programs
                 .lines()
                 .iter()
-                .any(|line| line.contains("winter env"))
+                .any(|line| line.contains("env export"))
         );
     }
 
@@ -2196,7 +2196,7 @@ mod flow {
                 .programs
                 .lines()
                 .iter()
-                .any(|line| line.contains("winter env"))
+                .any(|line| line.contains("env export"))
         );
     }
 

@@ -654,6 +654,7 @@ impl Project<'_> {
             enabled,
             environment: self.environment,
             budget: self.budget,
+            executable: self.host.executable(),
         })
         .map_err(PcFailure::Render)?;
         let path = self.scope.config_path();
