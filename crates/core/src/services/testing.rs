@@ -428,7 +428,7 @@ pub(crate) fn invoking<T>(
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
-            program: "winter-workspace",
+            program: crate::naming::EXECUTABLE,
         };
         let mut call = Invocation {
             root: Path::new("/ws"),
@@ -678,7 +678,7 @@ impl Pair {
             &mut Diagnostics {
                 err: &mut err,
                 log: Log::DEFAULT,
-                program: "winter-workspace",
+                program: crate::naming::EXECUTABLE,
             },
             &[&self.docker, &self.tmux.provider],
             ReadDeclared::WhenSeveral,
@@ -716,7 +716,7 @@ mod tests {
         let mut diagnostics = Diagnostics {
             err: &mut err,
             log: Log::DEFAULT,
-            program: "winter-workspace",
+            program: crate::naming::EXECUTABLE,
         };
         f(&mut Invocation {
             root: Path::new("/fixture"),

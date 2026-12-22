@@ -431,7 +431,7 @@ fn probe_all(ports: &WorkerPorts<'_>, tasks: &[Task], include_subjects: bool) ->
         })
         .collect();
     let work = |task: &&Task, _: &mut Diagnostics<'_>| answer(ports, task, include_subjects);
-    match fan_out(STATUS_PROBES, groups, &work, &mut |_| Ok(())) {
+    match fan_out(STATUS_PROBES, ports.program, groups, &work, &mut |_| Ok(())) {
         Ok(answers) => answers,
         Err(Termination::Internal(error)) => panic!("{error}"),
         Err(other) => panic!("a probe run ended: {other:?}"),

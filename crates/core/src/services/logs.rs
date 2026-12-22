@@ -300,6 +300,7 @@ fn follow(
     out: &mut dyn Write,
 ) -> Followed {
     let log = diagnostics.log;
+    let program = diagnostics.program;
     let closed = AtomicBool::new(false);
     let mut failures = Vec::new();
     let mut warned = false;
@@ -310,7 +311,7 @@ fn follow(
         for routed in routed {
             let send = send.clone();
             let closed = &closed;
-            threads.spawn(move || follow_one(ports, log, routed, options, send, closed));
+            threads.spawn(move || follow_one(ports, log, program, routed, options, send, closed));
         }
         drop(send);
 
@@ -359,6 +360,7 @@ fn follow(
 fn follow_one(
     ports: &DispatchPorts<'_>,
     log: Log,
+    program: &'static str,
     Routed { provider, patterns }: Routed<'_>,
     options: &LogOptions,
     send: SyncSender<Message>,
@@ -378,7 +380,7 @@ fn follow_one(
         &mut ports.invocation(&mut Diagnostics {
             err: &mut lines,
             log,
-            program: "winter-workspace",
+            program,
         }),
         &patterns,
         options,
@@ -580,6 +582,8 @@ mod tests {
     struct Active {
         fixture: Fixture,
         scripts: Vec<(Backend, Arc<Mutex<Script>>)>,
+        /// The name the program was invoked as.
+        program: &'static str,
     }
 
     /// What one `logs` answered and wrote.
@@ -612,7 +616,11 @@ mod tests {
                 scripts.push((provider.backend, Arc::clone(&provider.script)));
                 fixture = fixture.activating(provider);
             }
-            Self { fixture, scripts }
+            Self {
+                fixture,
+                scripts,
+                program: crate::naming::EXECUTABLE,
+            }
         }
 
         fn run(&self, patterns: &[&str], request: LogRequest) -> Run {
@@ -664,7 +672,7 @@ mod tests {
                 &mut Diagnostics {
                     err,
                     log: Log::DEFAULT,
-                    program: "winter-workspace",
+                    program: self.program,
                 },
                 &owned(patterns),
                 &request,
@@ -1004,6 +1012,7 @@ mod tests {
                 .into_iter()
                 .zip(scripts)
                 .collect(),
+            program: crate::naming::EXECUTABLE,
         };
         let since = LogRequest {
             since: Some(LogBound::Ago(Duration::from_secs(300))),
@@ -1697,6 +1706,31 @@ mod tests {
         assert_eq!(
             *writes,
             expected.map(|(stream, text)| (stream, text.to_owned()))
+        );
+    }
+
+    #[test]
+    fn a_followed_provider_is_called_with_the_invoked_name() {
+        let seen = Arc::new(Gate::<Seen>::default());
+        let hook: LogsHook = Box::new(|call, _| {
+            let line = format!("run `{} service up alpha`\n", call.diagnostics.program);
+            call.diagnostics
+                .err
+                .write_all(line.as_bytes())
+                .expect("a line");
+        });
+        let mut active = Active::of(vec![hooked(Backend::Tmux, "api", hook)]);
+        active.program = "other workspace";
+
+        let answer = active.follow(&["alpha/*"], following(), &seen);
+
+        assert_eq!(ran(answer), clean());
+        assert_eq!(
+            seen.read().writes,
+            [(
+                Stream::Err,
+                "run `other workspace service up alpha`\n".to_owned()
+            )]
         );
     }
 

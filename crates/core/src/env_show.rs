@@ -65,6 +65,7 @@ pub(crate) fn show(
     interrupts: &Interrupts,
     start: &Path,
     scope: &str,
+    program: &'static str,
 ) -> Result<Shown, ShowError> {
     if interrupts.pending() {
         return Err(ShowError::Interrupted);
@@ -103,7 +104,7 @@ pub(crate) fn show(
         worktrees(ports, &workspace, &identity.scope, &path, interrupts)
     })?;
     let runtime = runtime::read(
-        ports, host, snapshot, interrupts, &workspace, &identity, confined,
+        ports, host, snapshot, interrupts, &workspace, &identity, confined, program,
     )
     .map_err(|_| ShowError::Interrupted)?;
     if interrupts.pending() {
@@ -315,6 +316,7 @@ name = "second"
             &Interrupts::new(),
             Path::new("/ws"),
             "alpha",
+            crate::naming::EXECUTABLE,
         );
         assert!(matches!(result, Err(ShowError::Interrupted)));
         let calls = programs.scripted.made();
@@ -376,6 +378,7 @@ cmd = "run-second"
             &Interrupts::new(),
             Path::new("/ws"),
             "alpha",
+            crate::naming::EXECUTABLE,
         );
         assert!(matches!(result, Err(ShowError::Interrupted)), "{result:?}");
         let calls = programs.scripted.made();

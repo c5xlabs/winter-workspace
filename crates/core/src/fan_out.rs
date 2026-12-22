@@ -47,14 +47,15 @@ pub enum Message<R> {
 /// one. `on_message` runs on the calling thread as each message arrives. The results are in input order,
 /// whatever the completion order.
 ///
-/// The `Diagnostics` a task is handed carries [`Log::DEFAULT`]: a task that reports under the log of the
-/// invocation builds its own over the same handle.
+/// The `Diagnostics` a task is handed carries [`Log::DEFAULT`] and `program`, the name the program was invoked
+/// as: a task that reports under the log of the invocation builds its own over the same handle.
 ///
 /// An `Err` from `on_message` starts no further task and tells it nothing more; the running tasks finish, and
 /// that `Termination` is the answer. A task that panics ends its group alone; once every other worker has
 /// finished, the answer is `InternalError::Panic`, whatever `on_message` answered.
 pub fn fan_out<T: Sync, R: Send>(
     bound: usize,
+    program: &'static str,
     groups: Vec<Group<T>>,
     work: &(dyn Fn(&T, &mut Diagnostics<'_>) -> R + Sync),
     on_message: &mut dyn FnMut(&Message<R>) -> Result<(), Termination>,
@@ -75,7 +76,7 @@ pub fn fan_out<T: Sync, R: Send>(
         });
         let start = |(first, tasks)| {
             let send = send.clone();
-            scope.spawn(move || run_group(first, tasks, work, stop, &send))
+            scope.spawn(move || run_group(first, tasks, program, work, stop, &send))
         };
         let mut workers: Vec<_> = waiting.by_ref().take(bound.max(1)).map(start).collect();
         let mut active = workers.len();
@@ -142,6 +143,7 @@ impl<R> Drop for Ending<'_, R> {
 fn run_group<T, R>(
     first: usize,
     tasks: &[T],
+    program: &'static str,
     work: &(dyn Fn(&T, &mut Diagnostics<'_>) -> R + Sync),
     stop: &AtomicBool,
     send: &Sender<Event<R>>,
@@ -160,7 +162,7 @@ fn run_group<T, R>(
             &mut Diagnostics {
                 err: &mut lines,
                 log: Log::DEFAULT,
-                program: "winter-workspace",
+                program,
             },
         );
         // An unfinished line goes out before the result of its task.
@@ -226,6 +228,7 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
+    use crate::naming::EXECUTABLE;
     use crate::programs::{
         Call, Exit, Finished, Group as ProgramGroup, Program, RunPrograms, Stdin,
     };
@@ -340,6 +343,7 @@ mod tests {
 
             let results = fan_out(
                 given,
+                EXECUTABLE,
                 groups,
                 &|group: &String, _| {
                     let args = [OsStr::new(group)];
@@ -370,12 +374,27 @@ mod tests {
     }
 
     #[test]
+    fn every_task_is_handed_the_invoked_name() {
+        let results = fan_out(
+            2,
+            "other workspace",
+            singles(3),
+            &|_, diagnostics| diagnostics.program,
+            &mut |_| Ok(()),
+        )
+        .expect("a run");
+
+        assert_eq!(results, ["other workspace"; 3]);
+    }
+
+    #[test]
     fn done_follows_completion_order_and_the_results_follow_input_order() {
         let told = Marks::default();
         let mut seen = Vec::new();
 
         let results = fan_out(
             4,
+            EXECUTABLE,
             singles(4),
             &|&task, _| {
                 if task < 3 {
@@ -405,6 +424,7 @@ mod tests {
 
         fan_out(
             2,
+            EXECUTABLE,
             singles(2),
             &|&task, diagnostics| {
                 write!(diagnostics.err, "task {task} ").expect("a write");
@@ -460,6 +480,7 @@ mod tests {
 
         let results = fan_out(
             2,
+            EXECUTABLE,
             groups,
             &|&task, _| if task == 1 { Err(task) } else { Ok(task) },
             &mut |_| Ok(()),
@@ -478,6 +499,7 @@ mod tests {
 
         let answer = fan_out(
             2,
+            EXECUTABLE,
             singles(5),
             &|&task, _| {
                 started.raise(task);
@@ -512,6 +534,7 @@ mod tests {
 
             let answer = fan_out(
                 bound,
+                EXECUTABLE,
                 singles(6),
                 &|&task, _| {
                     assert!(task != 0, "task zero fails");
@@ -540,6 +563,7 @@ mod tests {
         run_group(
             0,
             &[0, 1, 2],
+            EXECUTABLE,
             &|&task, _| {
                 ran.raise(task);
                 stop.store(true, Ordering::SeqCst);
@@ -577,6 +601,7 @@ mod tests {
 
         let answer = fan_out(
             1,
+            EXECUTABLE,
             groups,
             &|&task, _| {
                 assert!(task != 0, "task zero fails");
@@ -599,6 +624,7 @@ mod tests {
 
         let answer = fan_out(
             2,
+            EXECUTABLE,
             singles(2),
             &|&task, _| {
                 started.raise(task);

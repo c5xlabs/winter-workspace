@@ -618,7 +618,7 @@ fn run(
         }
     };
     let mut success = true;
-    let results = fan_out(REMOTE_TASKS, groups, &work, &mut |message| {
+    let results = fan_out(REMOTE_TASKS, program, groups, &work, &mut |message| {
         let (index, result) = match message {
             Message::Line(_, line) => {
                 diagnostics::notice(diagnostics.err, line);
@@ -967,7 +967,7 @@ impl Puller<'_> {
             self.step(&mut diagnostics, task)
         };
         let mut success = true;
-        let results = fan_out(REMOTE_TASKS, groups, &work, &mut |message| {
+        let results = fan_out(REMOTE_TASKS, self.program, groups, &work, &mut |message| {
             let step = match message {
                 Message::Line(_, line) => {
                     diagnostics::notice(diagnostics.err, line);

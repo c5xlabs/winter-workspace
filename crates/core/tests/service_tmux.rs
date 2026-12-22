@@ -316,6 +316,34 @@ fn status_of_an_owned_session_reports_each_service_running_with_its_pane() {
 }
 
 #[test]
+fn status_warns_of_a_missing_pane_by_the_invoked_program() {
+    let fixture = fixture(&PROJECT_SERVICE.replace("'0.0'", "'0.5'"));
+    fixture.sessions(&[("winter-alpha", "alpha")]);
+    fixture.panes();
+    fixture.childless();
+
+    let ended = InProcess::new(&["service", "status", "alpha"])
+        .cwd(&fixture.root)
+        .pinned(&fixture.tree.env())
+        .invoked("other workspace")
+        .run();
+
+    assert_exit(&ended, 0);
+    assert!(
+        ended.stderr.contains(
+            "run `other workspace service down alpha` and then `other workspace service up alpha`"
+        ),
+        "{}",
+        ended.stderr
+    );
+    assert!(
+        !ended.stderr.contains("winter-workspace service"),
+        "{}",
+        ended.stderr
+    );
+}
+
+#[test]
 fn logs_print_the_timestamped_entries_of_the_log_file_of_the_service() {
     let fixture = fixture(WORKSPACE_SERVICES);
     let logs = fixture.root.join(".winter/logs");

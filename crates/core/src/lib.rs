@@ -209,7 +209,7 @@ pub use lint::{LintEnd, LintError, LintEvent, LintSink, Summary, run as run_lint
 pub use logging::{Level, Log};
 pub use managed_block::{Markers, Position, Shape, blocks, replace_or_insert, shape, strip};
 pub use merge::MergeOptionError;
-pub use naming::invoked_name;
+pub use naming::{EXECUTABLE, invoked_name};
 pub use nested::delegate::{DelegationOverflow, Slice, delegated, footprint, inherited, slice};
 pub use nested::state::{
     NestedEnv, NestedMember, NestedState, ShapeFault, parse as parse_nested_state, reported_root,

@@ -151,7 +151,7 @@ pub(crate) fn collect_with(
     }
     let patterns = parts(patterns);
     let planned = plan(ports, diagnostics, index, &patterns, &registry)?;
-    let answers = call(ports, diagnostics.log, &planned);
+    let answers = call(ports, diagnostics.log, diagnostics.program, &planned);
 
     let mut document = StatusDocument { envs: Vec::new() };
     let mut cells = Vec::with_capacity(planned.len());
@@ -418,7 +418,12 @@ fn status_target(scope: &str, patterns: &[PatternParts<'_>]) -> (Target, bool) {
 
 /// Makes the calls of `cells`, at most [`AT_ONCE`] at once, and answers one entry for each cell, in order:
 /// `None` where no call was made.
-fn call(ports: &DispatchPorts<'_>, log: Log, cells: &[Cell<'_>]) -> Vec<Option<Answer>> {
+fn call(
+    ports: &DispatchPorts<'_>,
+    log: Log,
+    program: &'static str,
+    cells: &[Cell<'_>],
+) -> Vec<Option<Answer>> {
     let answers: Vec<OnceLock<Answer>> = cells.iter().map(|_| OnceLock::new()).collect();
     let callable: Vec<_> = cells
         .iter()
@@ -437,7 +442,7 @@ fn call(ports: &DispatchPorts<'_>, log: Log, cells: &[Cell<'_>]) -> Vec<Option<A
                 &mut ports.invocation(&mut Diagnostics {
                     err: &mut written,
                     log,
-                    program: "winter-workspace",
+                    program,
                 }),
                 &cell.target,
                 env,
@@ -975,6 +980,38 @@ mod tests {
         assert_eq!(
             String::from_utf8(err).expect("UTF-8"),
             "alpha starts\nalpha ends\nbeta starts\nbeta ends\nworkspace starts\nworkspace ends\n"
+        );
+    }
+
+    #[test]
+    fn every_call_is_made_with_the_invoked_name() {
+        let all = ["alpha/*", "beta/*", "workspace/*"];
+        let mut fixture = Fixture::new(LOOKUP, STATE, answering(&all));
+        fixture.provider.status_hook = Some(Box::new(|call, target| {
+            diagnostics::notice(
+                call.diagnostics.err,
+                &format!("{} {}", call.diagnostics.program, target.scope),
+            );
+        }));
+        let mut err = Vec::new();
+
+        let answer = collect_status(
+            &fixture.ports(&Lookup::default()),
+            &mut Diagnostics {
+                err: &mut err,
+                log: Log::DEFAULT,
+                program: "other workspace",
+            },
+            &fixture.index(),
+            &[],
+        );
+
+        answer.expect("a collection");
+        let err = String::from_utf8(err).expect("UTF-8");
+        assert_eq!(err.lines().count(), 3, "{err}");
+        assert!(
+            err.lines().all(|line| line.contains("other workspace ")),
+            "{err}"
         );
     }
 

@@ -29,6 +29,10 @@ pub(crate) struct ProviderStatus {
 #[error("interrupted")]
 pub(crate) struct Interrupted;
 
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the ports of one read, the scope it reads, and the name its provider calls are made under"
+)]
 pub(crate) fn read(
     ports: &Ports<'_>,
     host: &dyn ProviderHost,
@@ -37,6 +41,7 @@ pub(crate) fn read(
     workspace: &Workspace,
     identity: &Identity,
     confined: bool,
+    program: &'static str,
 ) -> Result<Runtime, Interrupted> {
     let dispatch = DispatchPorts {
         providers: &builtin(),
@@ -84,7 +89,7 @@ pub(crate) fn read(
     let mut diagnostics = Diagnostics {
         err: &mut discard,
         log: Log::DEFAULT,
-        program: "winter-workspace",
+        program,
     };
     let mut call = dispatch.invocation(&mut diagnostics);
     let mut observed = Vec::with_capacity(providers.len());
