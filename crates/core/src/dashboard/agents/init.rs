@@ -8,7 +8,6 @@ use crate::dashboard::text::safe;
 use crate::dashboard::work::{MutatingPorts, Outcome, SESSION, Work, WorkKind};
 use crate::dashboard::{Notice, Session, Severity};
 use crate::diagnostics::Diagnostics;
-use crate::naming;
 use crate::pins::repin::RunEnd;
 use crate::ports::Ports;
 use crate::trace::roots;
@@ -50,7 +49,7 @@ fn notify(session: &mut Session<'_>, severity: Severity, title: &str, text: &str
         Notice {
             severity,
             title: Some(title.to_owned()),
-            text: naming::render(text, session.program).into_owned(),
+            text: text.to_owned(),
             hidden_on: None,
             batch: None,
         },

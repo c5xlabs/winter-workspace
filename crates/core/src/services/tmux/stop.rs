@@ -44,8 +44,9 @@ pub(super) fn down(call: &mut Invocation<'_, '_>, target: &Target) -> Result<(),
             message: format!(
                 "{0}: a session of that name carries no workspace mark, so its owner is unproven and nothing was \
                  stopped; once you have confirmed it is this workspace's, run \
-                 `tmux -L winter kill-session -t '={0}:'` and then `winter service up`",
-                name.as_str()
+                 `tmux -L winter kill-session -t '={0}:'` and then `{1} service up`",
+                name.as_str(),
+                call.diagnostics.program
             ),
         }),
         Ownership::Owned => {

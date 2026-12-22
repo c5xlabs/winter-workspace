@@ -104,7 +104,6 @@ impl Rig {
             plugins: crate::dashboard::plugins::PluginRegistry::empty(),
             plugin_bindings: Default::default(),
             clock: Clock::new(&self.host, UtcOffset::from_hms(5, 30, 0).unwrap()),
-            program: "winter-workspace",
         }
     }
     fn ports(&self) -> SharedPorts<'_> {

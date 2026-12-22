@@ -475,7 +475,7 @@ mod tests {
         let (answer, written) = restarting(&declaration(), &host, &programs, ON_PATH, &["alpha"]);
         assert_eq!(
             answer.expect_err("absent").message,
-            "scope alpha: no running instance to restart; run `winter service up alpha` first"
+            "scope alpha: no running instance to restart; run `winter-workspace service up alpha` first"
         );
         assert_eq!(programs.made().len(), 0);
         assert_eq!(written, "");
@@ -495,7 +495,7 @@ mod tests {
             answer
                 .expect_err("no root")
                 .message
-                .contains("winter service up alpha")
+                .contains("winter-workspace service up alpha")
         );
         assert_eq!(programs.made().len(), 0);
         assert_eq!(written, "");
@@ -509,7 +509,7 @@ mod tests {
             answer
                 .expect_err("stale")
                 .message
-                .contains("winter service up alpha")
+                .contains("winter-workspace service up alpha")
         );
         assert_eq!(calls(&programs), [list_call(ALPHA_SOCKET)]);
     }

@@ -15,6 +15,7 @@ use crate::checks::{self, CheckStatus, ProbeResult};
 use crate::config_load;
 use crate::diagnostics::{self, Diagnostics};
 use crate::extensions;
+use crate::naming;
 use crate::ports::Ports;
 use crate::process::{Interrupts, ProcessEnv};
 use crate::services::dispatch::DispatchPorts;
@@ -94,19 +95,50 @@ pub(crate) fn run(
         }
         Ok(())
     };
-    pass(workspace::core(ports, &workspace, &registry))?;
-    pass(envs::port(ports.files, &workspace, &registry, &dirs))?;
-    pass(envs::env_bands(&workspace, &registry, &dirs))?;
+    let program = diagnostics.program;
+    pass(named(
+        workspace::core(ports, &workspace, &registry),
+        program,
+    ))?;
+    pass(named(
+        envs::port(ports.files, &workspace, &registry, &dirs),
+        program,
+    ))?;
+    pass(named(
+        envs::env_bands(&workspace, &registry, &dirs),
+        program,
+    ))?;
     pass(checks::run_workspace_probe(ports, &workspace))?;
     pass(checks::run_extension_probes(ports, &workspace, &set))?;
-    pass(borrowed::providers(&dispatch, diagnostics))?;
-    pass(provision::provision(
-        &workspace.config.provision,
-        &workspace.config.project_repositories,
+    pass(named(borrowed::providers(&dispatch, diagnostics), program))?;
+    pass(named(
+        provision::provision(
+            &workspace.config.provision,
+            &workspace.config.project_repositories,
+        ),
+        program,
     ))?;
-    pass(borrowed::skills(ports.files, &workspace, &set))?;
-    pass(borrowed::agents(ports.files, &workspace, &set, diagnostics))?;
+    pass(named(
+        borrowed::skills(ports.files, &workspace, &set),
+        program,
+    ))?;
+    pass(named(
+        borrowed::agents(ports.files, &workspace, &set, diagnostics),
+        program,
+    ))?;
     Ok(summary)
+}
+
+/// `results`, Winter's own, with the program named `program` in each remediation, the one part that tells the
+/// reader what to run. The results of the workspace and extension probes never pass through here: their text is
+/// the probe's, printed as written.
+fn named(mut results: Vec<ProbeResult>, program: &str) -> Vec<ProbeResult> {
+    for result in &mut results {
+        if let Some(remediation) = &mut result.remediation {
+            *remediation = naming::render(remediation, program).into_owned();
+        }
+    }
+    results
 }
 
 /// The human report of `results`: a group per source in first-seen order, each opened by an empty line and
@@ -468,6 +500,50 @@ mod tests {
             ]
         );
         assert_eq!(outcome.writes, 0);
+    }
+
+    #[test]
+    fn a_probe_remediation_is_printed_as_the_probe_wrote_it() {
+        let files =
+            workspace("doctor = \"probe.sh\"\n").with_mode("/ws/probe.sh", b"#!/bin/sh\n", 0o755);
+        let probe = r#"{"name":"alpha","status":"fail","message":"m","remediation":"replace %program% in the template"}
+"#;
+        let programs = Scripted::answering([ended(0, probe, "")]);
+
+        let outcome = run_with(&files, programs, None);
+
+        let alpha = outcome
+            .events
+            .iter()
+            .flatten()
+            .find(|result| result.source == "project" && result.name == "alpha")
+            .expect("the probe's row");
+        assert_eq!(
+            alpha.remediation.as_deref(),
+            Some("replace %program% in the template")
+        );
+    }
+
+    #[test]
+    fn winter_s_own_remediations_name_the_invoked_program() {
+        let results = super::named(
+            vec![
+                result(
+                    "project",
+                    "a",
+                    CheckStatus::Fail,
+                    "m",
+                    Some("Run `%program% setup`."),
+                ),
+                result("project", "b", CheckStatus::Pass, "m", None),
+            ],
+            "winter workspace",
+        );
+        assert_eq!(
+            results[0].remediation.as_deref(),
+            Some("Run `winter workspace setup`.")
+        );
+        assert_eq!(results[1].remediation, None);
     }
 
     #[test]

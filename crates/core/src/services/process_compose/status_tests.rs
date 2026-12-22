@@ -276,7 +276,9 @@ fn stale_socket_fails_with_recovery_and_does_not_remove_socket() {
     assert!(failure.message.contains("alpha"), "{}", failure.message);
     assert!(failure.message.contains(SOCKET), "{}", failure.message);
     assert!(
-        failure.message.contains("winter service up"),
+        failure
+            .message
+            .contains("`winter-workspace service up alpha`"),
         "{}",
         failure.message
     );

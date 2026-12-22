@@ -221,11 +221,13 @@ A few modules are the single owner of a concern, and a change must route through
 - `managed_block` — the text of a managed block, as pure functions.
 - `init_events` — the event vocabulary of reconciliation and projection, pure data.
 - `naming` — the program's name in what it prints. A topic or a fixed message names a command as `%program% …`, and
-  whatever renders it — the `context` command, the `doctor` remediation, a warning, a hint, the dashboard's history
-  and notices — replaces the token with `Identity::invoked`, carried as `Diagnostics::program`, the dashboard
-  session and ports, or a field of the error it formats; `agents_md` replaces it with `winter workspace`. No stream
-  is rewritten, so what a command passes through (exported values, diffs, child output) is written as it is. The
-  architecture test refuses a command named by the executable's name or the launcher form.
+  whatever renders it — the `context` command, a warning, a hint, the remediation of a check of Winter's own — replaces
+  the token with `Identity::invoked`, carried as `Diagnostics::program`; an error that names a command carries the
+  name as a field and formats it, so the dashboard and the provider messages need no replacing of their own. Nothing
+  rewrites a whole message or stream, so user data — a command line, a path, child output, a probe's own remediation,
+  an exported value — is written as it is. `agents_md` replaces the token with `winter workspace`. The architecture
+  test refuses a command named by the executable's name or the launcher form, and `winter <command>` for any
+  top-level workspace command, which the launcher does not have.
 
 Pure modules stay pure: `env_index`, `ref_tokens`, `managed_block`, `init_events`, `naming`, `nested/state` read and start
 nothing. `topics.rs` and the `context` command read no file and no environment, which the architecture test enforces.

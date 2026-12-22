@@ -28,6 +28,7 @@ pub(crate) fn status(
         })?;
     let scope = PcScope::of(call.root, &target.scope);
     let socket = instance::socket_path(&scope, call)?;
+    let program = call.diagnostics.program;
     let mut supervisor = Supervisor {
         programs: call.programs,
         environment: CallEnvironment::Launch(env),
@@ -40,6 +41,7 @@ pub(crate) fn status(
         Instance::Stale { socket, cause } => {
             return Err(PcFailure::Unreachable {
                 scope: scope.name,
+                program,
                 socket,
                 cause,
             });

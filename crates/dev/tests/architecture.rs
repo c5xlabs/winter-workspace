@@ -139,9 +139,31 @@ fn the_library_sources_name_nothing_forbidden_and_hold_no_mod_file() {
     assert_none("library rules", &violations);
 }
 
+/// The workspace's top-level commands: one for each command file and command directory.
+fn workspace_commands(root: &Path) -> Vec<String> {
+    let mut commands: Vec<String> = std::fs::read_dir(root.join(LIBRARY_SOURCES).join("commands"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter_map(|path| {
+            path.file_stem()
+                .and_then(|stem| stem.to_str())
+                .map(str::to_owned)
+        })
+        .collect();
+    commands.sort();
+    commands.dedup();
+    assert!(
+        commands.iter().any(|name| name == "service"),
+        "{commands:?}"
+    );
+    commands
+}
+
 #[test]
 fn topics_and_messages_name_commands_by_the_program_token() {
     let root = repository_root();
+    let commands = workspace_commands(&root);
+    let commands: Vec<&str> = commands.iter().map(String::as_str).collect();
     let mut violations = Vec::new();
     for directory in [LIBRARY_SOURCES, BINARY_SOURCES, "crates/core/topics"] {
         let files = files_below(&root.join(directory));
@@ -149,7 +171,7 @@ fn topics_and_messages_name_commands_by_the_program_token() {
         for path in files {
             let file = path.strip_prefix(&root).unwrap().to_str().unwrap();
             let source = String::from_utf8_lossy(&std::fs::read(&path).unwrap()).into_owned();
-            violations.extend(architecture::program_names(file, &source));
+            violations.extend(architecture::program_names(file, &source, &commands));
         }
     }
 
