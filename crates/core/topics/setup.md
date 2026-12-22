@@ -143,8 +143,8 @@ them otherwise is refreshed to it.
   earlier. The key is a boolean and defaults to `true`.
 - With no `AGENTS.winter.md`, the block holds no import.
 
-`%program% doctor` warns when `AGENTS.winter.md` exists and `AGENTS.md` does not import it, unless
-`import_agents_winter = false`.
+`%program% doctor` warns when `AGENTS.winter.md` exists and `AGENTS.md` does not import it. With
+`import_agents_winter = false` its remedy names only the line to add by hand.
 
 ## Workspace hooks
 
