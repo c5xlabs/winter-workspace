@@ -144,6 +144,8 @@ struct Run {
     generation: u64,
     /// The batches not yet queued.
     remaining: VecDeque<Batch>,
+    /// Whether a queued batch has not answered yet.
+    in_flight: bool,
     entries: Vec<Entry>,
 }
 
@@ -151,6 +153,7 @@ impl Run {
     fn end(&mut self) {
         self.generation += 1;
         self.remaining.clear();
+        self.in_flight = false;
         for entry in &mut self.entries {
             entry.shown.clear();
             entry.state.wait();
@@ -158,12 +161,14 @@ impl Run {
     }
 
     fn next(&mut self, registry: &Arc<PluginRegistry>) -> Option<Chunk> {
-        self.remaining.pop_front().map(|batch| Chunk {
+        let chunk = self.remaining.pop_front().map(|batch| Chunk {
             key: self.key,
             generation: self.generation,
             registry: Arc::clone(registry),
             batch,
-        })
+        });
+        self.in_flight = chunk.is_some();
+        chunk
     }
 
     fn set(&mut self, subject: &Subject, state: State) {
@@ -204,6 +209,7 @@ impl Observers {
                     scopes: observation.scopes.clone(),
                     generation: 0,
                     remaining: VecDeque::new(),
+                    in_flight: false,
                     entries: Vec::new(),
                 });
             }
@@ -320,6 +326,18 @@ impl Observers {
             next: run.next(&self.registry),
             failure,
         })
+    }
+
+    /// How many plugins have a batch that has not answered yet.
+    pub(crate) fn observing(&self) -> usize {
+        let mut owners: Vec<&str> = self
+            .runs
+            .iter()
+            .filter(|run| run.in_flight)
+            .map(|run| run.owner.as_str())
+            .collect();
+        owners.dedup();
+        owners.len()
     }
 
     /// Whether some enabled plugin declares an observer.

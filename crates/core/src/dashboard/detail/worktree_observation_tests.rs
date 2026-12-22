@@ -335,7 +335,8 @@ fn a_failure_shows_its_reason_escaped_and_the_other_states_keep_their_marks() {
         // A long branch narrows rather than push the observations off screen.
         let header = &lines[row(&lines, "Status")];
         assert!(header.contains("Contributions"), "{header}");
-        assert!(lines[row(&lines, " api ")].contains("alpha-p:~ zeta-p:~"));
+        let api = &lines[row(&lines, " api ")];
+        assert!(!api.contains("alpha-p:") && !api.contains('~'), "{api}");
         assert!(lines[row(&lines, " docs ")].contains("alpha-p:? zeta-p:?"));
 
         show(run);
@@ -393,5 +394,52 @@ fn a_long_environment_mark_is_clipped_to_half_of_the_header() {
             marks.trim_end().chars().count() <= 40 - "alpha-p:".len(),
             "{header}"
         );
+    });
+}
+
+/// Turns until `plugins` plugins have a batch in flight.
+fn until_observing(run: &mut Run<'_, '_, '_>, plugins: usize) {
+    for _ in 0..WAIT_TURNS {
+        if run.screen.observers.observing() == plugins {
+            return;
+        }
+        run.work.join();
+        if let Ok(done) = run.done.recv_timeout(WAIT_TURN) {
+            deliver(
+                &mut run.screen,
+                done,
+                &run.stack,
+                &mut run.session,
+                &mut run.work,
+            );
+        }
+    }
+    panic!("{plugins} plugins never observed at once");
+}
+
+#[test]
+fn the_header_counts_its_plugins_observing_and_leaving_clears_it() {
+    let rig = observed_rig(BOTH);
+    let (release, held) = mpsc::channel();
+    *locked(&rig.programs.observer.hold) = Some(held);
+    run(&rig, "api", |run| {
+        run.tick(0);
+        until_observing(run, 2);
+        let (lines, _) = run.drawn(100, 30);
+        let header = &lines[row(&lines, "2 plugins")];
+        assert!(header.contains("Repositories"), "{header}");
+        until_observing(run, 1);
+        let (lines, _) = run.drawn(100, 30);
+        assert!(lines.iter().any(|line| line.contains("1 plugin")));
+
+        hide(run);
+        assert_eq!(run.screen.observers.observing(), 0);
+        let (lines, _) = run.drawn(100, 30);
+        assert!(
+            lines.iter().all(|line| !line.contains(" plugin")),
+            "{lines:#?}"
+        );
+        release.send(()).expect("the exchange is held");
+        settle_all(run);
     });
 }

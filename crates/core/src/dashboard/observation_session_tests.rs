@@ -547,7 +547,7 @@ fn a_held_key_cannot_claim_a_reply_accepted_before_its_due_turn_redraws() {
     let ended = rig.roots.watch(roots::PLUGIN_OBSERVATION);
     let held = &rig;
     rig.run(vec![
-        Step::Wait("probe:~"),
+        Step::Wait("1 plugin"),
         grid(),
         press('o'),
         Step::Do(Box::new(move || {
@@ -693,7 +693,7 @@ command = ["other"]
             .as_bytes(),
         );
         let mut script = vec![
-            Step::Wait("probe:~"),
+            Step::Wait("1 plugin"),
             grid(),
             press('z'),
             Step::Do(Box::new(|| rig.gate.open())),
