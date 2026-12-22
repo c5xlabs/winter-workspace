@@ -56,7 +56,9 @@ leaving an unchanged file unchanged:
 - `winter-config`: `.winter/config/**/*.local.*` and `/.winter/config.local.toml`.
 - `winter-workspace/workspace-skills`: the workspace skill projections of the prefix.
 
-`AGENTS.winter.md` is excluded because setup regenerates it; the committed `AGENTS.md` imports it. Each extension's
+`AGENTS.winter.md` is excluded because setup regenerates it; the committed `AGENTS.md` imports it.
+`.winter/config.lock` is deliberately not excluded: it records the pins every clone of the workspace shares, so it is
+committed. Each extension's
 block is described under [Extensions](#extensions). Lines outside the blocks, and blocks winter does not own, are left
 as they are.
 
@@ -132,13 +134,17 @@ places it. Every line outside the markers stays byte for byte, and a repeat leav
 is committed, so the block names commands as `winter workspace …`, however the program was invoked; a block that named
 them otherwise is refreshed to it.
 
-- A line `@AGENTS.winter.md` outside the markers already imports the file, so the block holds no second import. A
-  line inside a fenced code block is an example, not an import.
+- An `@AGENTS.winter.md` or `@./AGENTS.winter.md` token anywhere in a line outside the markers already imports the
+  file, as in `- IMPORTANT: @AGENTS.winter.md — generated`, so the block holds no second import. The token starts the
+  line or follows whitespace, and ends the line or meets whitespace or punctuation, so `@AGENTS.winter.md.bak` is not
+  one. A token inside a fenced code block or an inline code span is an example, not an import; a fence closes only
+  on a run of its own character at least as long as the one that opened it.
 - `import_agents_winter = false` in the configuration keeps the import out of the block and removes one placed
   earlier. The key is a boolean and defaults to `true`.
 - With no `AGENTS.winter.md`, the block holds no import.
 
-`%program% doctor` warns when `AGENTS.winter.md` exists and no line of `AGENTS.md` imports it.
+`%program% doctor` warns when `AGENTS.winter.md` exists and `AGENTS.md` does not import it, unless
+`import_agents_winter = false`.
 
 ## Workspace hooks
 

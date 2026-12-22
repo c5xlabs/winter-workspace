@@ -278,3 +278,36 @@ fn refresh_with_the_import_still_creates_no_block() {
         assert_eq!(placement, Placement::Absent, "{content:?}");
     }
 }
+
+/// A workspace `AGENTS.md` that imports `AGENTS.winter.md` from a list item, as the files written by hand do.
+const LISTED_IMPORT: &str = include_str!("data/workspace-agents.md");
+
+#[test]
+fn an_import_in_a_list_item_is_an_import() {
+    assert!(LISTED_IMPORT.contains("\n- IMPORTANT: @AGENTS.winter.md — "));
+    let begin = LISTED_IMPORT.find(BEGIN).expect("the block begins");
+    let end = LISTED_IMPORT.find(END).expect("the block ends") + END.len() + 1;
+    let expected = format!(
+        "{}{}{}",
+        &LISTED_IMPORT[..begin],
+        current_block(),
+        &LISTED_IMPORT[end..]
+    );
+
+    assert_eq!(
+        written(IMPORT, LISTED_IMPORT),
+        (Placement::Updated, expected.clone())
+    );
+    assert_eq!(written(IMPORT, &expected), (Placement::Unchanged, expected));
+}
+
+#[test]
+fn an_import_example_in_a_longer_fence_is_not_an_import() {
+    let mine = "````markdown\n```\n@AGENTS.winter.md\n```\n````\n";
+    let alone = format!("{}\n{mine}", current_block());
+
+    assert_eq!(
+        written(IMPORT, &alone),
+        (Placement::Updated, format!("{}\n{mine}", importing_block()))
+    );
+}

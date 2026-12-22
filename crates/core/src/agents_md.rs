@@ -55,8 +55,8 @@ enum Missing {
 /// Puts the current safety block into `<root>/AGENTS.md`: a block that is there is replaced where it stands,
 /// and otherwise it goes first in the file, which is created when there is none.
 ///
-/// With `import`, the block ends with [`CONTEXT_IMPORT`], unless a line outside the block imports the file
-/// already.
+/// With `import`, the block ends with [`CONTEXT_IMPORT`], unless the file outside the block imports it already, as
+/// [`imports_context`] decides.
 pub fn place(writer: &dyn WriteFiles, root: &Path, import: bool) -> io::Result<Placement> {
     write_block(writer, root, Missing::Place, import)
 }
@@ -67,24 +67,117 @@ pub fn refresh(writer: &dyn WriteFiles, root: &Path, import: bool) -> io::Result
     write_block(writer, root, Missing::Leave, import)
 }
 
-/// Whether a line of `content` outside a fenced code block, trimmed, is [`CONTEXT_IMPORT`]. A fence opens on a line
-/// that begins with three backticks or tildes and closes on the next line that begins with the same three; a fence
-/// left open runs to the end.
+/// The spellings of a path that names `AGENTS.winter.md` beside `AGENTS.md`.
+const CONTEXT_PATHS: [&str; 2] = ["AGENTS.winter.md", "./AGENTS.winter.md"];
+
+/// Whether `content` imports `AGENTS.winter.md`: whether a line outside a fenced code block holds an
+/// `@AGENTS.winter.md` or `@./AGENTS.winter.md` token outside an inline code span. A token begins a line or follows
+/// whitespace, and ends the line or meets a character that cannot continue a path: whitespace, or punctuation other
+/// than `.`, `-`, `_`, and `/`, or a `.` that ends the line or meets whitespace.
+///
+/// A fence opens on a line that begins, after indentation, with three or more backticks or tildes (a backtick fence's
+/// info string holding no backtick) and closes on a later line holding only a run of the same character at least as
+/// long; a fence left open runs to the end. A code span opens with a run of backticks and closes with the next run of
+/// the same length on the line; an unmatched run is text.
 pub(crate) fn imports_context(content: &str) -> bool {
-    let mut fence: Option<&str> = None;
+    let mut fence: Option<(char, usize)> = None;
     for line in content.lines() {
-        let trimmed = line.trim();
-        let opens = ["```", "~~~"]
-            .into_iter()
-            .find(|marker| trimmed.starts_with(marker));
-        match (fence, opens) {
-            (None, Some(marker)) => fence = Some(marker),
-            (Some(open), Some(marker)) if open == marker => fence = None,
-            (None, None) if trimmed == CONTEXT_IMPORT => return true,
-            _ => {}
+        let trimmed = line.trim_start();
+        match fence {
+            Some((mark, length)) => {
+                let run = leading_run(trimmed, mark);
+                if run >= length && trimmed[run..].trim().is_empty() {
+                    fence = None;
+                }
+            }
+            None => {
+                if let Some(opened) = fence_opening(trimmed) {
+                    fence = Some(opened);
+                } else if outside_code_spans(line)
+                    .iter()
+                    .any(|text| holds_token(text))
+                {
+                    return true;
+                }
+            }
         }
     }
     false
+}
+
+/// How many times `mark` repeats at the start of `text`.
+fn leading_run(text: &str, mark: char) -> usize {
+    text.chars().take_while(|c| *c == mark).count()
+}
+
+/// The character and length of the fence `trimmed` opens, if it opens one.
+fn fence_opening(trimmed: &str) -> Option<(char, usize)> {
+    ['`', '~'].into_iter().find_map(|mark| {
+        let run = leading_run(trimmed, mark);
+        let opens = run >= 3 && (mark == '~' || !trimmed[run..].contains('`'));
+        opens.then_some((mark, run))
+    })
+}
+
+/// The parts of `line` outside its inline code spans.
+fn outside_code_spans(line: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let mut text_from = 0;
+    let mut at = 0;
+    while let Some(offset) = line[at..].find('`') {
+        let open = at + offset;
+        let length = leading_run(&line[open..], '`');
+        let after = open + length;
+        match closing_run(&line[after..], length) {
+            Some(close) => {
+                parts.push(&line[text_from..open]);
+                at = after + close + length;
+                text_from = at;
+            }
+            None => at = after,
+        }
+    }
+    parts.push(&line[text_from..]);
+    parts
+}
+
+/// Where in `text` the first run of exactly `length` backticks begins.
+fn closing_run(text: &str, length: usize) -> Option<usize> {
+    let mut at = 0;
+    while let Some(offset) = text[at..].find('`') {
+        let start = at + offset;
+        let run = leading_run(&text[start..], '`');
+        if run == length {
+            return Some(start);
+        }
+        at = start + run;
+    }
+    None
+}
+
+/// Whether `text` holds an import token of `AGENTS.winter.md`.
+fn holds_token(text: &str) -> bool {
+    text.match_indices('@').any(|(at, _)| {
+        let starts = text[..at]
+            .chars()
+            .next_back()
+            .is_none_or(char::is_whitespace);
+        let rest = &text[at + 1..];
+        starts
+            && CONTEXT_PATHS.iter().any(|path| {
+                rest.strip_prefix(path).is_some_and(|after| {
+                    let mut chars = after.chars();
+                    match chars.next() {
+                        None => true,
+                        Some('.') => chars.next().is_none_or(char::is_whitespace),
+                        Some(c) => {
+                            c.is_whitespace()
+                                || (!c.is_alphanumeric() && !matches!(c, '-' | '_' | '/'))
+                        }
+                    }
+                })
+            })
+    })
 }
 
 fn write_block(
@@ -147,6 +240,67 @@ fn decide(
             } else {
                 (Placement::Updated, Some(replacement.into_bytes()))
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::imports_context;
+
+    #[test]
+    fn a_token_anywhere_in_a_line_imports() {
+        for content in [
+            "@AGENTS.winter.md\n",
+            "  @./AGENTS.winter.md  \n",
+            "- IMPORTANT: @AGENTS.winter.md — the generated declaration\n",
+            "Read @AGENTS.winter.md first\n",
+            "Read @AGENTS.winter.md.\n",
+            "See @AGENTS.winter.md, then go on\n",
+            "Mind `code` and then @AGENTS.winter.md\n",
+        ] {
+            assert!(imports_context(content), "{content:?}");
+        }
+    }
+
+    #[test]
+    fn a_longer_path_a_glued_token_or_a_code_span_does_not_import() {
+        for content in [
+            "@AGENTS.winter.md.bak\n",
+            "@AGENTS.winter.mdx\n",
+            "@AGENTS.winter.md/x\n",
+            "x@AGENTS.winter.md\n",
+            "mail@./AGENTS.winter.md\n",
+            "Write `@AGENTS.winter.md` to import it\n",
+            "Write ``a ` @AGENTS.winter.md`` to import it\n",
+            "@AGENTS.md\n",
+        ] {
+            assert!(!imports_context(content), "{content:?}");
+        }
+    }
+
+    #[test]
+    fn an_unmatched_backtick_run_is_text() {
+        assert!(imports_context("a ` stray, @AGENTS.winter.md\n"));
+        assert!(imports_context("``a` @AGENTS.winter.md\n"));
+    }
+
+    #[test]
+    fn a_fence_closes_only_with_its_character_at_its_length_or_longer() {
+        for content in [
+            "````markdown\n```\n@AGENTS.winter.md\n```\n````\n",
+            "```\n~~~\n@AGENTS.winter.md\n",
+            "~~~~\n~~~\n@AGENTS.winter.md\n",
+            "```\n``` not a close\n@AGENTS.winter.md\n",
+        ] {
+            assert!(!imports_context(content), "{content:?}");
+        }
+        for content in [
+            "````\n```\n`````\n@AGENTS.winter.md\n",
+            "~~~\nexample\n~~~~ \n@AGENTS.winter.md\n",
+            "``` a`b\n@AGENTS.winter.md\n",
+        ] {
+            assert!(imports_context(content), "{content:?}");
         }
     }
 }

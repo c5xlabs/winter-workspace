@@ -13,6 +13,12 @@ pub(crate) use env_bands::is_variable_name;
 pub(crate) use repositories::standalone_checkouts;
 pub use space::space_dir;
 
+/// Whether the configuration `table` lets the managed block of `AGENTS.md` import `AGENTS.winter.md`: its
+/// `import_agents_winter`, read as a validated configuration reads it.
+pub(crate) fn import_agents_winter(table: &Table) -> bool {
+    settings::import_agents_winter(table)
+}
+
 use std::path::PathBuf;
 
 use toml::{Table, Value};
