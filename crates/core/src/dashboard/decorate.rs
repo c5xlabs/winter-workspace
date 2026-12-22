@@ -8,7 +8,6 @@ use super::observation::Tone;
 use super::observers::State;
 use super::text::one_line;
 
-const WAITING: &str = "~";
 const FAILED: &str = "!";
 const UNAVAILABLE: &str = "?";
 
@@ -44,10 +43,9 @@ pub(super) fn segment(owner: &str, state: &State) -> Option<Vec<Span<'static>>> 
                 Span::styled(span.text.clone(), style)
             })
             .collect(),
-        State::Waiting { prior: None } => vec![Span::styled(WAITING, muted())],
         State::Failed(_) => vec![Span::styled(FAILED, tone(Tone::Error))],
         State::Unavailable => vec![Span::styled(UNAVAILABLE, muted())],
-        State::Empty => return None,
+        State::Empty | State::Waiting { prior: None } => return None,
     };
     let mut segment = vec![Span::styled(format!("{}:", one_line(owner)), muted())];
     // Form style runs before measuring or wrapping. A plugin may split a
@@ -78,11 +76,25 @@ pub(super) fn append<'a>(
     appended
 }
 
+/// The spinner and count shown while `plugins` plugins have a batch in flight, or nothing when none has.
+pub(super) fn observing(plugins: usize, now: std::time::Duration) -> Vec<Span<'static>> {
+    if plugins == 0 {
+        return Vec::new();
+    }
+    let noun = if plugins == 1 { "plugin" } else { "plugins" };
+    vec![
+        Span::styled(
+            super::workspace::spinner_frame(std::time::Duration::ZERO, now).to_string(),
+            PALETTE.accent(),
+        ),
+        Span::styled(format!(" {plugins} {noun}"), muted()),
+    ]
+}
+
 /// The legend's entries for the marks that are not a plugin's own text.
 pub(super) fn legend() -> Vec<Span<'static>> {
     let mut spans = Vec::new();
     for (mark, explanation, style) in [
-        (WAITING, " observing  ", muted()),
         (FAILED, " observer failed  ", tone(Tone::Error)),
         (UNAVAILABLE, " not observed  ", muted()),
         ("…", " clipped", muted()),

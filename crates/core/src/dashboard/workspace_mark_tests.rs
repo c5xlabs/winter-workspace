@@ -1,6 +1,8 @@
 //! How the overview draws observation marks, as cells of the drawn buffer.
 
 use ratatui_core::buffer::Buffer;
+use std::sync::mpsc;
+
 use ratatui_core::style::{Color, Modifier};
 
 use super::*;
@@ -240,7 +242,7 @@ fn a_span_holding_an_escape_sequence_draws_as_text() {
 }
 
 #[test]
-fn spans_empty_failed_unavailable_and_waiting_draw_distinctly() {
+fn spans_empty_failed_unavailable_and_waiting_draw_distinctly_and_a_first_wait_draws_nothing() {
     let rig = Rig::build(&["alpha", "beta"], WORKTREE, &[]);
     scripted(&rig, states, named);
     *locked(&rig.programs.broken) = Some("/ws/beta/api");
@@ -251,9 +253,12 @@ fn spans_empty_failed_unavailable_and_waiting_draw_distinctly() {
         run.settle();
 
         let b = draw(run, 200, 45);
-        holds(&line(&b, "Alpha"), &["· alpha-p:~ zeta-p:~"]);
-        let (x, y) = locate(&b, "alpha-p:~");
-        assert!(b[(x + 8, y)].modifier.contains(Modifier::DIM));
+        let alpha = line(&b, "Alpha");
+        assert!(
+            !alpha.contains("-p:"),
+            "no answer yet draws nothing: {alpha}"
+        );
+        assert!(!alpha.contains('~'), "{alpha}");
         holds(&line(&b, "Beta"), &["? alpha-p:? zeta-p:?"]);
         let (x, y) = locate(&b, "alpha-p:?");
         assert!(b[(x + 8, y)].modifier.contains(Modifier::DIM));
@@ -309,13 +314,13 @@ fn the_legend_explains_the_marks_while_an_observer_is_declared() {
         let words = all.split_whitespace().collect::<Vec<_>>().join(" ");
         for entry in [
             "cannot be read",
-            "~ observing",
             "! observer failed",
             "? not observed",
             "… clipped",
         ] {
             assert!(words.contains(entry), "missing {entry}: {words}");
         }
+        assert!(!words.contains("observing"), "{words}");
     });
 }
 
@@ -441,5 +446,43 @@ fn drilling_down_from_a_clipped_overview_shows_the_right_owners_full_text() {
             holds(&text, &[&format!("-{subject}-END")]);
         }
         assert_eq!(run.rig.programs.calls_of(FIRST).len(), asked);
+    });
+}
+
+#[test]
+fn one_spinner_counts_the_plugins_observing_beside_the_refresh_status_until_all_answer() {
+    let rig = Rig::build(&["alpha"], WORKTREE, &[]);
+    scripted(&rig, named, named);
+    let (release, held) = mpsc::channel();
+    *locked(&rig.programs.hold) = Some(held);
+    run(&rig, |run| {
+        run.open();
+        run.until(|run| run.screen.observers.observing() == 2);
+        let b = draw(run, 120, 45);
+        let status = line(&b, "2 plugins");
+        assert!(status.trim_end().ends_with("2 plugins"), "{status:?}");
+        assert_eq!(status.matches(SPINNER).count(), 1, "{status:?}");
+        let (x, y) = locate(&b, "2 plugins");
+        assert!(b[(x, y)].modifier.contains(Modifier::DIM), "the count");
+        let countdown = run
+            .screen
+            .refresh_countdown(Duration::ZERO)
+            .expect("a status");
+        assert_eq!(countdown.to_string(), "30s", "the footer's countdown stays");
+        assert_eq!(
+            Some(b[(x - 2, y)].fg),
+            crate::dashboard::PALETTE.accent().fg
+        );
+
+        run.until(|run| run.screen.observers.observing() == 1);
+        let status = line(&draw(run, 120, 45), "1 plugin");
+        assert!(status.trim_end().ends_with("1 plugin"), "{status:?}");
+
+        release.send(()).expect("the exchange is held");
+        run.settle();
+        assert_eq!(run.screen.observers.observing(), 0);
+        let all = lines(&draw(run, 120, 45)).join("\n");
+        assert!(!all.contains(SPINNER), "{all}");
+        assert!(!all.contains(" plugin"), "{all}");
     });
 }

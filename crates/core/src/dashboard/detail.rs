@@ -846,7 +846,13 @@ impl WorktreeDetail {
         ]
     }
 
-    fn draw_table(&mut self, frame: &mut Frame<'_>, area: Rect, badge: Span<'static>) {
+    fn draw_table(
+        &mut self,
+        frame: &mut Frame<'_>,
+        area: Rect,
+        badge: Span<'static>,
+        now: Duration,
+    ) {
         let area = area.inner(Margin::new(1, 0));
         let header = panels::heading_height(area.height, 2);
         let visible = usize::from(area.height.saturating_sub(header + 1));
@@ -860,6 +866,12 @@ impl WorktreeDetail {
         let mut marks = Line::default();
         decorate::append(&mut marks, self.observers.segments(&self.env, None));
         clip(&mut marks, available / 2);
+        // The observing indicator is never clipped with the plugins' marks.
+        let observing = decorate::observing(self.observers.observing(), now);
+        if !observing.is_empty() {
+            marks.spans.push(Span::raw(" "));
+            marks.spans.extend(observing);
+        }
         let available = available.saturating_sub(marks.width());
         let title = format!("{}{position}", self.title(available));
         let mut area = panels::section(
@@ -995,7 +1007,7 @@ impl Screen for WorktreeDetail {
             .detail
             .as_ref()
             .is_some_and(|d| Some(&d.name) == self.focused.as_ref());
-        !showing_detail && self.waiting()
+        (!showing_detail && self.waiting()) || self.observers.observing() > 0
     }
 
     fn refresh_countdown(&self, now: Duration) -> Option<Line<'static>> {
@@ -1013,7 +1025,7 @@ impl Screen for WorktreeDetail {
         let height = panels::table_height(body, count);
         let [table, area] =
             Layout::vertical([Constraint::Length(height), Constraint::Min(0)]).areas(body);
-        self.draw_table(frame, table, session.badges.get(&self.env).span());
+        self.draw_table(frame, table, session.badges.get(&self.env).span(), now);
         let observed =
             contributions::paragraphs(&self.observers, &self.env, self.rows.get(self.cursor));
         let name = self.focused.as_deref().unwrap_or_default();

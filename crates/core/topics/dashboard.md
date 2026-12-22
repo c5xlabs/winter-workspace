@@ -234,7 +234,11 @@ refresh, nothing is observed again until a refresh is accepted. Changing the lay
 What an observer says follows the native status of each worktree cell and environment header, in every layout, labelled
 with the plugin's id. A long line is cut short at the column's width limit; the native status never is.
 
-- `~`: the observer has not answered yet. Dimmed text is its previous answer, while a new one is awaited.
+An observer that has not answered yet shows nothing; dimmed text is its previous answer, while a new one is awaited.
+While plugins are observing, one spinner beside the refresh status counts them, as in `⠹ 2 plugins`; it clears once
+every batch has answered, failed or been cancelled, and never replaces the refresh countdown or the spinner of a
+running operation.
+
 - `!`: the observer failed here, or what it would be asked about is too large to send.
 - `?`: the observer was not asked, because what it would be asked about cannot be read.
 - `…`: the line is clipped.
@@ -242,11 +246,12 @@ with the plugin's id. A long line is cut short at the column's width limit; the 
 A failure changes only that plugin's marks. A run that fails as a whole is also recorded in Diagnostics.
 
 Environment detail observes its own environment, apart from the overview: on each refresh it accepts, and again when you
-return to it. Leaving or closing it cancels what it was asking. Its header carries the environment's marks, and a
-Contributions column beside the native status carries each worktree's. Below, a Contributions section shows the selected
-worktree's observations and then the environment's in full, wrapped, with the reason an observer gave for a failure.
-Text that does not fit ends in `…`; on a terminal too short to leave Commit History its heading and a line, the section
-is left out. Moving the cursor or changing pane runs nothing. Observers are not shown in repository detail.
+return to it. Leaving or closing it cancels what it was asking. Its header carries the environment's marks and the
+same spinner for its own observations, and a Contributions column beside the native status carries each worktree's.
+Below, a Contributions section shows the selected worktree's observations and then the environment's in full, wrapped,
+with the reason an observer gave for a failure. Text that does not fit ends in `…`; on a terminal too short to leave
+Commit History its heading and a line, the section is left out. Moving the cursor or changing pane runs nothing.
+Observers are not shown in repository detail.
 
 To link an action to an observation, set `requires = "mr"` on the action, where `mr` is an observer in the same
 plugin that covers every scope of the action. The observer may return a private `target` object alongside its spans.

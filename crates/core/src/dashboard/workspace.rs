@@ -930,7 +930,7 @@ impl Screen for WorkspaceScreen {
     }
 
     fn needs_redraw(&mut self, _: Duration, _: Duration) -> bool {
-        self.overview().is_none()
+        self.overview().is_none() || self.observers.observing() > 0
     }
 
     fn badges_changed(
@@ -978,10 +978,15 @@ impl Screen for WorkspaceScreen {
             ),
             _ => String::new(),
         };
-        let status_line = Line::styled(
+        let mut status_line = Line::styled(
             stale,
             Style::new().fg(Color::Yellow).add_modifier(Modifier::BOLD),
         );
+        let observing = decorate::observing(self.observers.observing(), session.clock.monotonic());
+        if !observing.is_empty() {
+            status_line.spans.extend(observing);
+            status_line.spans.push(Span::raw(" "));
+        }
         let status_width = u16::try_from(status_line.width())
             .unwrap_or(u16::MAX)
             .min(body.width);
