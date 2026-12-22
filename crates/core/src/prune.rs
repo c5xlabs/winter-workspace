@@ -640,7 +640,12 @@ fn stale_blocks(
         );
     }
     let broken: BTreeSet<String> = broken.into_iter().map(str::to_owned).collect();
-    stale.retain(|(name, _)| !broken.contains(name) && !name.contains('/') && !eligible(name));
+    stale.retain(|(name, _)| {
+        !broken.contains(name)
+            && !name.contains('/')
+            && name != workspace_exclude::CONFIG_BLOCK
+            && !eligible(name)
+    });
     (stale, Evidence::Read)
 }
 

@@ -19,8 +19,7 @@ mod spans;
 use spans::Spans;
 
 const USER_LINE: &str = "*.swp  \n";
-const CONFIG_BLOCK: &str =
-    "# >>> winter-config (managed by winter)\n.winter/config/**/*.local.*\n# <<< winter-config\n";
+const CONFIG_BLOCK: &str = "# >>> winter-config (managed by winter)\n.winter/config/**/*.local.*\n/.winter/config.local.toml\n# <<< winter-config\n";
 
 /// The programs of the operating system, keeping the arguments of every call.
 struct Recording {

@@ -48,6 +48,7 @@ in-progress
 exclude
     # >>> winter-config (managed by winter)
     .winter/config/**/*.local.*
+    /.winter/config.local.toml
     # <<< winter-config
 log
     refs/heads/main

@@ -138,6 +138,10 @@ fn first_json_run_and_text_repeat_preserve_excludes_and_rerun_commands() {
     for line in [
         "/projects/",
         "/.winter/logs/",
+        "/.winter/state.toml",
+        "/.winter/process-compose/",
+        "/AGENTS.winter.md",
+        "/.winter/config.local.toml",
         ".claude/skills/custom-*",
         ".codex/skills/custom",
         ".opencode/skill/custom-*",
@@ -499,13 +503,37 @@ fn projects_only_and_adoption_disabled_keep_config_without_extension_actions() {
     ] {
         let tree = fixture(config, true, false);
         let rows = run(&tree, true).events(0, "setup");
-        assert!(read(&tree, EXCLUDE).contains("# >>> winter-config "));
+        let excludes = read(&tree, EXCLUDE);
+        assert!(excludes.contains("# >>> winter-config "));
+        for line in [
+            "/.winter/config.local.toml",
+            "/.winter/state.toml",
+            "/.winter/process-compose/",
+            "/AGENTS.winter.md",
+        ] {
+            assert!(excludes.lines().any(|found| found == line), "{excludes}");
+        }
         assert!(!action(
             &rows,
             "winter-extensions",
             "workspace_excludes_updated"
         ));
     }
+}
+
+#[test]
+fn an_earlier_artifacts_block_gains_the_local_files_and_user_lines_stay() {
+    let tree = fixture("", true, false);
+    let earlier = "mine/\n\n# >>> winter-workspace/artifacts (managed by winter)\n/.winter/logs/\n# <<< winter-workspace/artifacts\n\n# >>> other (managed by someone)\nkept\n# <<< other\n";
+    fs::create_dir_all(tree.workspace_dir().join(".git/info")).expect("the info directory");
+    write(&tree, EXCLUDE, earlier);
+
+    run(&tree, true).assert_success("first run");
+    let excludes = read(&tree, EXCLUDE);
+    assert!(excludes.starts_with("mine/\n\n# >>> winter-workspace/artifacts (managed by winter)\n/.winter/logs/\n/.winter/state.toml\n/.winter/process-compose/\n/AGENTS.winter.md\n# <<< winter-workspace/artifacts\n\n# >>> other (managed by someone)\nkept\n# <<< other\n"), "{excludes}");
+
+    run(&tree, true).assert_success("repeat");
+    assert_eq!(read(&tree, EXCLUDE), excludes);
 }
 
 #[test]
