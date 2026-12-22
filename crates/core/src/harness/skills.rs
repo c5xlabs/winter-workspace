@@ -424,11 +424,18 @@ fn copy_skill(
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default()
     };
-    // A peer can publish the copy between `is_dir` and `missing`: reading `is_dir` again before refusing
-    // treats that copy as the destination it now is.
-    let present =
-        files.is_dir(destination) || (!files.missing(destination) && files.is_dir(destination));
-    let replaced = if present {
+    // Each look decides once: a peer can publish the copy between `is_dir` and `missing`, so an entry that
+    // `missing` finds is classified by a later `is_dir`, and `missing` is not asked again.
+    let replaced = if files.is_dir(destination) {
+        true
+    } else if files.missing(destination) {
+        false
+    } else if files.is_dir(destination) {
+        true
+    } else {
+        return Err(InstallError::NotACopy { name: name() });
+    };
+    if replaced {
         let wanted = skill_copy::hash(files, &skill.dir, Some(&skill.installed))?;
         if wanted == skill_copy::hash(files, destination, None)? {
             return Ok(None);
@@ -436,12 +443,7 @@ fn copy_skill(
         if matches!(files.read_link(destination), Ok(Some(_))) {
             return Err(InstallError::NotACopy { name: name() });
         }
-        true
-    } else if files.missing(destination) {
-        false
-    } else {
-        return Err(InstallError::NotACopy { name: name() });
-    };
+    }
     let staging = stage_copy(writer, dir, skill, prefix)?;
     let placed = if replaced {
         swap_in(writer, dir, &staging, destination, prefix)
@@ -955,8 +957,10 @@ mod tests {
         fn exchange(&self, _: &Path, _: &Path) -> io::Result<()> {
             unimplemented!()
         }
-        fn copy_tree(&self, _: &Path, _: &Path) -> io::Result<()> {
-            unimplemented!()
+        /// Records the call and refuses it: a test that reaches it sees a staging failure, not a refusal.
+        fn copy_tree(&self, _: &Path, to: &Path) -> io::Result<()> {
+            self.log(format!("copy_tree {}", to.display()));
+            Err(io::Error::from(io::ErrorKind::PermissionDenied))
         }
         fn replace(&self, _: &Path, _: Option<u32>, _: &[u8]) -> io::Result<()> {
             unimplemented!()
@@ -1003,24 +1007,28 @@ mod tests {
         );
     }
 
-    /// A read port over `files` that answers as if `peer` were published at `destination` right after the
-    /// first look at it: that look finds nothing there, every later one finds the published entry.
+    /// A read port over `files` that answers as if a peer published the entry at `destination` after the first
+    /// `hidden` looks at it: those looks find nothing there, every later one finds the published entry.
     struct PeerPublishes {
         files: MemoryFiles,
         destination: PathBuf,
-        looked: std::sync::atomic::AtomicBool,
+        hidden: usize,
+        looks: std::sync::atomic::AtomicUsize,
     }
 
     impl PeerPublishes {
-        fn new(files: MemoryFiles, destination: &str) -> Self {
+        fn new(files: MemoryFiles, destination: &str, hidden: usize) -> Self {
             Self {
                 files,
                 destination: PathBuf::from(destination),
-                looked: std::sync::atomic::AtomicBool::new(false),
+                hidden,
+                looks: std::sync::atomic::AtomicUsize::new(0),
             }
         }
-        fn first_look(&self, path: &Path) -> bool {
-            path == self.destination && !self.looked.swap(true, std::sync::atomic::Ordering::SeqCst)
+        /// Counts a look at `destination` and says whether it comes before the peer publishes.
+        fn hidden(&self, path: &Path) -> bool {
+            path == self.destination
+                && self.looks.fetch_add(1, std::sync::atomic::Ordering::SeqCst) < self.hidden
         }
     }
 
@@ -1035,16 +1043,16 @@ mod tests {
             self.files.exists(path)
         }
         fn missing(&self, path: &Path) -> bool {
-            path != self.destination && self.files.missing(path)
+            self.hidden(path) || self.files.missing(path)
         }
         fn is_dir(&self, path: &Path) -> bool {
-            !self.first_look(path) && self.files.is_dir(path)
+            !self.hidden(path) && self.files.is_dir(path)
         }
         fn entries(&self, path: &Path) -> io::Result<Vec<std::ffi::OsString>> {
             self.files.entries(path)
         }
         fn read_link(&self, path: &Path) -> io::Result<Option<PathBuf>> {
-            if self.first_look(path) {
+            if self.hidden(path) {
                 return Ok(None);
             }
             self.files.read_link(path)
@@ -1054,45 +1062,55 @@ mod tests {
         }
     }
 
+    /// The run sees its peer's entry published after each successive look; none is refused. A look at a
+    /// missing entry is followed by the run's own write, which the recording port lets succeed.
     #[test]
-    fn a_link_a_peer_publishes_between_the_looks_is_kept() {
-        let files = PeerPublishes::new(
-            MemoryFiles::default()
-                .dir("/ws/.claude/skills")
-                .link("/ws/.claude/skills/kit-a", "../../../ext/skills/a"),
-            "/ws/.claude/skills/kit-a",
-        );
-        let writer = Recording::default();
-        install(&files, &writer, Vendor::Claude, Some(&skill()), &at(), None)
-            .expect("no termination")
-            .expect("the published link is the wanted one");
-        assert!(writer.calls.lock().unwrap().is_empty());
+    fn a_link_a_peer_publishes_after_any_look_is_never_refused() {
+        for hidden in 0..=4 {
+            let files = PeerPublishes::new(
+                MemoryFiles::default()
+                    .dir("/ws/.claude/skills")
+                    .link("/ws/.claude/skills/kit-a", "../../../ext/skills/a"),
+                "/ws/.claude/skills/kit-a",
+                hidden,
+            );
+            let writer = Recording::default();
+            let done = install(&files, &writer, Vendor::Claude, Some(&skill()), &at(), None)
+                .expect("no termination");
+            assert!(done.is_ok(), "published after {hidden} looks: {done:?}");
+        }
     }
 
     #[test]
-    fn a_copy_a_peer_publishes_between_the_looks_is_kept() {
+    fn a_copy_a_peer_publishes_after_any_look_is_never_refused() {
         let body = "# a\n";
-        let files = PeerPublishes::new(
-            MemoryFiles::default()
-                .with("/ext/skills/a/SKILL.md", body.as_bytes())
-                .with(
-                    "/ws/.opencode/skill/kit-a/SKILL.md",
-                    skill_copy::transform("kit-a", body).as_bytes(),
-                ),
-            "/ws/.opencode/skill/kit-a",
-        );
-        let writer = Recording::default();
-        install(
-            &files,
-            &writer,
-            Vendor::Opencode,
-            Some(&skill()),
-            &at(),
-            None,
-        )
-        .expect("no termination")
-        .expect("the published copy is the wanted one");
-        assert!(writer.calls.lock().unwrap().is_empty());
+        for hidden in 0..=4 {
+            let files = PeerPublishes::new(
+                MemoryFiles::default()
+                    .with("/ext/skills/a/SKILL.md", body.as_bytes())
+                    .with(
+                        "/ws/.opencode/skill/kit-a/SKILL.md",
+                        skill_copy::transform("kit-a", body).as_bytes(),
+                    ),
+                "/ws/.opencode/skill/kit-a",
+                hidden,
+            );
+            let writer = Recording::default();
+            let done = install(
+                &files,
+                &writer,
+                Vendor::Opencode,
+                Some(&skill()),
+                &at(),
+                None,
+            )
+            .expect("no termination");
+            // A run that found nothing stages its own copy, which the recording port refuses.
+            assert!(
+                matches!(done, Ok(()) | Err(InstallError::Copy { .. })),
+                "published after {hidden} looks: {done:?}"
+            );
+        }
     }
 
     #[test]

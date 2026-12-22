@@ -240,7 +240,7 @@ fn outcome(observed: &Observation, races: bool, root: &Path) {
     assert_eq!(
         observed.exit,
         Exit::Code(if errors.is_empty() { 0 } else { 1 }),
-        "exit does not match error events {errors:?}"
+        "exit does not match error events {errors:?}\n{observed:?}"
     );
     let installed: Vec<_> = events
         .iter()
@@ -249,7 +249,7 @@ fn outcome(observed: &Observation, races: bool, root: &Path) {
     assert_eq!(
         installed.len(),
         usize::from(errors.is_empty()),
-        "installed events {installed:?} do not match error events {errors:?}"
+        "installed events {installed:?} do not match error events {errors:?}\n{observed:?}"
     );
     if let Some(event) = events.iter().find(|event| {
         event["action"]
