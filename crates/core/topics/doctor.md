@@ -14,7 +14,7 @@ Each result has a source, a name, a status, a message, and a remediation that ma
 The sources run in this order, and the results of one source stay together:
 
 1. `core`: the `git` binary, `.winter/config.toml`, each project and standalone repository, each env's worktrees, the
-   extension symlinks, and `CLAUDE.md`.
+   extension symlinks, `CLAUDE.md`, and the import of `AGENTS.winter.md`.
 2. `port`: the port configuration invariant and the registry against the env directories.
 3. `env-vars`: each `[env.<name>.vars]` band that names an env that does not exist.
 4. `project`: the `doctor` probe of the workspace, when it declares one.
@@ -26,6 +26,8 @@ The sources run in this order, and the results of one source stay together:
 
 A missing `CLAUDE.md` is fine and gives no row: Claude Code reads `AGENTS.md` without one. A `CLAUDE.md` that holds a
 line `@AGENTS.md` or is empty passes; any other `CLAUDE.md`, or one that cannot be read, is a warning, never a failure.
+When `AGENTS.winter.md` exists and no line of `AGENTS.md` imports it as `@AGENTS.winter.md`, a warning says so;
+otherwise there is no such row.
 
 The core Git check covers general availability. A pass does not guarantee support for `env reset`, which needs
 `--no-lazy-fetch` (Git 2.45 or newer).

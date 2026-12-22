@@ -4,6 +4,7 @@
   ✓ .winter/config.toml — parses
   ✓ standalone repo: kit — <ROOT>/workspace/kit
   ✓ extension symlinks — no orphaned symlinks
+  ! AGENTS.winter.md import — AGENTS.winter.md exists but AGENTS.md does not import it
 
 [port]
   ✓ port config invariant — envs_per_workspace=48 >= len(env_aliases)+2=12
@@ -26,4 +27,4 @@
   ✓ agent copies: opencode — 2 agent(s) in sync
   ✓ agent names: uniqueness — all canonical agent names are unique across extensions
 
-! 1 warn / 17 total
+! 2 warn / 18 total

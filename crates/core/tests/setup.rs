@@ -704,6 +704,73 @@ fn the_context_file_lists_sorted_names_follows_opt_outs_and_leaves_authored_file
     );
 }
 
+/// An `AGENTS.md` holding the managed safety block, then `rest`; with `import`, the block ends with the import
+/// of `AGENTS.winter.md`.
+fn managed_agents(import: bool, rest: &str) -> String {
+    let import = if import { "\n@AGENTS.winter.md\n" } else { "" };
+    format!(
+        "<!-- >>> winter-workspace/safety (managed by winter) -->\n{}{import}<!-- <<< winter-workspace/safety -->\n\n{rest}",
+        winter_workspace_core::eager_text()
+    )
+}
+
+#[test]
+fn the_safety_block_imports_the_context_file_once_and_the_opt_out_removes_the_import() {
+    let tree = context_fixture(CONTEXT);
+    write(&tree, "AGENTS.md", &managed_agents(false, "user rules\n"));
+
+    run(&tree, true).assert_success("first run");
+    assert_eq!(
+        read(&tree, "AGENTS.md"),
+        managed_agents(true, "user rules\n")
+    );
+    let repeat = run(&tree, true);
+    repeat.assert_success("repeat");
+    assert!(
+        !repeat
+            .events(0, "repeat")
+            .iter()
+            .any(|e| e["action"] == "agents_md_updated")
+    );
+    assert_eq!(
+        read(&tree, "AGENTS.md"),
+        managed_agents(true, "user rules\n")
+    );
+
+    write(
+        &tree,
+        CONFIG,
+        &format!("import_agents_winter = false\n{CONTEXT}"),
+    );
+    run(&tree, true).assert_success("opted out");
+    assert_eq!(
+        read(&tree, "AGENTS.md"),
+        managed_agents(false, "user rules\n")
+    );
+
+    write(&tree, CONFIG, CONTEXT);
+    let authored = managed_agents(true, "mine\n@AGENTS.winter.md\n");
+    write(&tree, "AGENTS.md", &authored);
+    run(&tree, true).assert_success("authored import");
+    assert_eq!(
+        read(&tree, "AGENTS.md"),
+        managed_agents(false, "mine\n@AGENTS.winter.md\n")
+    );
+}
+
+#[test]
+fn without_a_context_file_or_a_safety_block_no_import_is_written() {
+    let tree = context_fixture("");
+    write(&tree, "AGENTS.md", &managed_agents(false, ""));
+    run(&tree, true).assert_success("no context file");
+    assert_eq!(read(&tree, "AGENTS.md"), managed_agents(false, ""));
+
+    let tree = context_fixture(CONTEXT);
+    write(&tree, "AGENTS.md", "user rules\n");
+    run(&tree, true).assert_success("no block");
+    assert_eq!(read(&tree, "AGENTS.md"), "user rules\n");
+}
+
 #[test]
 fn no_context_file_and_no_legacy_shim_appear_without_a_row() {
     let tree = context_fixture("");

@@ -25,8 +25,8 @@ The command loads the workspace configuration before changing anything, then run
    target's success.
 3. **Workspace hooks:** run each adopted extension's `on_workspace_reconcile` once, in extension order, with the
    workspace root as working directory, as [Workspace hooks](#workspace-hooks) describes.
-4. **Safety rules:** refresh an existing managed safety block in `AGENTS.md`. An unowned file is not adopted or
-   replaced; a conflicting block is reported without replacement.
+4. **Safety rules:** refresh an existing managed safety block in `AGENTS.md`, as [Safety block](#safety-block)
+   describes. An unowned file is not adopted or replaced; a conflicting block is reported without replacement.
 
 For each repository, in order:
 
@@ -96,14 +96,27 @@ its own in the workspace exclude file, named for the repository, and writes `AGE
   row at the defaults of its kind. The workspace hook step then reports the manifest again for an adopted extension,
   and that report fails the run.
 - `AGENTS.winter.md` holds one row per repository that delivers context: an `@` import for an eager standalone, a link
-  for a lazy one, and a `<env>/<name>/` path for a project. A harness reads it only where the authored `AGENTS.md`
-  imports it, as `@AGENTS.winter.md`; winter never adds that import.
+  for a lazy one, and a `<env>/<name>/` path for a project. A harness reads it only where `AGENTS.md` imports it, as
+  `@AGENTS.winter.md`; the safety refresh places that import, as [Safety block](#safety-block) describes.
 - The run reports each exclude block it creates, updates, or removes (`exclude_block_created`, `exclude_block_updated`,
   `exclude_block_removed`) and the context file when it writes it (`agents_winter_updated`). A block or file left as it
   is has no event.
 - With `adopt_extensions = "none"`, every extension's block and `AGENTS.winter.md` stay as they are.
 - Withdrawing the last row leaves `AGENTS.winter.md` in place with its last rows, and `CLAUDE.winter.md` is never read,
   written, or removed: delete either by hand once it is no longer wanted.
+
+## Safety block
+
+The managed block `winter-workspace/safety` of `AGENTS.md` holds the safety rules and, while `AGENTS.winter.md` exists,
+ends with the line `@AGENTS.winter.md`. Setup refreshes the block only where `AGENTS.md` already holds it; `init`
+places it. Every line outside the markers stays byte for byte, and a repeat leaves an unchanged file unchanged.
+
+- A line `@AGENTS.winter.md` outside the markers already imports the file, so the block holds no second import.
+- `import_agents_winter = false` in the configuration keeps the import out of the block and removes one placed
+  earlier. The key is a boolean and defaults to `true`.
+- With no `AGENTS.winter.md`, the block holds no import.
+
+`winter-workspace doctor` warns when `AGENTS.winter.md` exists and no line of `AGENTS.md` imports it.
 
 ## Workspace hooks
 

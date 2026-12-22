@@ -46,6 +46,8 @@ pub struct WorkspaceConfig {
     pub git_excludes: Vec<String>,
     pub ports: Ports,
     pub adopt_extensions: AdoptExtensions,
+    /// Whether the managed block of `AGENTS.md` imports `AGENTS.winter.md`.
+    pub import_agents_winter: bool,
     pub prefix: String,
     pub skills_dir: String,
     pub doctor: Option<String>,
@@ -313,6 +315,7 @@ pub(crate) fn build(merged: &Table, origins: &Origins) -> Result<WorkspaceConfig
         git_excludes,
         ports,
         adopt_extensions,
+        import_agents_winter: settings::import_agents_winter(merged),
         prefix,
         skills_dir: settings::skills_dir(merged),
         doctor: settings::doctor(merged),
@@ -587,6 +590,19 @@ mod tests {
     }
 
     #[test]
+    fn import_agents_winter_is_read_as_a_boolean_and_true_otherwise() {
+        for (text, expected) in [
+            ("import_agents_winter = false\n", false),
+            ("import_agents_winter = true\n", true),
+            ("import_agents_winter = \"no\"\n", true),
+        ] {
+            let config = build(&table(text), &Origins::default()).expect("a configuration");
+
+            assert_eq!(config.import_agents_winter, expected, "{text}");
+        }
+    }
+
+    #[test]
     fn a_table_that_declares_nothing_builds_the_defaults() {
         let config = build(&Table::new(), &Origins::default()).expect("a configuration");
 
@@ -598,6 +614,7 @@ mod tests {
         assert_eq!(config.ports.env_aliases.len(), 10);
         assert_eq!(config.ports.envs_per_workspace, 48);
         assert_eq!(config.adopt_extensions, AdoptExtensions::Winter);
+        assert!(config.import_agents_winter);
         assert_eq!(config.prefix, "ws");
         assert_eq!(config.skills_dir, "skills");
         assert_eq!(config.doctor, None);

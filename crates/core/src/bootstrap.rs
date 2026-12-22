@@ -8,6 +8,7 @@ use crate::agents_md::{self, Placement};
 use crate::config_load;
 use crate::config_model::Workspace;
 use crate::diagnostics::Diagnostics;
+use crate::extensions::context_file::CONTEXT_FILE;
 use crate::extensions::{self, Extension, ExtensionKind, ExtensionSet};
 use crate::git::GitFailure;
 use crate::harness::init_steps;
@@ -637,7 +638,8 @@ fn reconcile_loaded(
         emit,
     )?;
     let mut safety_ok = true;
-    match agents_md::refresh(ports.writer, root) {
+    let import = config.import_agents_winter && ports.files.is_file(&root.join(CONTEXT_FILE));
+    match agents_md::refresh(ports.writer, root, import) {
         Ok(Placement::Updated) => action(
             emit,
             "workspace",

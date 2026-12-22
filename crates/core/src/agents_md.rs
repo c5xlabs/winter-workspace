@@ -1,4 +1,4 @@
-//! The eager safety block of the workspace's `AGENTS.md`.
+//! The eager safety block of the workspace's `AGENTS.md`, which also holds the import of `AGENTS.winter.md`.
 //!
 //! The file is shared with the user: nothing outside the block is rewritten, and a conflict writes nothing.
 //! Each entry is one update of the file through the file port.
@@ -7,13 +7,15 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::files::WriteFiles;
-use crate::managed_block::{Markers, Position, Shape, replace_or_insert, shape};
+use crate::managed_block::{Markers, Position, Shape, replace_or_insert, shape, strip};
 use crate::topics::eager_text;
 
 /// The name of the managed block that holds the eager safety text.
 pub const SAFETY_BLOCK: &str = "winter-workspace/safety";
 
 const AGENTS_FILE: &str = "AGENTS.md";
+/// The line that imports the extension context file, `AGENTS.winter.md`.
+pub const CONTEXT_IMPORT: &str = "@AGENTS.winter.md";
 
 /// What placing or refreshing the safety block did to `AGENTS.md`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -51,21 +53,34 @@ enum Missing {
 
 /// Puts the current safety block into `<root>/AGENTS.md`: a block that is there is replaced where it stands,
 /// and otherwise it goes first in the file, which is created when there is none.
-pub fn place(writer: &dyn WriteFiles, root: &Path) -> io::Result<Placement> {
-    write_block(writer, root, Missing::Place)
+///
+/// With `import`, the block ends with [`CONTEXT_IMPORT`], unless a line outside the block imports the file
+/// already.
+pub fn place(writer: &dyn WriteFiles, root: &Path, import: bool) -> io::Result<Placement> {
+    write_block(writer, root, Missing::Place, import)
 }
 
-/// Replaces the safety block `<root>/AGENTS.md` holds with the current one. A file without the block is left
-/// alone, whatever else it holds, and none is created.
-pub fn refresh(writer: &dyn WriteFiles, root: &Path) -> io::Result<Placement> {
-    write_block(writer, root, Missing::Leave)
+/// Replaces the safety block `<root>/AGENTS.md` holds with the current one, `import` as for [`place`]. A file
+/// without the block is left alone, whatever else it holds, and none is created.
+pub fn refresh(writer: &dyn WriteFiles, root: &Path, import: bool) -> io::Result<Placement> {
+    write_block(writer, root, Missing::Leave, import)
 }
 
-fn write_block(writer: &dyn WriteFiles, root: &Path, missing: Missing) -> io::Result<Placement> {
+/// Whether a line of `content`, trimmed, is [`CONTEXT_IMPORT`].
+pub(crate) fn imports_context(content: &str) -> bool {
+    content.lines().any(|line| line.trim() == CONTEXT_IMPORT)
+}
+
+fn write_block(
+    writer: &dyn WriteFiles,
+    root: &Path,
+    missing: Missing,
+    import: bool,
+) -> io::Result<Placement> {
     let path = root.join(AGENTS_FILE);
     let mut placement = Placement::Absent;
     writer.update(&path, &mut |current| {
-        let (decided, replacement) = decide(&path, current, missing);
+        let (decided, replacement) = decide(&path, current, missing, import);
         placement = decided;
         replacement
     })?;
@@ -73,10 +88,20 @@ fn write_block(writer: &dyn WriteFiles, root: &Path, missing: Missing) -> io::Re
 }
 
 /// What becomes of the `AGENTS.md` at `path` holding `current`, and its new bytes when it is to be written.
-fn decide(path: &Path, current: Option<&[u8]>, missing: Missing) -> (Placement, Option<Vec<u8>>) {
+fn decide(
+    path: &Path,
+    current: Option<&[u8]>,
+    missing: Missing,
+    import: bool,
+) -> (Placement, Option<Vec<u8>>) {
     let markers = Markers::markdown(SAFETY_BLOCK);
-    let body: Vec<&str> = eager_text().split_terminator('\n').collect();
-    let block_in = |content| replace_or_insert(content, &markers, &body, Position::Prepend);
+    let block_in = |content: &str| {
+        let mut body: Vec<&str> = eager_text().split_terminator('\n').collect();
+        if import && !imports_context(&strip(content, &markers)) {
+            body.extend(["", CONTEXT_IMPORT]);
+        }
+        replace_or_insert(content, &markers, &body, Position::Prepend)
+    };
     let conflict = |conflict| (Placement::Conflict(conflict), None);
 
     // Asked of the bytes first, so that a refresh finds no conflict in a file that cannot hold the block.
