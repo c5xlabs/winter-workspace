@@ -56,11 +56,6 @@ impl Fixture {
 
     fn configured(config: &str, projects: &[&str]) -> Self {
         let tree = TempTree::new().expect("an isolated tree");
-        // Fetch can detach automatic maintenance, which would outlive fixture setup and change a snapshot.
-        let gitconfig = tree.root().join("gitconfig");
-        let mut config_text = fs::read_to_string(&gitconfig).expect("git configuration");
-        config_text.push_str("\n[maintenance]\n\tauto = false\n");
-        fs::write(gitconfig, config_text).expect("git configuration");
         let mut builder = WorkspaceBuilder::new(&tree).config(config);
         for project in projects {
             builder = builder.seeded_project(project, &["alpha", "beta"]);
@@ -865,10 +860,6 @@ fn a_move_that_fails_stops_the_run_with_no_previous_and_the_worktree_as_it_was()
 #[test]
 fn a_name_that_is_no_environment_is_refused_before_any_git_call() {
     let fixture = Fixture::new();
-    assert_eq!(
-        fixture.git("projects/api", &["config", "--get", "maintenance.auto"]),
-        "false"
-    );
     fixture.feature(&TARGETS);
     let before = snapshot(&fixture.root);
     fixture.record_git();

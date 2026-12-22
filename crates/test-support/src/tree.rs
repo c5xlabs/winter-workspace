@@ -83,11 +83,23 @@ pub struct TempTree {
 }
 
 impl TempTree {
-    /// Creates a tree in the directory `WINTER_TEST_TMPDIR` names, or in the system temporary directory.
+    /// Creates a tree in the directory `WINTER_TEST_TMPDIR` names, or in the system temporary directory. Git
+    /// starts no automatic maintenance in it.
     ///
     /// Fails, creating nothing, when that directory or one above it holds a workspace configuration, holds
     /// `.git`, or is a git directory, or when its canonical path has a character outside `[A-Za-z0-9/._-]`.
     pub fn new() -> io::Result<Self> {
+        Self::configured(env::NO_MAINTENANCE)
+    }
+
+    /// Creates a tree as `new` does, with the git configuration the golden scenarios record: it leaves
+    /// automatic maintenance as git has it.
+    pub(crate) fn for_scenario() -> io::Result<Self> {
+        Self::configured("")
+    }
+
+    /// Creates a tree whose git configuration ends with `extra`.
+    fn configured(extra: &str) -> io::Result<Self> {
         let parent = match std::env::var_os(PARENT_VARIABLE) {
             Some(parent) => PathBuf::from(parent),
             None => std::env::temp_dir(),
@@ -105,7 +117,7 @@ impl TempTree {
         for name in DIRECTORIES {
             std::fs::create_dir_all(canonical.join(name))?;
         }
-        std::fs::write(canonical.join("gitconfig"), env::gitconfig(root))?;
+        std::fs::write(canonical.join("gitconfig"), env::gitconfig(root) + extra)?;
 
         let root = root.to_owned();
         let _ = directory.keep();

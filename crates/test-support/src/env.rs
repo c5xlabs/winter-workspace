@@ -50,6 +50,9 @@ const TABLE: [(&str, &str); 23] = [
 
 /// The global git configuration of a tree: fixture remote URLs resolve to the tree's bare repositories.
 const GITCONFIG: &str = "[url \"<ROOT>/remotes/\"]\n\tinsteadOf = https://fixture.invalid/\n";
+/// What a tree outside the golden scenarios adds: git detaches automatic maintenance from a fetch or a commit, and
+/// it would outlive the command and change a snapshot.
+pub(crate) const NO_MAINTENANCE: &str = "[maintenance]\n\tauto = false\n";
 
 /// One variable: what the child sees, and the same text with the placeholders left in.
 #[derive(Clone, Debug)]
