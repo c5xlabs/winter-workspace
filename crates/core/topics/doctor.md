@@ -31,7 +31,8 @@ cannot be read, is a warning, never a failure.
 When `AGENTS.winter.md` exists and `AGENTS.md` does not import it, a warning says so; otherwise there is no such row.
 An `@AGENTS.winter.md` or `@./AGENTS.winter.md` token anywhere in a line imports it, as in
 `- IMPORTANT: @AGENTS.winter.md`, except inside a fenced code block or an inline code span. With
-`import_agents_winter = false` in the configuration the import is the user's to make, and there is no such row.
+`import_agents_winter = false` in the configuration the import is the user's to make: the warning stays, and its
+remedy names only the line to add by hand.
 
 The core Git check covers general availability. A pass does not guarantee support for `env reset`, which needs
 `--no-lazy-fetch` (Git 2.45 or newer).

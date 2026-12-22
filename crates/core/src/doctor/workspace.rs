@@ -31,9 +31,12 @@ pub(super) fn core(
     results.extend(envs(ports, workspace, registry, program));
     results.extend(extension_symlinks(ports.files, &workspace.root, program));
     results.extend(agents_shim(ports.files, &workspace.root));
-    if workspace.config.import_agents_winter {
-        results.extend(context_import(ports.files, &workspace.root, program));
-    }
+    results.extend(context_import(
+        ports.files,
+        &workspace.root,
+        workspace.config.import_agents_winter,
+        program,
+    ));
     results
 }
 
@@ -353,9 +356,15 @@ fn agents_shim(files: &dyn ReadFiles, root: &Path) -> Option<ProbeResult> {
     })
 }
 
-/// A warning when `AGENTS.winter.md` is there and `AGENTS.md` does not import it, and none otherwise. Asked only
-/// while the configuration lets the managed block import the file.
-fn context_import(files: &dyn ReadFiles, root: &Path, program: &str) -> Option<ProbeResult> {
+/// A warning when `AGENTS.winter.md` is there and `AGENTS.md` does not import it, and none otherwise. When the
+/// configuration keeps the managed block from importing the file (`managed` false), the remedy names only the line
+/// the user adds by hand.
+fn context_import(
+    files: &dyn ReadFiles,
+    root: &Path,
+    managed: bool,
+    program: &str,
+) -> Option<ProbeResult> {
     if !files.is_file(&root.join(CONTEXT_FILE)) {
         return None;
     }
@@ -368,10 +377,15 @@ fn context_import(files: &dyn ReadFiles, root: &Path, program: &str) -> Option<P
         CheckStatus::Warn,
         "AGENTS.winter.md import",
         "AGENTS.winter.md exists but AGENTS.md does not import it",
-        Some(&naming::render(
-            "Add a line `@AGENTS.winter.md` to AGENTS.md, or run `%program% setup` where AGENTS.md holds the managed safety block.",
-            program,
-        )),
+        Some(&if managed {
+            naming::render(
+                "Add a line `@AGENTS.winter.md` to AGENTS.md, or run `%program% setup` where AGENTS.md holds the managed safety block.",
+                program,
+            )
+        } else {
+            "Add a line `@AGENTS.winter.md` to AGENTS.md; `import_agents_winter = false` leaves the import to you."
+                .into()
+        }),
     ))
 }
 
@@ -947,7 +961,7 @@ mod tests {
     }
 
     #[test]
-    fn an_opted_out_workspace_gives_no_import_row() {
+    fn an_opted_out_workspace_warns_with_a_hand_written_remedy() {
         let files = MemoryFiles::default()
             .with(
                 "/ws/.winter/config.toml",
@@ -959,7 +973,14 @@ mod tests {
             .with("/ws/AGENTS.winter.md", b"x")
             .with("/ws/AGENTS.md", b"# Mine\n");
 
-        assert!(context_row(files).is_none());
+        let row = context_row(files).unwrap();
+        assert_eq!(row.status, CheckStatus::Warn);
+        let remedy = row.remediation.unwrap();
+        assert!(
+            remedy.contains("Add a line `@AGENTS.winter.md`"),
+            "{remedy}"
+        );
+        assert!(!remedy.contains("setup"), "{remedy}");
     }
 
     #[test]
