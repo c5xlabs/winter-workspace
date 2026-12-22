@@ -293,7 +293,7 @@ fn text(params: &Params, rows: &[RepoReset], terminal: bool) -> Text {
     let hint = if any(ResetResult::RefusedAmbiguousSha) {
         Some("target one worktree, or name a branch as refs/heads/<name>")
     } else if any(ResetResult::RefusedMissingRef) {
-        Some("run `winter-workspace fetch`, then try again")
+        Some("run `%program% fetch`, then try again")
     } else if any(ResetResult::RefusedDirty) || any(ResetResult::RefusedAbandonment) {
         Some("pass `--force` to reset anyway and lose that work")
     } else {
@@ -473,7 +473,7 @@ mod tests {
         );
         assert_eq!(
             hint(&[ResetResult::RefusedMissingRef, ResetResult::RefusedDirty]),
-            ["nothing was changed: run `winter-workspace fetch`, then try again"]
+            ["nothing was changed: run `%program% fetch`, then try again"]
         );
         for lost in [ResetResult::RefusedDirty, ResetResult::RefusedAbandonment] {
             assert_eq!(

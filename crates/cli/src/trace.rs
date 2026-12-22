@@ -1338,6 +1338,7 @@ mod tests {
             env: ProcessEnv::from_vars(env),
             identity: Identity {
                 program: "winter-workspace",
+                invoked: "winter-workspace",
                 version: "0.1.0",
             },
             executable: PathBuf::from("/opt/winter/bin/winter-workspace"),

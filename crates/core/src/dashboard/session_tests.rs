@@ -1264,6 +1264,7 @@ impl Rig {
         };
         let identity = Identity {
             program: "winter-workspace",
+            invoked: "winter-workspace",
             version: "0.1.0",
         };
         let invoked = Invoked {
@@ -2554,7 +2555,7 @@ fn p_opens_the_plugin_inventory_and_escape_returns_to_the_same_history() {
         top.contains("/home/me/.config/winter/plugins/nvim"),
         "{top}"
     );
-    assert!(top.contains("winter-workspace context dashboard"), "{top}");
+    assert!(top.contains("the `dashboard` context topic"), "{top}");
     assert!(top.contains("Action  nvim.open  key o"), "{top}");
     assert!(last_row(top).contains("Esc"), "{top}");
     assert!(!last_row(top).contains("Plugins"), "{top}");

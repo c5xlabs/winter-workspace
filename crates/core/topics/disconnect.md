@@ -3,7 +3,7 @@ id: disconnect
 title: Remove the upstream of worktrees
 ---
 
-`winter-workspace disconnect PATTERNS...` removes the upstream of the branch each matched worktree has checked out.
+`%program% disconnect PATTERNS...` removes the upstream of the branch each matched worktree has checked out.
 It changes git configuration only: no branch, commit, or file is touched, nothing is fetched, and `push.default` stays.
 
 A pattern is `<env>/<repo>`; a bare `<env>` means every repository of it, and either half may be a glob. A literal
@@ -22,4 +22,4 @@ at all is a usage error, exit code 2.
 `--json` prints one document with `patterns`, `disconnected`, `count`, `failed` (null when nothing failed),
 `unattempted`, `skipped_pinned`, and `missing`.
 
-Read `winter-workspace context connect` to connect worktrees to a feature branch.
+Read `%program% context connect` to connect worktrees to a feature branch.

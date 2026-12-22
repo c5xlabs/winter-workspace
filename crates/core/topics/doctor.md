@@ -3,7 +3,7 @@ id: doctor
 title: Check the workspace and report each result
 ---
 
-`winter-workspace doctor` checks the workspace and reports one result for each thing it checked. It repairs nothing: a
+`%program% doctor` checks the workspace and reports one result for each thing it checked. It repairs nothing: a
 check only reads, and a remediation is text that names the command to run, never something doctor runs.
 
 Each result has a source, a name, a status, a message, and a remediation that may be absent. The status is `pass`,

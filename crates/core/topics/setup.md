@@ -3,10 +3,10 @@ id: setup
 title: Reconcile the workspace and optionally all feature environments
 ---
 
-Run `winter-workspace setup` from an existing workspace to reconcile its declared source checkouts and standalone
-repositories. `winter-workspace setup --all` reconciles the workspace and then every environment it finds, as
+Run `%program% setup` from an existing workspace to reconcile its declared source checkouts and standalone
+repositories. `%program% setup --all` reconciles the workspace and then every environment it finds, as
 [Every environment](#every-environment) describes. `--json` prints one event per line as it happens, rather than human rows.
-To create or reconcile a single feature environment, read `winter-workspace context env/create`.
+To create or reconcile a single feature environment, read `%program% context env/create`.
 
 ## Order and effects
 
@@ -64,7 +64,7 @@ as they are.
 
 Legacy service entrypoints declared through `orchestrate_services`, `[provides]`, or `[implements]` are not run.
 Legacy service registration suppresses all lifecycle hooks, including `on_workspace_reconcile` and `on_env_init`.
-For the exact predicate and unaffected contributions, see `winter-workspace context env/destroy`.
+For the exact predicate and unaffected contributions, see `%program% context env/destroy`.
 
 Each standalone adopted as an extension has its skills and then its agents projected once its checkout succeeds, and
 each project adopted as an extension once every standalone has finished:
@@ -128,14 +128,16 @@ its own in the workspace exclude file, named for the repository, and writes `AGE
 
 The managed block `winter-workspace/safety` of `AGENTS.md` holds the safety rules and, while `AGENTS.winter.md` exists,
 ends with the line `@AGENTS.winter.md`. Setup refreshes the block only where `AGENTS.md` already holds it; `init`
-places it. Every line outside the markers stays byte for byte, and a repeat leaves an unchanged file unchanged.
+places it. Every line outside the markers stays byte for byte, and a repeat leaves an unchanged file unchanged. The file
+is committed, so the block names commands as `winter workspace …`, however the program was invoked; a block that named
+them otherwise is refreshed to it.
 
 - A line `@AGENTS.winter.md` outside the markers already imports the file, so the block holds no second import.
 - `import_agents_winter = false` in the configuration keeps the import out of the block and removes one placed
   earlier. The key is a boolean and defaults to `true`.
 - With no `AGENTS.winter.md`, the block holds no import.
 
-`winter-workspace doctor` warns when `AGENTS.winter.md` exists and no line of `AGENTS.md` imports it.
+`%program% doctor` warns when `AGENTS.winter.md` exists and no line of `AGENTS.md` imports it.
 
 ## Workspace hooks
 
@@ -185,4 +187,4 @@ No form creates a workspace, prunes checkouts, provisions resources, or starts s
 the [workspace hooks](#workspace-hooks) and leaves feature environments and nested workspaces alone. It maintains workspace-owned skill
 projections and their exclude block; removed workspace skills withdraw their owned projections.
 
-Read `winter-workspace context prune` to remove checkouts and links that no configuration declares any more.
+Read `%program% context prune` to remove checkouts and links that no configuration declares any more.

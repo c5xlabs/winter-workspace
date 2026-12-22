@@ -3,15 +3,15 @@ id: restack
 title: Replay a stack of dependent environments
 ---
 
-`winter-workspace restack <ENV>... <BASE>` replays a chain of environment branches. List environments top of stack
+`%program% restack <ENV>... <BASE>` replays a chain of environment branches. List environments top of stack
 first and `BASE` last: each environment is replayed onto the one after it, and the last onto `BASE`. Execution starts at
 the bottom, so an upper link uses its predecessor's newly rewritten tip.
 
-For example, `winter-workspace restack feature foundation 'origin/{main}' --dry-run` plans `foundation` onto its
+For example, `%program% restack feature foundation 'origin/{main}' --dry-run` plans `foundation` onto its
 repository's main branch of `origin`, then `feature` onto `foundation`. Remove `--dry-run` to execute the plan.
 
 This rewrites history. It fetches nothing, pushes nothing, and leaves upstream tracking unchanged. Publish rewritten
-branches with git yourself. Read `winter-workspace context safety` before running a destructive command.
+branches with git yourself. Read `%program% context safety` before running a destructive command.
 
 ## Chain and boundaries
 

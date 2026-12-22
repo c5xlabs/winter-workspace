@@ -22,4 +22,4 @@ configuration, pull request templates) and confirm the findings with the user, o
 Write the answers to the file under these headings: commit message format, with examples; pre-commit checks, as exact
 commands; delivery steps, as exact commands; post-delivery steps, if any.
 
-When done, return to `winter-workspace context guide/walkthrough` for any step left.
+When done, return to `%program% context guide/walkthrough` for any step left.

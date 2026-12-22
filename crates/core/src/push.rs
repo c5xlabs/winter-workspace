@@ -25,7 +25,7 @@ use crate::workspace_files::{PROJECTS_DIR, location};
 const ORIGIN: &str = "push";
 
 /// The error of a worktree that tracks no branch of `origin`.
-const NO_DESTINATION: &str = "no upstream — run `winter-workspace connect` first";
+const NO_DESTINATION: &str = "no upstream — run `%program% connect` first";
 
 /// The error of a standalone that tracks nothing.
 const NO_STANDALONE_UPSTREAM: &str = "no upstream — set one with `git branch --set-upstream-to`";

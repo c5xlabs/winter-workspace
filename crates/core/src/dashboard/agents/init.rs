@@ -60,7 +60,7 @@ fn notify(session: &mut Session<'_>, severity: Severity, title: &str, text: &str
 pub(super) fn start(session: &mut Session<'_>, work: &mut Work<'_, '_>) {
     if session.busy(work) {
         let text = if session.init.is_running() {
-            "winter-workspace setup is still running"
+            "workspace setup is still running"
         } else {
             "Wait for the current workspace operation to finish"
         };
@@ -75,7 +75,7 @@ pub(super) fn start(session: &mut Session<'_>, work: &mut Work<'_, '_>) {
         session,
         Severity::Information,
         "setup",
-        "Running winter-workspace setup…",
+        "Running workspace setup…",
         5,
     );
     work.start_mutating(SESSION, WorkKind::Init, roots::SETUP, run);
@@ -120,7 +120,7 @@ fn run(ports: &MutatingPorts<'_>, diagnostics: &mut Diagnostics<'_>) -> Outcome 
             message: errors.join("; "),
         },
         Ok(_) => InitEnd::Failed {
-            message: "winter-workspace setup failed".to_owned(),
+            message: "workspace setup failed".to_owned(),
         },
         Err(error) => InitEnd::Failed {
             message: error.to_string(),
@@ -138,7 +138,7 @@ pub(crate) fn tick(now: Duration, session: &mut Session<'_>) {
             session,
             Severity::Warning,
             "setup",
-            "winter-workspace setup is still running after 60s; continuing in the background",
+            "workspace setup is still running after 60s; continuing in the background",
             8,
         );
     }
@@ -152,7 +152,7 @@ pub(crate) fn finish(end: InitEnd, session: &mut Session<'_>) {
             session,
             Severity::Information,
             "setup",
-            "winter-workspace setup complete",
+            "workspace setup complete",
             5,
         ),
         InitEnd::Failed { message } => {

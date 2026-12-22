@@ -3,7 +3,7 @@ id: connect
 title: Connect worktrees to a feature branch
 ---
 
-`winter-workspace connect PATTERNS... FEATURE_BRANCH` makes each matched worktree follow `FEATURE_BRANCH` of
+`%program% connect PATTERNS... FEATURE_BRANCH` makes each matched worktree follow `FEATURE_BRANCH` of
 `origin`. The last argument is the branch; every one before it is a pattern. It writes git configuration only: nothing
 is fetched, checked out, or pushed, and the branch need not exist anywhere.
 
@@ -35,4 +35,4 @@ failed), `unattempted`, `skipped_pinned`, and `missing`.
 A single argument, or an empty branch, exits 1 before anything is read; no argument at all is a usage error, exit
 code 2.
 
-Read `winter-workspace context disconnect` to remove an upstream.
+Read `%program% context disconnect` to remove an upstream.

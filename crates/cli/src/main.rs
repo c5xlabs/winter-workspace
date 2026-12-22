@@ -29,8 +29,8 @@ use std::thread::{self, ThreadId};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use winter_workspace_core::{
-    HoldPanics, Homes, Identity, InternalError, Invocation, ProcessEnv, Termination, TraceSettings,
-    run, settings,
+    HoldPanics, Homes, Identity, InternalError, Invocation, Naming, ProcessEnv, Termination,
+    TraceSettings, invoked_name, run, settings,
 };
 
 mod http;
@@ -70,6 +70,15 @@ impl winter_workspace_core::OpenTerminal for NoTerminal {
     }
 }
 
+/// The name the launcher says the program was invoked as, in `WINTER_INVOKED_AS`, when it is set, valid UTF-8, and
+/// not empty; else the executable's own name. Read once for the life of the process, so it is kept for that life.
+fn invoked_as(env: &ProcessEnv) -> &'static str {
+    match invoked_name(env.get("WINTER_INVOKED_AS").and_then(OsStr::to_str)) {
+        "winter-workspace" => "winter-workspace",
+        name => Box::leak(name.to_owned().into_boxed_str()),
+    }
+}
+
 /// The directory scratch files are made in: `TMPDIR`, or `/tmp` when it is unset or empty.
 fn temp_directory(env: &ProcessEnv) -> PathBuf {
     env.get("TMPDIR")
@@ -89,6 +98,7 @@ fn main() -> ExitCode {
     let executable = std::env::current_exe().unwrap_or_else(|_| program.into());
     let cwd = std::env::current_dir();
     let env = ProcessEnv::from_vars(std::env::vars_os());
+    let invoked = invoked_as(&env);
     let homes = Homes {
         own: std::env::home_dir(),
         user: user_home,
@@ -121,6 +131,7 @@ fn main() -> ExitCode {
                 env,
                 identity: Identity {
                     program: "winter-workspace",
+                    invoked,
                     version: env!("CARGO_PKG_VERSION"),
                 },
                 executable,
@@ -141,7 +152,7 @@ fn main() -> ExitCode {
             })
         },
         || io::stdout().flush(),
-        &mut io::stderr(),
+        &mut Naming::new(io::stderr(), invoked),
         |error_type, stderr| tracer.finish(error_type, stderr),
     );
     ExitCode::from(code)

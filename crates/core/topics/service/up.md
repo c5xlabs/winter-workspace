@@ -3,7 +3,7 @@ id: service/up
 title: Start services
 ---
 
-`winter-workspace service up PATTERNS... [--wait] [--timeout SECONDS]` starts the services the patterns select.
+`%program% service up PATTERNS... [--wait] [--timeout SECONDS]` starts the services the patterns select.
 `service start` is the same command. No other option is accepted, so a flag of a backend is a usage error.
 
 ## Patterns
@@ -34,7 +34,7 @@ dependency, is the provider's own and separate from `--wait`; neither grants nor
 `--timeout` is a number of seconds, `120.0` by default, that is not negative and not too large to hold. It is the time
 each start call is given and the time the wait is given. At least one poll always runs. A wait that times out writes one
 line naming the timeout, the patterns, the services that are unhealthy or absent, and the providers whose status failed.
-What a start call does with its time is the provider's own: `winter-workspace context guide/service-orchestration` says,
+What a start call does with its time is the provider's own: `%program% context guide/service-orchestration` says,
 for each provider, what `--timeout` bounds and what it does not.
 
 ## Exit code

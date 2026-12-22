@@ -3,7 +3,7 @@ id: checkout
 title: Adopt a feature branch into an environment
 ---
 
-`winter-workspace checkout ENV FEATURE_BRANCH` puts every worktree of the feature environment `ENV` on
+`%program% checkout ENV FEATURE_BRANCH` puts every worktree of the feature environment `ENV` on
 `FEATURE_BRANCH` of `origin` and connects it, in one step. `ENV` is one environment by name, never a glob. A pinned
 worktree is not a target: it is neither moved nor connected.
 
@@ -16,14 +16,14 @@ A repository that has `origin/FEATURE_BRANCH` gets it: the result `reset-feature
 `{main}` in `FEATURE_BRANCH` names the main branch of each repository.
 
 Only refs the repository already holds are read. Nothing is fetched and nothing is pushed: run
-`winter-workspace fetch` first to see a branch that is new on the remote.
+`%program% fetch` first to see a branch that is new on the remote.
 
 ## What is refused
 
 Every worktree is checked before any is moved, and one refusal leaves them all as they were, with exit code 1:
 
 - `refused-unknown-branch`, for every worktree, when no repository has `origin/FEATURE_BRANCH`.
-  `winter-workspace checkout ENV FEATURE_BRANCH --new` starts the branch from each repository's main branch instead.
+  `%program% checkout ENV FEATURE_BRANCH --new` starts the branch from each repository's main branch instead.
 - `refused-missing-ref`: the repository has neither the branch nor its `origin/<main>`. Fetch first.
 - `refused-dirty`: a tracked file has a change.
 - `refused-abandonment`: `HEAD`, or the branch `ENV` when `HEAD` is elsewhere, holds commits that its upstream lacks,
@@ -31,7 +31,7 @@ Every worktree is checked before any is moved, and one refusal leaves them all a
 - `refused-untracked`: an untracked file is at, above, or below a path the target would write. An ignored file never
   refuses.
 
-`winter-workspace checkout ENV FEATURE_BRANCH --force` bypasses the last three: changes are discarded, the commits
+`%program% checkout ENV FEATURE_BRANCH --force` bypasses the last three: changes are discarded, the commits
 stay only in the reflog, and the files in the way are overwritten. It bypasses neither of the first two.
 
 Ignored content is not protected, with or without `--force`: an ignored file or directory that stands where the target
@@ -54,7 +54,7 @@ the failed worktree with `git status`.
 - It has `previous`: a pointer moved. If it is not on the branch `ENV`, or shows changes you did not make, put it there
   with `git checkout --force ENV`, which discards them. It may still track what it tracked before, and running the
   command again can then answer `refused-abandonment` for it. Connect it first with
-  `winter-workspace connect ENV/REPO FEATURE_BRANCH`, naming the branch itself where you typed `{main}`, and then
+  `%program% connect ENV/REPO FEATURE_BRANCH`, naming the branch itself where you typed `{main}`, and then
   run the command again.
 
 Do not use `checkout --force` to get past a refusal of a stopped run: it drops the checks of every worktree.

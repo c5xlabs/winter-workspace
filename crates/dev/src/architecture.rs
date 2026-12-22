@@ -8,6 +8,7 @@
 
 use std::collections::BTreeSet;
 use std::fmt;
+use std::path::Path;
 
 use cargo_metadata::{DependencyKind, Metadata};
 
@@ -306,6 +307,9 @@ pub enum Violation {
         line: usize,
         token: &'static str,
     },
+    /// A topic source or a library or binary message names a command by the executable's name instead of the
+    /// program token. `line` counts from 1.
+    ProgramName { file: String, line: usize },
     /// A binary source names what only the program port may name. `line` counts from 1.
     BinarySpawnToken {
         file: String,
@@ -390,6 +394,10 @@ impl fmt::Display for Violation {
             Self::ForbiddenToken { file, line, token } => {
                 write!(f, "{file}:{line}: `{token}` is forbidden in the library")
             }
+            Self::ProgramName { file, line } => write!(
+                f,
+                "{file}:{line}: a command named as `{EXECUTABLE_NAME} …`; write `{PROGRAM_TOKEN} …` so it follows the invoked name"
+            ),
             Self::BinarySpawnToken { file, line, token } => {
                 write!(
                     f,
@@ -749,6 +757,114 @@ pub fn topic_file_names(file: &str, source: &str) -> Vec<Violation> {
                     name,
                 });
             }
+        }
+    }
+    violations
+}
+
+/// The executable's name, which guidance and messages do not name a command by.
+const EXECUTABLE_NAME: &str = "winter-workspace";
+/// The token guidance and messages name the program by, replaced with the invoked name when printed.
+const PROGRAM_TOKEN: &str = "%program%";
+
+/// The lines that may name a command by the executable's name: each describes a child the program starts as
+/// `winter-workspace`, found on the child's `PATH`, not a command for the reader to type. A file and a text its
+/// line holds.
+const EXECUTABLE_COMMANDS: [(&str, &str); 15] = [
+    (
+        "crates/core/topics/env/create.md",
+        "`winter-workspace status --json`, run there",
+    ),
+    (
+        "crates/core/topics/env/create.md",
+        "Run `winter-workspace setup` there",
+    ),
+    (
+        "crates/core/topics/env/destroy.md",
+        "`winter-workspace status --json` in it",
+    ),
+    (
+        "crates/core/topics/env/destroy.md",
+        "its own `winter-workspace env destroy <env>`",
+    ),
+    (
+        "crates/core/topics/env/destroy.md",
+        "`winter-workspace service down workspace` runs",
+    ),
+    (
+        "crates/core/src/nested/delegate.rs",
+        "const CHILD_INIT: &str = \"winter-workspace setup\";",
+    ),
+    (
+        "crates/core/src/nested/teardown.rs",
+        "&format!(\"winter-workspace env destroy {env}\"),",
+    ),
+    (
+        "crates/core/src/services/tmux/up.rs",
+        "\"could not start `winter-workspace service status {pattern} --json`",
+    ),
+    (
+        "crates/core/src/termination.rs",
+        "\"this winter-workspace resolved workspace {}",
+    ),
+    (
+        "crates/core/src/termination.rs",
+        "by an enclosing winter-workspace call;",
+    ),
+    (
+        "crates/core/src/termination.rs",
+        "refusing to run winter-workspace there\"",
+    ),
+    (
+        "crates/core/src/termination.rs",
+        "#[error(\"`winter-workspace status --json` failed in the nested workspace",
+    ),
+    (
+        "crates/core/src/termination.rs",
+        "\"`winter-workspace status --json` in the nested workspace at {} did not write JSON",
+    ),
+    (
+        "crates/core/src/termination.rs",
+        "\"`winter-workspace status --json` in the nested workspace at {} wrote an unexpected",
+    ),
+    (
+        "crates/core/src/termination.rs",
+        "\"winter-workspace in {} resolved {}, not the nested workspace",
+    ),
+];
+
+/// Each line of one topic source or one library or binary source that names a command by the executable's name:
+/// `winter-workspace` followed by a space and a word, an option, or a placeholder. `file` is its path as
+/// [`forbidden_tokens`] takes it. A Rust source is read up to its first `#[cfg(test)]` line, and neither a
+/// comment line nor a file of tests is read; a topic is read whole. The lines of [`EXECUTABLE_COMMANDS`] pass.
+pub fn program_names(file: &str, source: &str) -> Vec<Violation> {
+    let rust = Path::new(file).extension().is_some_and(|ext| ext == "rs");
+    if rust && (file.ends_with("tests.rs") || file.contains("/tests/")) {
+        return Vec::new();
+    }
+    let mut violations = Vec::new();
+    for (index, text) in source.lines().enumerate() {
+        if rust && text.trim_start().starts_with("#[cfg(test)]") {
+            break;
+        }
+        if rust && text.trim_start().starts_with("//") {
+            continue;
+        }
+        let names_command = text.match_indices(EXECUTABLE_NAME).any(|(at, _)| {
+            let mut rest = text[at + EXECUTABLE_NAME.len()..].chars();
+            rest.next() == Some(' ')
+                && rest
+                    .next()
+                    .is_some_and(|c| c.is_ascii_lowercase() || c == '-' || c == '<')
+        });
+        let allowed = EXECUTABLE_COMMANDS
+            .iter()
+            .any(|(allowed, held)| *allowed == file && text.contains(held));
+        if names_command && !allowed {
+            violations.push(Violation::ProgramName {
+                file: file.to_owned(),
+                line: index + 1,
+            });
         }
     }
     violations
@@ -2941,5 +3057,57 @@ Runs in a scratch copy of the checkout.
         assert!(matrix_command_ids(text).is_empty());
         assert!(matrix_manual_methods(text).is_empty());
         assert!(matrix_tool_ids(text).is_empty());
+    }
+
+    fn program_name_lines(file: &str, source: &str) -> Vec<usize> {
+        program_names(file, source)
+            .into_iter()
+            .map(|violation| match violation {
+                Violation::ProgramName { line, .. } => line,
+                other => panic!("{other}"),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_command_named_by_the_executable_in_a_topic_or_a_message_is_reported() {
+        let topic = "Run `%program% setup`.\nRun `winter-workspace setup`.\nSee `winter-workspace env create <env>`.\n";
+        assert_eq!(program_name_lines("crates/core/topics/x.md", topic), [2, 3]);
+
+        let source = "const A: &str = \"run `winter-workspace fetch`\";\nconst B: &str = \"`winter-workspace --help`\";\n";
+        assert_eq!(program_name_lines("crates/core/src/x.rs", source), [1, 2]);
+    }
+
+    #[test]
+    fn identifiers_comments_tests_and_listed_child_commands_pass() {
+        let source = "\
+pub const SAFETY_BLOCK: &str = \"winter-workspace/safety\";
+/// Starts `winter-workspace status --json` in the child.
+const NAME: &str = \"the `winter-workspace` executable\";
+#[cfg(test)]
+const T: &str = \"run `winter-workspace setup`\";
+";
+        assert_eq!(
+            program_name_lines("crates/core/src/x.rs", source),
+            [0_usize; 0]
+        );
+        assert_eq!(
+            program_name_lines("crates/core/src/x_tests.rs", "\"winter-workspace setup\"\n"),
+            [0_usize; 0]
+        );
+        assert_eq!(
+            program_name_lines(
+                "crates/core/src/nested/delegate.rs",
+                "const CHILD_INIT: &str = \"winter-workspace setup\";\n"
+            ),
+            [0_usize; 0]
+        );
+        assert_eq!(
+            program_name_lines(
+                "crates/core/src/other.rs",
+                "const CHILD_INIT: &str = \"winter-workspace setup\";\n"
+            ),
+            [1]
+        );
     }
 }

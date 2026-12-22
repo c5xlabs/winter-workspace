@@ -56,6 +56,7 @@ mod log_writer;
 mod logging;
 mod managed_block;
 mod merge;
+mod naming;
 mod nested;
 mod output;
 mod parse;
@@ -208,6 +209,7 @@ pub use lint::{LintEnd, LintError, LintEvent, LintSink, Summary, run as run_lint
 pub use logging::{Level, Log};
 pub use managed_block::{Markers, Position, Shape, blocks, replace_or_insert, shape, strip};
 pub use merge::MergeOptionError;
+pub use naming::{Naming, invoked_name};
 pub use nested::delegate::{DelegationOverflow, Slice, delegated, footprint, inherited, slice};
 pub use nested::state::{
     NestedEnv, NestedMember, NestedState, ShapeFault, parse as parse_nested_state, reported_root,
@@ -365,7 +367,7 @@ pub use termination::{
     StrictPhase, Termination, TokenFault, TomlParseError, TypedKey, UnsafeReason, Usage,
     UsageError, UsageRule, ValueType,
 };
-pub use topics::{ContextError, eager_text};
+pub use topics::{ContextError, safety_text};
 pub use trace::{
     COMMAND_ATTRIBUTE, CommandTracer, ENV_ATTRIBUTE, EXIT_CODE_ATTRIBUTE, HANDLER_ATTRIBUTE,
     NoTrace, OperationSpan, REPO_ATTRIBUTE, RootSpan, TraceConfig, TraceLog, TraceSettings,

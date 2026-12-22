@@ -3,7 +3,7 @@ id: env/show
 title: Inspect one workspace or feature environment
 ---
 
-Run `winter-workspace env show workspace` to inspect the workspace scope, or `winter-workspace env show alpha`
+Run `%program% env show workspace` to inspect the workspace scope, or `%program% env show alpha`
 to inspect the feature environment `alpha`. The command reports the scope's path, recorded index and ports, Git
 tracking, and service runtime information where available. A feature scope must already have a recorded index.
 The result shows whether its directory is present, and can report individual worktrees or providers as unavailable.
@@ -19,4 +19,4 @@ Ports come from service declarations and the scope's port allocation; they do no
 
 Inspection does not create a scope, allocate an index, resolve secret lookups, fetch from Git remotes, or start
 services. To print variables
-for use in a shell, see `winter-workspace context env/export`.
+for use in a shell, see `%program% context env/export`.

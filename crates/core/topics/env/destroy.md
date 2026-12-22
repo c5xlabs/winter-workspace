@@ -3,7 +3,7 @@ id: env/destroy
 title: Tear down feature environments
 ---
 
-`winter-workspace env destroy <PATTERNS>...` runs the `destroy` of the data handlers and then of the resource handlers
+`%program% env destroy <PATTERNS>...` runs the `destroy` of the data handlers and then of the resource handlers
 that the workspace declares under `[provision]` for each feature environment the patterns select, stops its services,
 runs eligible adopted extensions' `on_env_destroy` hooks, then removes its worktrees, its directory when nothing else is in
 it, its block in the workspace exclude file, and its port-offset index. It is destructive: read what it keeps before
@@ -86,7 +86,7 @@ of too, and its providers are called without an index or a port base. An interru
 with `aborted`, before any provider state or worktree of that environment is removed.
 
 An environment whose directory is already gone has no service stopped, and its index is released all the same. Run
-`winter-workspace service down <env>` before this command to stop what it still runs.
+`%program% service down <env>` before this command to stop what it still runs.
 
 The state a provider holds for the environment is removed when every stop of that provider succeeded, and then
 `<env>/.winter` when nothing is left in it. A provider that failed keeps its state, so that its logs remain. State that
@@ -100,7 +100,7 @@ directory, or that a symbolic link below it leads to, as when `<env>/.winter` is
 After the services are stopped and before any worktree is removed, each eligible adopted extension's `on_env_destroy` hook runs,
 one at a time in extension order, in `<root>/<env>` while its worktrees still exist. It gets `WINTER_ENV`,
 `WINTER_ENV_INDEX`, and `WINTER_PORT_BASE`. The index is the one the registry records for the environment, or else the
-one `winter-workspace env index <env>` suggests. A hook that fails to start or exits non-zero fails that environment,
+one `%program% env index <env>` suggests. A hook that fails to start or exits non-zero fails that environment,
 whose exit is then 1, and stops no other hook. Without `--strict`, the teardown continues, and the worktrees, the
 directory, the exclude block, and the index go as they would have. With `--strict`, they stay.
 
@@ -137,8 +137,8 @@ The index is released also when the exclude block could not be stripped. If the 
 unknown: remove its `winter-dir/<env>` block from the workspace exclude file by hand.
 
 A directory removed by anything but git leaves its worktree registered, and this command does not drop that record, so
-a later `winter-workspace env create <env>` fails with `missing but already registered worktree`. Run `git worktree prune`
+a later `%program% env create <env>` fails with `missing but already registered worktree`. Run `git worktree prune`
 in each source checkout under `projects/` first.
 
-Read `winter-workspace context env/create` to create an environment, and `winter-workspace context safety` before you run
+Read `%program% context env/create` to create an environment, and `%program% context safety` before you run
 a destructive command.

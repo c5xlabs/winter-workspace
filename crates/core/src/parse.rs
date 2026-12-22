@@ -131,6 +131,7 @@ struct Parser {
     command: clap::Command,
     routes: Vec<Route>,
     program: &'static str,
+    invoked: &'static str,
     version: &'static str,
 }
 
@@ -148,7 +149,7 @@ impl Parser {
         let (roots, children): (Vec<&Entry>, Vec<&Entry>) =
             entries.iter().partition(|entry| entry.path.len() == 1);
         for entry in roots.into_iter().chain(children) {
-            let (run, node) = leaf(entries, entry, identity.program)?;
+            let (run, node) = leaf(entries, entry, identity.invoked)?;
             command = match entry.path {
                 [help::NAME] => return Err(RegistryError::HelpName { file: entry.file }),
                 [name] if groups::find(name).is_some_and(|group| !group.runnable) => {
@@ -184,9 +185,10 @@ impl Parser {
             });
         }
         Ok(Self {
-            command: help::categorize_root(command, identity.program),
+            command: help::categorize_root(command, identity.invoked),
             routes,
             program: identity.program,
+            invoked: identity.invoked,
             version: identity.version,
         })
     }
@@ -315,7 +317,7 @@ impl Parser {
             None => RootArgs::default(),
             Some(command) => {
                 let options = root_options(
-                    clap::Command::new(self.program)
+                    clap::Command::new(self.invoked)
                         .no_binary_name(true)
                         .disable_help_flag(true),
                 );
@@ -363,7 +365,7 @@ impl Parser {
 
     /// The usage of the node at `path`: its usage line, and the command line that prints its help.
     fn usage(&mut self, path: &[String]) -> Usage {
-        let words: Vec<&str> = [self.program]
+        let words: Vec<&str> = [self.invoked]
             .into_iter()
             .chain(path.iter().map(String::as_str))
             .chain(["--help"])
@@ -416,9 +418,9 @@ fn node_at<'c>(node: &'c clap::Command, path: &[String]) -> &'c clap::Command {
 fn root(identity: &Identity) -> clap::Command {
     root_options(
         with_help(
-            clap::Command::new(identity.program)
+            clap::Command::new(identity.invoked)
                 .about("Manage a Winter workspace")
-                .bin_name(identity.program)
+                .bin_name(identity.invoked)
                 .version(identity.version)
                 .no_binary_name(true)
                 .disable_version_flag(true),
@@ -896,6 +898,7 @@ mod tests {
 
     const IDENTITY: Identity = Identity {
         program: "winter-workspace",
+        invoked: "winter-workspace",
         version: "0.1.0",
     };
 
@@ -1487,6 +1490,7 @@ mod tests {
     fn custom_usage_and_examples_follow_the_invoked_program_and_discovered_path() {
         let identity = Identity {
             program: "fixture",
+            invoked: "fixture",
             ..IDENTITY
         };
         for words in [

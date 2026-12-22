@@ -50,7 +50,8 @@ The library returns values. Its one entry is `run`, which takes an `Invocation` 
 - The `Invocation` carries everything the process would otherwise supply: arguments, working directory, an environment
   snapshot, the stream handles and whether each is a terminal, whether a controlling terminal exists, the shared
   `Interrupts`, the tracer, the binary-owned HTTP and terminal ports, the local UTC offset, and `Homes` for `~`
-  expansion. The library reads no environment variable and no password database of its own.
+  expansion. The library reads no environment variable and no password database of its own. Its `Identity` holds the
+  name the program was invoked as, which the binary takes from `WINTER_INVOKED_AS`.
 - `run` parses, dispatches, and writes results to stdout and log records to stderr. It never writes the final diagnostic
   and never exits.
 - The `Termination` answers the exit code and the diagnostic the binary writes for it.
@@ -195,7 +196,7 @@ The library's modules group into these areas. A change belongs in the area that 
 comment says what it holds.
 
 - **Invocation and output** — `process`, `context`, `termination`, `trace` (settings), `logging`, `diagnostics`,
-  `output`, `confirm`, `log_writer`.
+  `output`, `confirm`, `log_writer`, `naming`.
 - **Command tree** — `registry`, `groups`, `parse`, `arguments`, `commands/`, the build script (`crates/core/build.rs`,
   `build/`), and the compiled `topics`.
 - **Ports** — `files`, `programs`, `ports`, `services/host`.
@@ -219,8 +220,11 @@ A few modules are the single owner of a concern, and a change must route through
 - `dashboard/text.rs`'s `safe` — the sanitizer for repository, child-process, and failure text placed in a cell.
 - `managed_block` — the text of a managed block, as pure functions.
 - `init_events` — the event vocabulary of reconciliation and projection, pure data.
+- `naming` — the program's name in what it prints. Topics and messages name a command as `%program% …`; `run` and the
+  binary's final diagnostic replace the token with the invoked name on the streams, and `agents_md` with
+  `winter workspace`. The architecture test refuses a command named by the executable's name.
 
-Pure modules stay pure: `env_index`, `ref_tokens`, `managed_block`, `init_events`, `nested/state` read and start
+Pure modules stay pure: `env_index`, `ref_tokens`, `managed_block`, `init_events`, `naming`, `nested/state` read and start
 nothing. `topics.rs` and the `context` command read no file and no environment, which the architecture test enforces.
 
 A command file holds its arguments, one call into a domain entry, and the mapping of its outcome; the architecture test

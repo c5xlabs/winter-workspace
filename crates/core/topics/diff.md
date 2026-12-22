@@ -3,7 +3,7 @@ id: diff
 title: Diff the worktrees
 ---
 
-`winter-workspace diff [PATTERNS]...` prints one unified diff across the matched worktrees. It only reads: nothing is
+`%program% diff [PATTERNS]...` prints one unified diff across the matched worktrees. It only reads: nothing is
 fetched, and no file of a repository is written, its index included.
 
 ## Patterns

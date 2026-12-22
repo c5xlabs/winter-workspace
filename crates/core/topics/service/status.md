@@ -3,10 +3,10 @@ id: service/status
 title: Report the state of services
 ---
 
-`winter-workspace service status [PATTERNS...]` reports the state of services. Each environment is printed with its
+`%program% service status [PATTERNS...]` reports the state of services. Each environment is printed with its
 session and port base, and a table of its services. Nothing is changed.
 
-`winter-workspace service status --json` prints one document instead.
+`%program% service status --json` prints one document instead.
 
 ## Patterns
 

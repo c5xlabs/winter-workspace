@@ -3,38 +3,38 @@ id: root
 title: Workspace guidance
 ---
 
-Use `winter-workspace -h` for command syntax, or `winter-workspace help env reset` for a specific command. Help
-accepts a group name alone too, as in `winter-workspace help env`. Read `winter-workspace context topics` for all
-guidance or `winter-workspace context context` for how to read and cite topics.
+Use `%program% -h` for command syntax, or `%program% help env reset` for a specific command. Help
+accepts a group name alone too, as in `%program% help env`. Read `%program% context topics` for all
+guidance or `%program% context context` for how to read and cite topics.
 
 ## Set up and run a workspace
 
-- Start with `winter-workspace context guide` for onboarding and project documentation.
-- Read `winter-workspace context init` to create a workspace in the current directory.
-- Read `winter-workspace context repo` to manage the repository declarations.
-- Read `winter-workspace context setup` to reconcile checkouts and apply workspace configuration.
-- Read `winter-workspace context env` to create, inspect, reset, clean, or destroy feature environments.
-- Read `winter-workspace context provision` to provision them or run configured cleanup.
-- Read `winter-workspace context service` to manage and observe services.
+- Start with `%program% context guide` for onboarding and project documentation.
+- Read `%program% context init` to create a workspace in the current directory.
+- Read `%program% context repo` to manage the repository declarations.
+- Read `%program% context setup` to reconcile checkouts and apply workspace configuration.
+- Read `%program% context env` to create, inspect, reset, clean, or destroy feature environments.
+- Read `%program% context provision` to provision them or run configured cleanup.
+- Read `%program% context service` to manage and observe services.
 
 ## Work with Git across repositories
 
-- Read `winter-workspace context status` and `winter-workspace context diff` to check worktree state and changes.
-- Read `winter-workspace context fetch`, `winter-workspace context pull`, and `winter-workspace context push` for remotes.
-- Read `winter-workspace context connect` and `winter-workspace context disconnect` to change upstream tracking.
-- Read `winter-workspace context checkout` to adopt a branch in an environment.
-- Read `winter-workspace context merge` to integrate a local ref. Put the ref last, after the targets.
-- Read `winter-workspace context reset` to reset selected worktrees to a ref, or `winter-workspace context restack`
+- Read `%program% context status` and `%program% context diff` to check worktree state and changes.
+- Read `%program% context fetch`, `%program% context pull`, and `%program% context push` for remotes.
+- Read `%program% context connect` and `%program% context disconnect` to change upstream tracking.
+- Read `%program% context checkout` to adopt a branch in an environment.
+- Read `%program% context merge` to integrate a local ref. Put the ref last, after the targets.
+- Read `%program% context reset` to reset selected worktrees to a ref, or `%program% context restack`
   to replay a stack of environment branches.
-- Read `winter-workspace context standalone` to update and freeze standalone repository pins.
-- Read `winter-workspace context prune` to remove artifacts that configuration no longer declares.
+- Read `%program% context standalone` to update and freeze standalone repository pins.
+- Read `%program% context prune` to remove artifacts that configuration no longer declares.
 
 ## Inspect and check
 
-- Read `winter-workspace context inspect` to find checkouts, dependencies, agent configuration, and artifact paths.
-- Read `winter-workspace context doctor` to check the workspace and report each result.
-- Read `winter-workspace context dashboard` for the terminal overview and its shortcuts.
-- Read `winter-workspace context lint` to run checks over projects, environments, or changed files.
-- Read `winter-workspace context exit-codes` for what each exit code and an interrupt mean.
-- Read `winter-workspace context logging` for log records and the `-v` and `WINTER_LOG_LEVEL` switches.
-- Read `winter-workspace context tracing` for what a command sends when tracing is on.
+- Read `%program% context inspect` to find checkouts, dependencies, agent configuration, and artifact paths.
+- Read `%program% context doctor` to check the workspace and report each result.
+- Read `%program% context dashboard` for the terminal overview and its shortcuts.
+- Read `%program% context lint` to run checks over projects, environments, or changed files.
+- Read `%program% context exit-codes` for what each exit code and an interrupt mean.
+- Read `%program% context logging` for log records and the `-v` and `WINTER_LOG_LEVEL` switches.
+- Read `%program% context tracing` for what a command sends when tracing is on.

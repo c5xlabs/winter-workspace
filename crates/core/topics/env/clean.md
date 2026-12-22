@@ -3,12 +3,12 @@ id: env/clean
 title: Remove untracked files from worktrees
 ---
 
-`winter-workspace env clean <PATTERNS>...` removes the untracked files and directories of each worktree the patterns
+`%program% env clean <PATTERNS>...` removes the untracked files and directories of each worktree the patterns
 select, as `git clean -fd` does. It is destructive and cannot be undone: nothing it removes can be brought back, so run
 it with `--dry-run` first.
 
 Ignored files stay, and so does a repository nested inside a worktree. Changes to tracked files are not touched.
-See `winter-workspace context provision/clean` for configured provisioning cleanup.
+See `%program% context provision/clean` for configured provisioning cleanup.
 
 ## Selection
 
@@ -54,4 +54,4 @@ again.
 The exit code is 0 when every worktree was cleaned, or listed, and 1 on a failure or a declined question; unsupported
 arguments exit 2.
 
-Read `winter-workspace context safety` before you run a destructive command.
+Read `%program% context safety` before you run a destructive command.

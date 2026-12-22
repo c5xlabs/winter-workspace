@@ -3,7 +3,7 @@ id: lint
 title: Run the lint checks over projects, environments, or changed files
 ---
 
-`winter-workspace lint [SCOPES]...` runs the lint checks over the scopes it selects and reports each scope's findings.
+`%program% lint [SCOPES]...` runs the lint checks over the scopes it selects and reports each scope's findings.
 It reads only: no lock is taken and no file is written.
 
 ## Scopes

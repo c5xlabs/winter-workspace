@@ -256,20 +256,20 @@ numbers a `target` names, so leave them at 0.
 
 ## Use the result
 
-Before starting services in a scratch workspace, create the feature environment with `winter-workspace env create alpha`
-if it does not exist, then run `winter-workspace provision alpha` and verify it succeeds. See
-`winter-workspace context env/create` and `winter-workspace context provision`. Startup does not check that
+Before starting services in a scratch workspace, create the feature environment with `%program% env create alpha`
+if it does not exist, then run `%program% provision alpha` and verify it succeeds. See
+`%program% context env/create` and `%program% context provision`. Startup does not check that
 provisioning succeeded.
 
 With a provider active and `alpha` provisioned:
 
-- `winter-workspace service up alpha` starts the services of the feature environment `alpha`, after the workspace's
-  shared services. `winter-workspace context service/up` gives the patterns and options.
-- `winter-workspace service status` reports the state of every service. `winter-workspace context service/status` says
+- `%program% service up alpha` starts the services of the feature environment `alpha`, after the workspace's
+  shared services. `%program% context service/up` gives the patterns and options.
+- `%program% service status` reports the state of every service. `%program% context service/status` says
   how to read it.
-- `winter-workspace service down alpha` stops the services of `alpha` and leaves the shared ones running.
-  `winter-workspace context service/down` gives the patterns.
+- `%program% service down alpha` stops the services of `alpha` and leaves the shared ones running.
+  `%program% context service/down` gives the patterns.
 
 With none active, each of these exits 1 and names the configuration files that would activate one.
 
-Return to `winter-workspace context guide/walkthrough` for any step left.
+Return to `%program% context guide/walkthrough` for any step left.

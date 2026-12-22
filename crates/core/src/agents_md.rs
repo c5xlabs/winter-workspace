@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 use crate::files::WriteFiles;
 use crate::managed_block::{Markers, Position, Shape, replace_or_insert, shape, strip};
+use crate::naming::{self, COMMITTED};
 use crate::topics::eager_text;
 
 /// The name of the managed block that holds the eager safety text.
@@ -96,7 +97,10 @@ fn decide(
 ) -> (Placement, Option<Vec<u8>>) {
     let markers = Markers::markdown(SAFETY_BLOCK);
     let block_in = |content: &str| {
-        let mut body: Vec<&str> = eager_text().split_terminator('\n').collect();
+        // The file is committed and read by whoever clones the workspace, so it names the program as every install
+        // provides it, not as this run was invoked.
+        let text = naming::render(eager_text(), COMMITTED);
+        let mut body: Vec<&str> = text.split_terminator('\n').collect();
         if import && !imports_context(&strip(content, &markers)) {
             body.extend(["", CONTEXT_IMPORT]);
         }

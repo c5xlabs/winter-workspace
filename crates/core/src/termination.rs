@@ -518,7 +518,7 @@ pub enum ProvisionCommandError {
         given: Stage,
     },
     #[error(
-        "environment {env} does not exist (expected {}); run `winter-workspace env create {env}`",
+        "environment {env} does not exist (expected {}); run `%program% env create {env}`",
         .path.display()
     )]
     EnvMissing { env: String, path: PathBuf },
@@ -1351,7 +1351,7 @@ pub enum RepoMessage {
     #[error("unresolvable ref {} at {}: not a branch, tag, or commit SHA", repr(.r#ref), .path.display())]
     UnresolvableRef { r#ref: String, path: PathBuf },
     #[error(
-        "refusing to re-pin {}: working tree has uncommitted changes; commit or stash first (or run `winter-workspace fetch --standalone` to sync refs)",
+        "refusing to re-pin {}: working tree has uncommitted changes; commit or stash first (or run `%program% fetch --standalone` to sync refs)",
         repr(.name)
     )]
     DirtyRePin { name: String },
@@ -1402,7 +1402,7 @@ pub enum RepoMessage {
         reason: UnsafeReason,
     },
     /// `path` is where the source checkout of the project `name` would be.
-    #[error("source checkout missing at {}. Run `winter-workspace setup` first.", .path.display())]
+    #[error("source checkout missing at {}. Run `%program% setup` first.", .path.display())]
     SourceCheckoutMissing { name: String, path: PathBuf },
     /// `path` is the checkout of the repository `name`, and git does not take it for a repository of its own.
     #[error("checkout at {} is not a git repository", .path.display())]
@@ -3154,7 +3154,7 @@ mod tests {
             ),
             (
                 RepoMessage::DirtyRePin { name: "a".into() },
-                "refusing to re-pin 'a': working tree has uncommitted changes; commit or stash first (or run `winter-workspace fetch --standalone` to sync refs)",
+                "refusing to re-pin 'a': working tree has uncommitted changes; commit or stash first (or run `%program% fetch --standalone` to sync refs)",
             ),
             (
                 RepoMessage::NotPinned {
@@ -3547,7 +3547,7 @@ mod tests {
 
         assert_eq!(
             initialized.to_string(),
-            "/ws/.winter/config.toml already exists; run `winter-workspace setup` to reconcile it"
+            "/ws/.winter/config.toml already exists; run `%program% setup` to reconcile it"
         );
         assert_eq!(
             BootstrapError::JsonNeedsForce.to_string(),
@@ -3726,7 +3726,7 @@ mod tests {
                     name: "api".into(),
                     path: PathBuf::from("/ws/projects/api"),
                 },
-                "source checkout missing at /ws/projects/api. Run `winter-workspace setup` first.",
+                "source checkout missing at /ws/projects/api. Run `%program% setup` first.",
             ),
             (
                 RepoMessage::NotAWorktreeOf {
@@ -3961,7 +3961,7 @@ mod tests {
                     env: "alpha".to_owned(),
                     path: PathBuf::from("/ws/alpha"),
                 },
-                "environment alpha does not exist (expected /ws/alpha); run `winter-workspace env create alpha`",
+                "environment alpha does not exist (expected /ws/alpha); run `%program% env create alpha`",
             ),
         ];
         for (error, text) in cases {

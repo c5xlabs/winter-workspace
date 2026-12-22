@@ -3,7 +3,7 @@ id: prune
 title: Remove material no configuration declares
 ---
 
-`winter-workspace prune` finds material the workspace once managed and no configuration declares now, lists it,
+`%program% prune` finds material the workspace once managed and no configuration declares now, lists it,
 asks, and removes what cannot hold work. Lock and state records are not changed.
 
 ## What it finds
@@ -43,9 +43,9 @@ nothing in it is wanted.
 
 ## Options
 
-- `winter-workspace prune --dry-run` prints the preview and changes nothing.
-- `winter-workspace prune --force` removes without asking. It does not remove what is retained.
-- `winter-workspace prune --json --dry-run` and `winter-workspace prune --json --force` print one JSON document
+- `%program% prune --dry-run` prints the preview and changes nothing.
+- `%program% prune --force` removes without asking. It does not remove what is retained.
+- `%program% prune --json --dry-run` and `%program% prune --json --force` print one JSON document
   with each orphan's `kind`, `path`, `safe_to_remove`, `notes`, and `action`. `--json` needs one of the two: alone it
   is refused with exit code 1 before anything is scanned, because JSON output never prompts. With `--force`, event lines
   of the exclude refresh may come before the document, which then carries `excludes_updated`.
@@ -60,5 +60,5 @@ manifest failure is reported before the refresh's own line; when a declaration f
 `excludes_updated` is false. The exit code is 0 once the removals ran, whatever each reported: read the `remove`,
 `skip`, and `error` lines.
 
-Read `winter-workspace context setup` to restore a source checkout that is missing, or
-`winter-workspace context env/create` for an environment worktree.
+Read `%program% context setup` to restore a source checkout that is missing, or
+`%program% context env/create` for an environment worktree.

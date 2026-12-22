@@ -3,7 +3,7 @@ id: reset
 title: Move worktree branches to a ref
 ---
 
-`winter-workspace reset <PATTERNS>... <REF>` runs `git reset` to `REF` in each worktree the patterns select. It is
+`%program% reset <PATTERNS>... <REF>` runs `git reset` to `REF` in each worktree the patterns select. It is
 destructive under `--hard`: read what it loses before you run it.
 
 What a branch follows is kept, and a detached `HEAD` stays detached. Unlike `checkout`, it adopts no branch and
@@ -17,7 +17,7 @@ it. A matched worktree that is not there is warned about and skipped. Patterns t
 says `No worktrees matched`, and `--json` writes no `repo_reset`.
 
 In `REF`, `{main}`, `{master}`, and `{default}` each stand for the main branch of that repository, as in
-`origin/{main}`. Nothing is fetched: run `winter-workspace fetch` first to reset to a remote's latest.
+`origin/{main}`. Nothing is fetched: run `%program% fetch` first to reset to a remote's latest.
 
 ## Modes
 
@@ -76,6 +76,6 @@ second time. After an interrupted run, check where each `HEAD` is before running
 The exit code is 0 when every worktree was reset, or would be, and 1 on a refusal, a failure, or a declined question;
 unsupported arguments exit 2.
 
-Read `winter-workspace context safety` before you run a destructive command.
+Read `%program% context safety` before you run a destructive command.
 To reset a whole feature environment to its configured main baselines and disconnect it, see
-`winter-workspace context env/reset`.
+`%program% context env/reset`.
