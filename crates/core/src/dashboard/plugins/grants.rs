@@ -31,6 +31,17 @@ pub enum GrantStatus {
     Malformed(GrantFault),
 }
 
+impl GrantStatus {
+    /// What reading the grant file found, as the inventory words it.
+    pub fn summary(&self) -> String {
+        match self {
+            Self::Absent => "none (no grant file)".to_owned(),
+            Self::Read { records } => format!("{records} read"),
+            Self::Malformed(fault) => format!("file unusable, none applied ({fault})"),
+        }
+    }
+}
+
 /// Why a grant file grants nothing. A name or key it carries is file text and is sanitized before it is drawn.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum GrantFault {

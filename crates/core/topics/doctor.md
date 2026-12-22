@@ -23,6 +23,10 @@ The sources run in this order, and the results of one source stay together:
 7. `provision`: the manifest of each `[provision]` handler.
 8. `skills`: whether each harness discovers the workspace and extension skills.
 9. `agents`: the agent copies, the uniqueness of agent names, and the targets of agent model overrides.
+10. `plugins`: the dashboard's plugin declarations, resolved as the dashboard resolves them at launch. An enabled one
+    passes; an `invalid` or `duplicate` one fails; a `not granted` workspace or extension plugin, an older `plugin.py`,
+    and an unresolved `plugin.` keybinding each warn. Each message carries the inventory's reason. A declaration whose
+    extension is not adopted gives no row, nor does a workspace without plugins. No plugin program runs.
 
 A missing `CLAUDE.md` is fine and gives no row: Claude Code reads `AGENTS.md` without one. A `CLAUDE.md` that holds a
 line `@AGENTS.md`, is empty, or is `AGENTS.md` itself through a symbolic link passes; any other `CLAUDE.md`, or one that

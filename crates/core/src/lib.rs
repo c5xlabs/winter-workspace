@@ -134,6 +134,7 @@ pub use dashboard::detail::TableTarget;
 pub use dashboard::plugin_manifest::{
     Failure as PluginFailure, FileFailure as PluginFileFailure, Scope as PluginScope,
 };
+pub use dashboard::plugins::run::PluginRefusal;
 pub use dashboard::plugins::{
     AdoptionRefusal, GrantFault, GrantStatus, MIGRATION_GUIDE, PluginAction, PluginLegacy,
     PluginObservation, PluginRegistry, PluginSource, Recheck, RecordProblem, RestartReason,

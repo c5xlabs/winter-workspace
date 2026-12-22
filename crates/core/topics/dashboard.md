@@ -142,6 +142,12 @@ at launch, and lists them in the plugin inventory (`p` in Diagnostics). A key bo
 program; a key bound to a `terminal` action hands the terminal to its program. See
 [Plugin action keys](#plugin-action-keys).
 
+To check a plugin without the dashboard, run `%program% inspect plugins`, which lists the same inventory with the same
+reasons, or `%program% doctor`, whose `plugins` rows fail on an `invalid` or `duplicate` declaration. To test one, run
+its observations and actions with the `plugin observe` and `plugin act` commands: they send the request the dashboard
+would send for a selection, through the same program exchange, and print the decoded result; read
+`%program% context plugin`.
+
 A personal plugin is active at the next launch in any workspace, with no edit to that workspace, unless another enabled
 source claims its id, such as a granted workspace plugin: then both are disabled as `duplicate`. A workspace or
 extension plugin is active only once it is granted and the dashboard is started again; see [Freshness](#freshness).

@@ -379,7 +379,7 @@ fn the_root_help_lists_exactly_the_groups_and_top_level_commands_under_their_cat
         ("Workspace management:", &["repo", "standalone", "prune"]),
         (
             "Inspection and diagnostics:",
-            &["inspect", "doctor", "lint", "context"],
+            &["inspect", "doctor", "lint", "plugin", "context"],
         ),
     ];
     for (args, on_stdout) in [(&["--help"][..], true), (&[], false)] {

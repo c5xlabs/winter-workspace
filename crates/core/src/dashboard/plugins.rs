@@ -9,6 +9,8 @@
 
 mod grants;
 mod legacy;
+pub(crate) mod report;
+pub(crate) mod run;
 #[cfg(test)]
 mod tests;
 
@@ -121,6 +123,59 @@ impl PluginSource {
     pub fn is_enabled(&self) -> bool {
         self.state == SourceState::Enabled
     }
+
+    /// Whether `action`'s `requires`, if any, names an observer of this source that covers every scope of the
+    /// action.
+    pub(crate) fn requirement_met(&self, action: &PluginAction) -> bool {
+        action.requires.as_ref().is_none_or(|id| {
+            self.observations.iter().any(|observer| {
+                observer.id == *id
+                    && action
+                        .scopes
+                        .iter()
+                        .all(|scope| observer.scopes.contains(scope))
+            })
+        })
+    }
+}
+
+impl SourceKind {
+    /// The source's name as the inventory shows it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Personal => "personal",
+            Self::Workspace => "workspace",
+            Self::Extension => "extension",
+        }
+    }
+}
+
+impl SourceState {
+    /// The inventory label.
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::Enabled => "enabled",
+            Self::NotGranted => "not granted",
+            Self::Duplicate { .. } => "duplicate",
+            Self::Invalid(_) => "invalid",
+            Self::Refused(_) => "not adopted",
+        }
+    }
+
+    /// Why a source is not enabled, as the inventory words it; `None` for an enabled one.
+    pub fn reason(&self) -> Option<String> {
+        Some(match self {
+            Self::Enabled => return None,
+            Self::NotGranted => {
+                "no [[enable]] grant names this workspace, directory, and id".to_owned()
+            }
+            Self::Duplicate { .. } => "another enabled source claims this id".to_owned(),
+            Self::Invalid(Unusable::Unreadable) => "the declaration cannot be read".to_owned(),
+            Self::Invalid(Unusable::NotUtf8) => "the declaration is not UTF-8 text".to_owned(),
+            Self::Invalid(Unusable::Declaration(failure)) => failure.to_string(),
+            Self::Refused(refusal) => refusal.to_string(),
+        })
+    }
 }
 
 /// Why a registered source can no longer be launched without a restart.
@@ -202,6 +257,17 @@ struct Pending {
 }
 
 /// Finds every plugin declaration of the launch workspace and decides which are enabled.
+/// Loads the workspace found from `start` and resolves its plugins as the dashboard does at launch.
+pub fn load_plugins(
+    files: &dyn ReadFiles,
+    homes: &Homes,
+    start: &std::path::Path,
+) -> Result<(Workspace, PluginRegistry), crate::termination::ConfigError> {
+    let workspace = crate::config_load::load(files, start)?;
+    let registry = resolve_plugins(files, homes, &workspace);
+    Ok((workspace, registry))
+}
+
 pub fn resolve_plugins(
     files: &dyn ReadFiles,
     homes: &Homes,

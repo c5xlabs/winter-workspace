@@ -228,6 +228,18 @@ pub(crate) enum Tone {
 }
 
 impl Tone {
+    /// The name a reply writes.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Normal => "normal",
+            Self::Muted => "muted",
+            Self::Accent => "accent",
+            Self::Success => "success",
+            Self::Warning => "warning",
+            Self::Error => "error",
+        }
+    }
+
     fn parse(name: &str) -> Option<Self> {
         Some(match name {
             "normal" => Self::Normal,
@@ -282,6 +294,21 @@ pub(crate) enum ItemOutcome {
     Duplicate,
     /// The result is not one of the three alternatives, or a part of it is invalid.
     Malformed,
+}
+
+impl ItemOutcome {
+    /// Why the reply gave this subject nothing to show, for an outcome the dashboard marks failed without a reason
+    /// of the observer's own.
+    pub(crate) fn decode_failure(&self) -> Option<&'static str> {
+        match self {
+            Self::Missing => Some("the reply has no result for this ref"),
+            Self::Duplicate => Some("the reply has more than one result for this ref"),
+            Self::Malformed => Some(
+                "the result is not exactly one of spans, empty, or error, or a part of it is invalid",
+            ),
+            Self::Spans { .. } | Self::Empty | Self::Reported(_) => None,
+        }
+    }
 }
 
 /// Why a whole batch yielded nothing. Its subjects have no outcome of their own.

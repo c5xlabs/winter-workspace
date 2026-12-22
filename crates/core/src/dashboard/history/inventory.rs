@@ -11,7 +11,7 @@ use super::detail::wrap;
 use crate::dashboard::keymap::plugin_keys::{PluginBindings, keys_text};
 use crate::dashboard::plugins::{
     GrantStatus, MIGRATION_GUIDE, PluginLegacy, PluginRegistry, PluginSource, SourceKind,
-    SourceState, Unusable,
+    SourceState,
 };
 
 /// The inventory's rows at `width` cells.
@@ -110,33 +110,21 @@ pub(super) fn lines(
     for legacy in registry.legacy() {
         lines.push(Line::default());
         match legacy {
-            PluginLegacy::File {
-                path,
-                beside_replacement,
-            } => {
-                row(&mut lines, "legacy plugin.py (never read)".to_owned(), bold);
+            PluginLegacy::File { path, .. } => {
+                row(&mut lines, legacy.label().to_owned(), bold);
                 row(
                     &mut lines,
                     format!("  Path    {}", path.display()),
                     Style::new(),
                 );
-                if *beside_replacement {
-                    row(
-                        &mut lines,
-                        "  Beside a winter-plugin.toml, which is handled as usual".to_owned(),
-                        Style::new(),
-                    );
-                }
             }
             PluginLegacy::UnresolvedBinding { id, key } => {
-                row(&mut lines, "unresolved binding".to_owned(), bold);
+                row(&mut lines, legacy.label().to_owned(), bold);
                 row(&mut lines, format!("  Binding {id} = {key}"), Style::new());
-                row(
-                    &mut lines,
-                    "  No enabled plugin action has this id".to_owned(),
-                    Style::new(),
-                );
             }
+        }
+        if let Some(reason) = legacy.reason() {
+            row(&mut lines, format!("  {reason}"), Style::new());
         }
         row(&mut lines, format!("  Read    {}", legacy.guide()), dim);
     }
@@ -144,56 +132,34 @@ pub(super) fn lines(
 }
 
 fn grants(status: &GrantStatus) -> String {
-    match status {
-        GrantStatus::Absent => "Grants: none (no grant file)".to_owned(),
-        GrantStatus::Read { records } => format!("Grants: {records} read"),
-        GrantStatus::Malformed(fault) => format!("Grants: file unusable, none applied ({fault})"),
-    }
+    format!("Grants: {}", status.summary())
 }
 
 fn headline(source: &PluginSource) -> String {
     let kind = match source.kind {
-        SourceKind::Personal => "personal".to_owned(),
-        SourceKind::Workspace => "workspace".to_owned(),
         SourceKind::Extension => format!("extension {}", source.owner.as_deref().unwrap_or("?")),
-    };
-    let state = match &source.state {
-        SourceState::Enabled => "enabled",
-        SourceState::NotGranted => "not granted",
-        SourceState::Duplicate { .. } => "duplicate",
-        SourceState::Invalid(_) => "invalid",
-        SourceState::Refused(_) => "not adopted",
+        kind => kind.name().to_owned(),
     };
     format!(
-        "{} [{kind}] {state}",
-        source.id.as_deref().unwrap_or("(unknown id)")
+        "{} [{kind}] {}",
+        source.id.as_deref().unwrap_or("(unknown id)"),
+        source.state.label()
     )
 }
 
 fn state_lines(source: &PluginSource) -> Vec<String> {
-    match &source.state {
-        SourceState::Enabled => Vec::new(),
-        SourceState::NotGranted => {
-            vec!["Why     no [[enable]] grant names this workspace, directory, and id".to_owned()]
-        }
-        SourceState::Duplicate { others } => {
-            let mut lines = vec!["Why     another enabled source claims this id".to_owned()];
-            lines.extend(
-                others
-                    .iter()
-                    .map(|other| format!("Also    {}", other.display())),
-            );
-            lines
-        }
-        SourceState::Invalid(Unusable::Unreadable) => {
-            vec!["Why     the declaration cannot be read".to_owned()]
-        }
-        SourceState::Invalid(Unusable::NotUtf8) => {
-            vec!["Why     the declaration is not UTF-8 text".to_owned()]
-        }
-        SourceState::Invalid(Unusable::Declaration(failure)) => {
-            vec![format!("Why     {failure}")]
-        }
-        SourceState::Refused(refusal) => vec![format!("Why     {}", refusal)],
+    let mut lines: Vec<String> = source
+        .state
+        .reason()
+        .map(|reason| format!("Why     {reason}"))
+        .into_iter()
+        .collect();
+    if let SourceState::Duplicate { others } = &source.state {
+        lines.extend(
+            others
+                .iter()
+                .map(|other| format!("Also    {}", other.display())),
+        );
     }
+    lines
 }

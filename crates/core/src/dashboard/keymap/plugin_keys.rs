@@ -64,15 +64,7 @@ impl PluginActions {
                     title: action.title.clone(),
                     key: action.key.clone(),
                     scopes: action.scopes.clone(),
-                    dependency_valid: action.requires.as_ref().is_none_or(|id| {
-                        source.observations.iter().any(|observer| {
-                            observer.id == *id
-                                && action
-                                    .scopes
-                                    .iter()
-                                    .all(|scope| observer.scopes.contains(scope))
-                        })
-                    }),
+                    dependency_valid: source.requirement_met(action),
                     requires: action.requires.clone(),
                     mode: action.mode,
                     command: action.command.clone(),

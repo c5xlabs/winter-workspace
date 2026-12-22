@@ -35,6 +35,26 @@ impl PluginLegacy {
     pub fn guide(&self) -> &'static str {
         MIGRATION_GUIDE
     }
+
+    /// What the row is, as the inventory heads it.
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::File { .. } => "legacy plugin.py (never read)",
+            Self::UnresolvedBinding { .. } => "unresolved binding",
+        }
+    }
+
+    /// Why the row is reported, as the inventory words it; `None` for a lone `plugin.py`.
+    pub fn reason(&self) -> Option<&'static str> {
+        match self {
+            Self::File {
+                beside_replacement: true,
+                ..
+            } => Some("Beside a winter-plugin.toml, which is handled as usual"),
+            Self::File { .. } => None,
+            Self::UnresolvedBinding { .. } => Some("No enabled plugin action has this id"),
+        }
+    }
 }
 
 /// A `plugin.py` in each of `directories`, once per directory.

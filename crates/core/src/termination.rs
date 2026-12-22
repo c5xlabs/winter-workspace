@@ -461,6 +461,8 @@ pub enum CommandError {
     Lint(#[from] LintScopeError),
     #[error(transparent)]
     Dashboard(#[from] DashboardError),
+    #[error(transparent)]
+    Plugin(#[from] crate::dashboard::plugins::run::PluginRefusal),
 }
 
 /// Why the dashboard could not run on the terminal.
