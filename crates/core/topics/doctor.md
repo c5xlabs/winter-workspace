@@ -25,9 +25,13 @@ The sources run in this order, and the results of one source stay together:
 9. `agents`: the agent copies, the uniqueness of agent names, and the targets of agent model overrides.
 
 A missing `CLAUDE.md` is fine and gives no row: Claude Code reads `AGENTS.md` without one. A `CLAUDE.md` that holds a
-line `@AGENTS.md` or is empty passes; any other `CLAUDE.md`, or one that cannot be read, is a warning, never a failure.
-When `AGENTS.winter.md` exists and no line of `AGENTS.md` imports it as `@AGENTS.winter.md`, a warning says so;
-otherwise there is no such row.
+line `@AGENTS.md`, is empty, or is `AGENTS.md` itself through a symbolic link passes; any other `CLAUDE.md`, or one that
+cannot be read, is a warning, never a failure.
+
+When `AGENTS.winter.md` exists and `AGENTS.md` does not import it, a warning says so; otherwise there is no such row.
+An `@AGENTS.winter.md` or `@./AGENTS.winter.md` token anywhere in a line imports it, as in
+`- IMPORTANT: @AGENTS.winter.md`, except inside a fenced code block or an inline code span. With
+`import_agents_winter = false` in the configuration the import is the user's to make, and there is no such row.
 
 The core Git check covers general availability. A pass does not guarantee support for `env reset`, which needs
 `--no-lazy-fetch` (Git 2.45 or newer).

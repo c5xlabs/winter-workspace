@@ -13,9 +13,6 @@ const PORT_SOURCE: &str = "port";
 /// The source of the env band rows.
 const ENV_BANDS_SOURCE: &str = "env-vars";
 
-/// The remediation of every recorded index that is not valid.
-const INDEX_REMEDIATION: &str = "Run `%program% env destroy <name>` and re-init to get a valid index, or increase envs_per_workspace in .winter/config.toml.";
-
 /// The answer of `state_registry::read_in_order`, kept whole: an unreadable registry stays an `Err` for the
 /// steps that report it, never an empty one.
 pub(super) type Registry = Result<Vec<(String, i64)>, ConfigError>;
@@ -74,6 +71,7 @@ pub(super) fn port(
     workspace: &Workspace,
     registry: &Registry,
     dirs: &std::io::Result<Vec<String>>,
+    program: &str,
 ) -> Vec<ProbeResult> {
     let ports = &workspace.config.ports;
     let aliases = i64::try_from(ports.env_aliases.len()).unwrap_or(i64::MAX);
@@ -126,7 +124,7 @@ pub(super) fn port(
                     workspace.root.join(name).display()
                 ),
                 format!(
-                    "Run `%program% env destroy {name}` to remove the stale registry entry, or re-run `%program% env create {name}` to recreate the env."
+                    "Run `{program} env destroy {name}` to remove the stale registry entry, or re-run `{program} env create {name}` to recreate the env."
                 ),
             ));
         }
@@ -137,7 +135,7 @@ pub(super) fn port(
                 name,
                 "env directory exists but has no registry entry — created before the registry or manually"
                     .to_owned(),
-                format!("Run `%program% env create {name}` to record it in the registry."),
+                format!("Run `{program} env create {name}` to record it in the registry."),
             ));
         }
     }
@@ -161,7 +159,9 @@ pub(super) fn port(
         hits.push(warn(
             name,
             message,
-            INDEX_REMEDIATION.replace("<name>", name),
+            format!(
+                "Run `{program} env destroy {name}` and re-init to get a valid index, or increase envs_per_workspace in .winter/config.toml."
+            ),
         ));
     }
     let mut by_name: Vec<&(String, i64)> = registry.iter().collect();
@@ -174,7 +174,7 @@ pub(super) fn port(
                 format!(
                     "index {index} is shared with env '{first}' — duplicate assignment detected"
                 ),
-                format!("Run `%program% env destroy {name}` and re-init to get a unique index."),
+                format!("Run `{program} env destroy {name}` and re-init to get a unique index."),
             ));
         } else {
             holders.insert(*index, name);
@@ -328,6 +328,7 @@ mod tests {
             &workspace,
             &registry,
             &env_dirs(files, &workspace.root),
+            "%program%",
         )
     }
 
@@ -375,6 +376,28 @@ mod tests {
         assert_eq!(rows[1].name, "registry drift");
         assert_eq!(rows[1].status, CheckStatus::Pass);
         assert_eq!(rows[1].message, "1 registered, 1 on disk — consistent");
+    }
+
+    #[test]
+    fn a_remediation_names_the_program_in_its_fixed_text_alone() {
+        let files = state(base(), "\"a%program%b\" = 4\n");
+        let workspace = loaded(&files);
+        let registry = state_registry::read_in_order(&files, &workspace.root);
+
+        let rows = port(
+            &files,
+            &workspace,
+            &registry,
+            &env_dirs(&files, &workspace.root),
+            "winter workspace",
+        );
+
+        assert_eq!(
+            rows[1].remediation.as_deref(),
+            Some(
+                "Run `winter workspace env destroy a%program%b` to remove the stale registry entry, or re-run `winter workspace env create a%program%b` to recreate the env."
+            )
+        );
     }
 
     #[test]
@@ -499,6 +522,7 @@ mod tests {
             &workspace,
             &registry,
             &env_dirs(&files, &workspace.root),
+            "%program%",
         );
 
         assert_eq!(rows.len(), 2);
@@ -515,7 +539,7 @@ mod tests {
         let registry = state_registry::read_in_order(&files, &workspace.root);
         let dirs = Err(io::Error::from(io::ErrorKind::PermissionDenied));
 
-        let rows = port(&files, &workspace, &registry, &dirs);
+        let rows = port(&files, &workspace, &registry, &dirs, "%program%");
 
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[1].status, CheckStatus::Fail);

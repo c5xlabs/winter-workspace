@@ -16,6 +16,7 @@ use crate::harness::drift::{
     AgentDrift, DriftError, SkillDrift, SkillScope, agent_drift, skill_drift,
 };
 use crate::logging::Level;
+use crate::naming;
 use crate::services::dispatch::DispatchPorts;
 use crate::services::{self, SourcedCheck};
 
@@ -93,7 +94,7 @@ pub(super) fn agents(
     let kept = kept.into_inner();
     let mut rows = Vec::new();
     for drift in agent_drift(files, workspace, set, &known) {
-        rows.extend(drift_rows(&drift));
+        rows.extend(drift_rows(&drift, diagnostics.program));
     }
     rows.push(uniqueness(&known));
     rows.extend(override_targets(workspace, &known));
@@ -145,7 +146,7 @@ fn harness(vendor: Vendor) -> &'static str {
     }
 }
 
-fn drift_rows(drift: &AgentDrift) -> Vec<ProbeResult> {
+fn drift_rows(drift: &AgentDrift, program: &str) -> Vec<ProbeResult> {
     let label = harness(drift.vendor);
     let mut rows = Vec::new();
     rows.push(if drift.issues.is_empty() {
@@ -161,7 +162,7 @@ fn drift_rows(drift: &AgentDrift) -> Vec<ProbeResult> {
             format!("agent copies: {label}"),
             CheckStatus::Warn,
             message.join("; "),
-            Some(COPIES_REMEDIATION),
+            Some(&naming::render(COPIES_REMEDIATION, program)),
         )
     });
     for (_, error) in &drift.failures {
@@ -251,11 +252,12 @@ pub(super) fn skills(
     files: &dyn ReadFiles,
     workspace: &Workspace,
     set: &ExtensionSet,
+    program: &str,
 ) -> Vec<ProbeResult> {
     let (drifts, errors) = skill_drift(files, workspace, set);
     drifts
         .iter()
-        .map(drift_result)
+        .map(|drift| drift_result(drift, program))
         .chain(
             errors
                 .iter()
@@ -272,7 +274,7 @@ fn vendor_label(vendor: Vendor) -> &'static str {
     }
 }
 
-fn drift_result(drift: &SkillDrift) -> ProbeResult {
+fn drift_result(drift: &SkillDrift, program: &str) -> ProbeResult {
     let vendor = vendor_label(drift.vendor);
     let (name, in_sync, remediation) = match drift.scope {
         SkillScope::Workspace => (
@@ -306,7 +308,7 @@ fn drift_result(drift: &SkillDrift) -> ProbeResult {
         name,
         status: CheckStatus::Warn,
         message,
-        remediation: Some(remediation.to_owned()),
+        remediation: Some(naming::render(remediation, program).into_owned()),
     }
 }
 
@@ -560,7 +562,7 @@ mod tests {
             );
             assert_eq!(
                 codex.remediation.as_deref(),
-                Some("Run `%program% setup` to sync agent copies.")
+                Some("Run `winter-workspace setup` to sync agent copies.")
             );
         }
 
@@ -727,7 +729,7 @@ mod tests {
     fn skill_rows(files: &MemoryFiles) -> Vec<ProbeResult> {
         let workspace = config_load::load(files, Path::new("/ws")).expect("a workspace");
         let set = extensions::resolve(files, &workspace);
-        skills(files, &workspace, &set)
+        skills(files, &workspace, &set, "%program%")
     }
 
     fn names(rows: &[ProbeResult]) -> Vec<&str> {
