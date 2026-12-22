@@ -1,19 +1,12 @@
 # Winter workspace
 
-We are working in a multi-repository, multi-worktree development workspace: several project repositories are cloned into
-it, and the **winter** framework manages its worktrees, service orchestration, and agent tooling. All feature
-development happens in feature environments, each composed of per-project worktrees — never in the source checkouts — so
-multiple agents can work in parallel in different feature environments without interfering with one another. The project
-repositories carry no knowledge of winter; every piece of workspace configuration lives in the workspace itself.
+A multi-repository workspace managed by winter.
 
 Each of the following files declares fundamental pieces pertinent to every task and is imported eagerly:
 
 - IMPORTANT: @context/project.md — what this workspace develops, working across its repos, and running an environment
 - IMPORTANT: @AGENTS.winter.md — the winter-generated declaration of installed winter extensions
 - IMPORTANT: @AGENTS.local.md — the workspace's local settings
-
-Before any call to the Blizzard fleet, read [context/blizzard-binding.md](./context/blizzard-binding.md): it selects
-this workspace's target and establishes your authority.
 
 ## Winter CLI
 
