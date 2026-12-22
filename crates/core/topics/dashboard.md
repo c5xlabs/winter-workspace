@@ -499,9 +499,13 @@ end in time` or `its program wrote more output than allowed`, respectively, in t
 observation batch, those failures mark its subjects `!` and are recorded in Diagnostics with the same reason.
 Stderr is drained but is not the reply and is not shown.
 
-When the dashboard stops a program, it sends SIGTERM to its process group, then SIGKILL after 500 ms if the group
-remains. This applies to background actions and observation batches stopped on deadline, output overrun or cancellation,
-and to terminal actions when the dashboard ends them; terminal actions have no deadline or captured reply to overrun.
+When the dashboard stops a program, it sends SIGTERM to its process group, then SIGKILL after at most 500 ms. It may
+send SIGKILL earlier: for a background action or observation batch, once the leader ends and its output pipes close;
+for a terminal action, once the leader ends. A remaining descendant is not guaranteed the full grace period. A stream
+or process-watching error can also end the wait early. This applies to background actions and observation batches stopped
+on deadline, output overrun or cancellation, and to terminal actions when the dashboard ends them; terminal actions have
+no deadline or captured reply to overrun. When a program ends on its own, the dashboard sends SIGKILL to any remaining
+group members without a SIGTERM grace period.
 
 A `background` action runs when its key completes. The dashboard captures the selection the screen showed, as a JSON
 [request](#the-request). It checks that the plugin directory and the selected checkouts are still what they were, then

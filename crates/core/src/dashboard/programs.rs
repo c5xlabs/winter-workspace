@@ -177,7 +177,8 @@ mod tests {
             format!("| Observation batch | {bounded} |"),
             "| Terminal action | No deadline | No dashboard size bound; on fd 3 | No dashboard size bound; terminal output |".to_owned(),
         ]);
-        assert!(topic.contains("SIGKILL after 500 ms"));
+        assert!(topic.contains("SIGKILL after at most 500 ms"));
+        assert!(topic.contains("A remaining descendant is not guaranteed the full grace period"));
     }
 
     struct Recorder<'a> {
