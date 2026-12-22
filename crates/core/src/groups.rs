@@ -8,7 +8,7 @@ pub(crate) struct Group {
     pub runnable: bool,
 }
 
-pub(crate) const GROUPS: [Group; 6] = [
+pub(crate) const GROUPS: [Group; 7] = [
     Group {
         name: "env",
         about: "Manage feature environments",
@@ -17,6 +17,11 @@ pub(crate) const GROUPS: [Group; 6] = [
     Group {
         name: "inspect",
         about: "Inspect workspace paths, configuration, and state",
+        runnable: false,
+    },
+    Group {
+        name: "plugin",
+        about: "Run a dashboard plugin's observation or action",
         runnable: false,
     },
     Group {

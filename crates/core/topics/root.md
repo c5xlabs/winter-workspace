@@ -31,7 +31,8 @@ guidance or `%program% context context` for how to read and cite topics.
 
 ## Inspect and check
 
-- Read `%program% context inspect` to find checkouts, dependencies, agent configuration, and artifact paths.
+- Read `%program% context inspect` to find checkouts, dependencies, agent configuration, plugins, and artifact paths.
+- Read `%program% context plugin` to run a dashboard plugin's observation or action without the dashboard.
 - Read `%program% context doctor` to check the workspace and report each result.
 - Read `%program% context dashboard` for the terminal overview and its shortcuts.
 - Read `%program% context lint` to run checks over projects, environments, or changed files.

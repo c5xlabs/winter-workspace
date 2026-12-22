@@ -20,9 +20,10 @@ use super::selection::{self, Captured, Refusal};
 use super::text::safe;
 use super::work::{self, Handoff, Launch, Outcome, SESSION, WorkKind, WorkerPorts};
 use super::{Focus, Notice, PluginHandle, Session, Severity, Work};
-use crate::programs::Outcome as Exchange;
+use crate::files::ReadFiles;
+use crate::programs::{Outcome as Exchange, RunPrograms};
 use crate::trace::{
-    self, PLUGIN_ACTION_ATTRIBUTE, PLUGIN_ATTRIBUTE, PLUGIN_OUTCOME_ATTRIBUTE,
+    self, CommandTracer, PLUGIN_ACTION_ATTRIBUTE, PLUGIN_ATTRIBUTE, PLUGIN_OUTCOME_ATTRIBUTE,
     PLUGIN_SCOPE_ATTRIBUTE, roots,
 };
 
@@ -30,6 +31,10 @@ use crate::trace::{
 const OPERATION: &str = "plugin action";
 
 const BUSY: &str = "Wait for the current workspace operation to finish";
+
+/// Why an action with `requires` was not started: no observation of the selection gave it a target.
+pub(crate) const NEEDS_TARGET: &str =
+    "Action needs a current, fully visible observation with a target";
 
 /// How long a plugin action's notice stays.
 const NOTICE: std::time::Duration = std::time::Duration::from_secs(5);
@@ -51,7 +56,7 @@ pub(crate) enum Ended {
 
 impl Ended {
     /// The kind of ending, as a span records it: a name, never a value.
-    fn kind(&self) -> &'static str {
+    pub(crate) fn kind(&self) -> &'static str {
         match self {
             Self::Succeeded => "succeeded",
             Self::Cancelled => "cancelled",
@@ -61,8 +66,17 @@ impl Ended {
         }
     }
 
+    /// The outcome as a notice states it for the action titled `title`.
+    pub(crate) fn summary(&self, title: &str) -> String {
+        match self {
+            Self::Succeeded => format!("{} succeeded", safe(title)),
+            Self::Cancelled => format!("{} was cancelled before it ended", safe(title)),
+            failed => format!("{} failed: {}", safe(title), failed.reason()),
+        }
+    }
+
     /// Why it did not succeed, without a path, name, argument, or output of anything selected or run.
-    fn reason(&self) -> String {
+    pub(crate) fn reason(&self) -> String {
         match self {
             Self::Succeeded => "succeeded".to_owned(),
             Self::Cancelled => "was cancelled before it ended".to_owned(),
@@ -178,7 +192,7 @@ pub(super) fn start(
                 session,
                 Severity::Warning,
                 &entry.plugin,
-                "Action needs a current, fully visible observation with a target".into(),
+                NEEDS_TARGET.into(),
             );
             return;
         };
@@ -215,23 +229,89 @@ pub(super) fn start(
 
 /// The worker's body: validate against disk, launch once, and say how it ended.
 fn run(ports: &WorkerPorts<'_>, job: &mut Job, ready: &mpsc::Sender<Handoff>) -> Report {
-    let mut span = ports.tracer.operation(
-        OPERATION,
-        &[
-            (PLUGIN_ATTRIBUTE, &job.plugin),
-            (PLUGIN_ACTION_ATTRIBUTE, &job.action),
-            (PLUGIN_SCOPE_ATTRIBUTE, job.scope.name()),
-        ],
-    );
-    let ended = dispatch(ports, job, ready, span.child_context());
-    span.set_attribute(PLUGIN_OUTCOME_ATTRIBUTE, ended.kind());
-    if !matches!(ended, Ended::Succeeded) {
-        span.failed(ended.kind());
-    }
+    let (plugin, action, scope) = (job.plugin.clone(), job.action.clone(), job.scope);
+    let ended = traced(ports.tracer, &plugin, &action, scope, |context| {
+        dispatch(ports, job, ready, context)
+    });
     Report {
         plugin: job.plugin.clone(),
         title: job.title.clone(),
         ended,
+    }
+}
+
+/// Runs `body` under the action's operation span, handing it the trace context its program continues, and records
+/// the kind of its ending.
+pub(crate) fn traced(
+    tracer: &dyn CommandTracer,
+    plugin: &str,
+    action: &str,
+    scope: Scope,
+    body: impl FnOnce(Option<(String, Option<String>)>) -> Ended,
+) -> Ended {
+    let mut span = tracer.operation(
+        OPERATION,
+        &[
+            (PLUGIN_ATTRIBUTE, plugin),
+            (PLUGIN_ACTION_ATTRIBUTE, action),
+            (PLUGIN_SCOPE_ATTRIBUTE, scope.name()),
+        ],
+    );
+    let ended = body(span.child_context());
+    span.set_attribute(PLUGIN_OUTCOME_ATTRIBUTE, ended.kind());
+    if !matches!(ended, Ended::Succeeded) {
+        span.failed(ended.kind());
+    }
+    ended
+}
+
+/// Confirms, just before a launch, that `source` is where `registry` found it and that `captured` still reads as
+/// it did.
+pub(crate) fn confirm(
+    ports: &ConfirmPorts<'_>,
+    registry: &PluginRegistry,
+    source: &PluginSource,
+    captured: &Captured,
+) -> Result<(), Ended> {
+    if let Recheck::Restart(reason) = registry.recheck(ports.files, source) {
+        return Err(Ended::Restart(reason));
+    }
+    selection::confirm(
+        ports.files,
+        ports.programs,
+        ports.tracer,
+        ports.start,
+        captured,
+        ports.program,
+    )
+    .map_err(Ended::Refused)
+}
+
+/// What the pre-launch check reads through.
+pub(crate) struct ConfirmPorts<'p> {
+    pub files: &'p dyn ReadFiles,
+    /// Already non-interactive.
+    pub programs: &'p dyn RunPrograms,
+    pub tracer: &'p dyn CommandTracer,
+    pub start: &'p std::path::Path,
+    pub program: &'static str,
+}
+
+/// How a terminal action ended, from what its launch answered; `None` when it was never answered.
+pub(crate) fn terminal_ended(outcome: Option<Exchange>) -> Ended {
+    match outcome {
+        Some(Exchange::Success) => Ended::Succeeded,
+        Some(Exchange::Cancelled) | None => Ended::Cancelled,
+        Some(other) => Ended::Failed(other),
+    }
+}
+
+/// How a background action ended, from its exchange's outcome.
+pub(crate) fn background_ended(outcome: Exchange) -> Ended {
+    match outcome {
+        Exchange::Success => Ended::Succeeded,
+        Exchange::Cancelled => Ended::Cancelled,
+        other => Ended::Failed(other),
     }
 }
 
@@ -242,20 +322,14 @@ fn dispatch(
     context: Option<(String, Option<String>)>,
 ) -> Ended {
     let programs = NonInteractive(ports.programs);
-    let confirm = || {
-        if let Recheck::Restart(reason) = job.registry.recheck(ports.files, &job.source) {
-            return Err(Ended::Restart(reason));
-        }
-        selection::confirm(
-            ports.files,
-            &programs,
-            ports.tracer,
-            ports.start,
-            &job.captured,
-            ports.program,
-        )
-        .map_err(Ended::Refused)
+    let checks = ConfirmPorts {
+        files: ports.files,
+        programs: &programs,
+        tracer: ports.tracer,
+        start: ports.start,
+        program: ports.program,
     };
+    let confirm = || confirm(&checks, &job.registry, &job.source, &job.captured);
     if let Err(ended) = confirm() {
         return ended;
     }
@@ -287,15 +361,11 @@ fn dispatch(
             remove,
             request: std::mem::take(&mut job.request),
         };
-        return match work::hand_over(
+        return terminal_ended(work::hand_over(
             ready,
             |reply| Handoff::Terminal { launch, reply },
             ports.cancelled,
-        ) {
-            Some(Exchange::Success) => Ended::Succeeded,
-            Some(Exchange::Cancelled) | None => Ended::Cancelled,
-            Some(other) => Ended::Failed(other),
-        };
+        ));
     }
     let exchanged = programs::background(
         &programs,
@@ -305,15 +375,11 @@ fn dispatch(
         context,
         ports.cancelled,
     );
-    match exchanged.outcome {
-        Exchange::Success => Ended::Succeeded,
-        Exchange::Cancelled => Ended::Cancelled,
-        other => Ended::Failed(other),
-    }
+    background_ended(exchanged.outcome)
 }
 
 /// The request an action's program reads: the captured context, marked as a call of the action `action`.
-fn request_json(context: &selection::Context, action: &str) -> Value {
+pub(crate) fn request_json(context: &selection::Context, action: &str) -> Value {
     let mut request = context.to_json();
     request["kind"] = json!("action");
     request["id"] = json!(action);
@@ -328,12 +394,10 @@ pub(super) fn finish(report: Report, session: &mut Session<'_>) {
         title,
         ended,
     } = report;
-    let (severity, text) = match &ended {
-        Ended::Succeeded => (Severity::Information, format!("{} succeeded", safe(&title))),
-        Ended::Cancelled => (
-            Severity::Warning,
-            format!("{} was cancelled before it ended", safe(&title)),
-        ),
+    let text = ended.summary(&title);
+    let severity = match &ended {
+        Ended::Succeeded => Severity::Information,
+        Ended::Cancelled => Severity::Warning,
         failed => {
             let location = format!("Plugin {}: {}", safe(&plugin), safe(&title));
             history::record_notified(
@@ -345,10 +409,7 @@ pub(super) fn finish(report: Report, session: &mut Session<'_>) {
                     title: "plugin error",
                 },
             );
-            (
-                Severity::Error,
-                format!("{} failed: {}", safe(&title), failed.reason()),
-            )
+            Severity::Error
         }
     };
     notify(session, severity, &plugin, text);

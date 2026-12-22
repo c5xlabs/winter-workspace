@@ -13,10 +13,11 @@ use std::path::Path;
 
 use crate::checks::{self, CheckStatus, ProbeResult};
 use crate::config_load;
+use crate::dashboard::plugins::{report, resolve_plugins};
 use crate::diagnostics::{self, Diagnostics};
 use crate::extensions;
 use crate::ports::Ports;
-use crate::process::{Interrupts, ProcessEnv};
+use crate::process::{Homes, Interrupts, ProcessEnv};
 use crate::services::dispatch::DispatchPorts;
 use crate::services::host::ProviderHost;
 use crate::services::{self};
@@ -50,11 +51,13 @@ pub(crate) enum DoctorEnd {
 }
 
 /// Runs the doctor steps for the workspace found from `start`, sending each result to `sink`.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn run(
     ports: &Ports<'_>,
     host: &dyn ProviderHost,
     interrupts: &Interrupts,
     env: &ProcessEnv,
+    homes: &Homes,
     diagnostics: &mut Diagnostics<'_>,
     start: &Path,
     sink: &mut DoctorSink<'_>,
@@ -115,6 +118,10 @@ pub(crate) fn run(
     ))?;
     pass(borrowed::skills(ports.files, &workspace, &set, program))?;
     pass(borrowed::agents(ports.files, &workspace, &set, diagnostics))?;
+    pass(report::doctor(
+        &resolve_plugins(ports.files, homes, &workspace),
+        program,
+    ))?;
     Ok(summary)
 }
 
@@ -323,6 +330,10 @@ mod tests {
             &MemoryHost::default(),
             &Interrupts::new(),
             &ProcessEnv::from_vars([]),
+            &crate::process::Homes {
+                own: None,
+                user: |_| None,
+            },
             &mut diagnostics,
             Path::new("/ws"),
             &mut sink,

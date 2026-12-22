@@ -57,6 +57,7 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
         cx.host,
         cx.interrupts,
         cx.env,
+        cx.homes,
         &mut diagnostics,
         cx.cwd,
         &mut sink,

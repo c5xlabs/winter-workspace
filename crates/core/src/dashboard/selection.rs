@@ -525,7 +525,7 @@ pub fn capture(
     })
 }
 
-fn read_environment(
+pub(crate) fn read_environment(
     files: &dyn ReadFiles,
     programs: &dyn RunPrograms,
     tracer: &dyn CommandTracer,

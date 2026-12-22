@@ -18,7 +18,7 @@ const CATEGORIES: &[(&str, &[&str])] = &[
     ("Workspace management", &["repo", "standalone", "prune"]),
     (
         "Inspection and diagnostics",
-        &["inspect", "doctor", "lint", "context"],
+        &["inspect", "doctor", "lint", "plugin", "context"],
     ),
 ];
 

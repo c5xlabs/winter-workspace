@@ -7,9 +7,10 @@ use std::fmt;
 pub const COMMANDS_DIR: &str = "crates/core/src/commands";
 
 /// The directories a command file may sit in below the commands directory.
-pub const GROUPS: [&str; 6] = [
+pub const GROUPS: [&str; 7] = [
     "env",
     "inspect",
+    "plugin",
     "provision",
     "repo",
     "service",
