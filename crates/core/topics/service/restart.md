@@ -7,7 +7,7 @@ title: Restart services
 pattern is required.
 
 It computes no variables of a scope, so no runtime value is loaded again unless the service provider runs
-`winter env SCOPE --resolve` itself. It does not check that a restarted service is ready.
+`env export SCOPE --resolve` itself. It does not check that a restarted service is ready.
 
 ## Patterns
 

@@ -119,9 +119,10 @@ warning, unlike Docker's.
 
 ### Processes
 
-Every start of a process, in every scope, unlike tmux, first runs `winter env <scope> --resolve` in its shell, then
-exports its `[service.env]`, then runs its `cmd`. So `winter` must be on the `PATH` that `service up` runs with: the
-daemon inherits it.
+Every start of a process, in every scope, unlike tmux, first runs `env export <scope> --resolve` in its shell, then
+exports its `[service.env]`, then runs its `cmd`. The line names the `winter-workspace` executable that ran `service up`
+by its absolute path, so it needs nothing on `PATH`; that executable must stay in place while
+the services run.
 
 `depends_on` starts a service once each service it names is healthy, or started when that one has no probe, and a
 partial `up` starts the services it names with every service they depend on. A `[service.restart]` table alone sets the
@@ -214,7 +215,8 @@ layout hook that makes it: `layout_hook` for the feature scope and `workspace_la
 Without one, `up` tears the session down again and exits 1.
 
 A service's launch line runs in its pane's shell. For a feature scope, and for a workspace service with a
-`[service.env]`, it first runs `winter env <scope> --resolve`, so `winter` must be on the pane's login-shell `PATH`.
+`[service.env]`, it first runs `env export <scope> --resolve` of the `winter-workspace` executable that ran `service up`,
+named by its absolute path, so the pane's login shell must be able to run that executable.
 
 ### Logs
 
@@ -247,8 +249,8 @@ each tree with `pgrep -P` and `kill`, then remove the session with `tmux -L wint
 
 ### Prerequisites
 
-The doctor checks of the tmux provider fail when `tmux` is not on `PATH` (`tmux -V`), when `winter` is not on a login
-shell's `PATH` (`$SHELL -l -c 'command -v winter'`), and when process inspection is missing (Linux, `pgrep`, and `ps`).
+The doctor checks of the tmux provider fail when `tmux` is not on `PATH` (`tmux -V`), when a login shell cannot run the
+executable that panes load their scope with (`$SHELL -l -c '<executable> --version'`), and when process inspection is missing (Linux, `pgrep`, and `ps`).
 Every other check only warns. The server loads `~/.tmux.conf`, whose `base-index` and `pane-base-index` move the pane
 numbers a `target` names, so leave them at 0.
 

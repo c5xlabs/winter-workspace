@@ -14,6 +14,7 @@ use super::client::{
 use super::declarations::{self, Declarations};
 use super::processes::{OsProcessTable, ProcessTable};
 use crate::programs::{Call, Exit, Group, Program, Stdin};
+use crate::scope_env::quote;
 use crate::services::provider::{CheckStatus, DoctorCheck, Invocation};
 
 /// How long the pane login shell has to find `winter`.
@@ -358,11 +359,17 @@ fn login_shell(call: &Invocation<'_, '_>) -> DoctorCheck {
         .map(|(name, value)| (name.as_os_str(), value.as_os_str()))
         .collect();
     let remove: Vec<&OsStr> = remove.iter().map(OsString::as_os_str).collect();
+    // Panes run `<executable> env export <scope> --resolve`; running `--version` proves the same executable
+    // starts from the login shell without running the scope's lookups.
+    let probe = format!(
+        "{} --version",
+        quote(&call.host.executable().to_string_lossy())
+    );
     let args = [
         shell.as_os_str(),
         OsStr::new("-l"),
         OsStr::new("-c"),
-        OsStr::new("command -v winter"),
+        OsStr::new(&probe),
     ];
     let outcome = call.programs.run(&Call {
         program: Program::Argv,
@@ -383,23 +390,26 @@ fn login_shell(call: &Invocation<'_, '_>) -> DoctorCheck {
             );
         }
         Ok(finished) => format!(
-            "`{} -l -c 'command -v winter'` ended with exit {}",
+            "`{} -l -c {}` ended with exit {}",
             Path::new(&shell).display(),
+            quote(&probe),
             finished.exit.number()
         ),
         Err(error) => format!(
-            "`{} -l -c 'command -v winter'` could not be run: {error}",
-            Path::new(&shell).display()
+            "`{} -l -c {}` could not be run: {error}",
+            Path::new(&shell).display(),
+            quote(&probe)
         ),
     };
     check(
         NAME,
         CheckStatus::Fail,
         Some(format!(
-            "{why}: panes cannot run `winter env <scope> --resolve`, so services start without their scope"
+            "{why}: panes cannot run `{} env export <scope> --resolve`, so services start without their scope",
+            call.host.executable().display()
         )),
         Some(
-            "put the directory holding winter on PATH in the login profile; Winter does not supply it"
+            "make that executable runnable from the login shell, or run `service up` with a Workspace executable it can run"
                 .to_owned(),
         ),
     )
@@ -673,7 +683,7 @@ mod tests {
             .answering("-L winter list-sessions", done(rows))
             .answering("-L default list-sessions", no_server())
             .answering("show-environment", done("PATH=/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin\nHOME=/home/u\nLC_ALL=C\nPWD=/x\n"))
-            .answering("command -v winter", done("/usr/local/bin/winter\n"))
+            .answering("winter-workspace --version", done("winter-workspace 9.9.9\n"))
             .answering("etimes=", done("  42\n"))
     }
 
@@ -1014,13 +1024,21 @@ mod tests {
         let checks = World::new().run(&programs);
         let check = find(&checks, NAMES[6]);
         assert_eq!(check.status, CheckStatus::Pass);
-        assert_eq!(message(check), "/usr/local/bin/winter");
+        assert_eq!(message(check), "winter-workspace 9.9.9");
         let started = programs.started.lock().expect("started");
         let call = started
             .iter()
-            .find(|call| call.line().contains("command -v winter"))
+            .find(|call| call.line().contains(" --version"))
             .expect("the shell ran");
-        assert_eq!(call.args, ["/bin/zsh", "-l", "-c", "command -v winter"]);
+        assert_eq!(
+            call.args,
+            [
+                "/bin/zsh",
+                "-l",
+                "-c",
+                "/opt/winter/bin/winter-workspace --version"
+            ]
+        );
         assert_eq!(call.cwd, Path::new("/ws"));
         assert_eq!(call.stdin, Stdin::Null);
         assert_eq!(call.timeout, Some(Duration::from_secs(10)));
@@ -1040,21 +1058,24 @@ mod tests {
         assert!(
             programs
                 .lines()
-                .contains(&"/bin/sh -l -c command -v winter".to_owned())
+                .contains(&"/bin/sh -l -c /opt/winter/bin/winter-workspace --version".to_owned())
         );
     }
 
     #[test]
-    fn login_shell_fails_saying_winter_does_not_supply_it() {
-        let programs = healthy("").answering("command -v winter", ended(1, ""));
+    fn login_shell_fails_naming_the_command_panes_run() {
+        let programs = healthy("").answering("winter-workspace --version", ended(1, ""));
         let checks = World::new().run(&programs);
         let check = find(&checks, NAMES[6]);
         assert_eq!(check.status, CheckStatus::Fail);
-        assert!(message(check).contains("winter env <scope> --resolve"));
         assert!(
-            remediation(check).contains("Winter does not supply it")
-                || remediation(check).contains("winter does not supply it")
+            message(check)
+                .contains("/opt/winter/bin/winter-workspace env export <scope> --resolve"),
+            "{}",
+            message(check)
         );
+        assert!(!message(check).contains("winter env"));
+        assert!(remediation(check).contains("login shell"));
     }
 
     // Check 8.
@@ -1144,7 +1165,10 @@ mod tests {
         assert!(calls[1].starts_with("tmux -L winter list-sessions"));
         assert!(calls[2].starts_with("tmux -L default list-sessions"));
         assert_eq!(calls[3], "tmux -L winter show-environment -g");
-        assert_eq!(calls[4], "/bin/zsh -l -c command -v winter");
+        assert_eq!(
+            calls[4],
+            "/bin/zsh -l -c /opt/winter/bin/winter-workspace --version"
+        );
         assert!(calls[5].starts_with("pgrep -P "));
         assert!(calls[6].starts_with("ps -o etimes= -p "));
         assert!(calls[7].starts_with("tmux -L winter list-sessions"));

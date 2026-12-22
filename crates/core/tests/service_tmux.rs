@@ -255,7 +255,8 @@ fn up_of_an_environment_launches_in_its_scope_and_leaves_nothing_but_logs() {
         .collect();
     assert_eq!(sent.len(), 1);
     assert!(
-        sent[0].args[6].contains("winter env alpha --resolve"),
+        sent[0].args[6].contains(" env export alpha --resolve")
+            && !sent[0].args[6].contains("winter env"),
         "{:?}",
         sent[0].args
     );

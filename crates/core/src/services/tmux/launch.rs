@@ -15,9 +15,10 @@ use crate::services::provider::{Invocation, ProviderFailure, helper_call};
 /// The program name the shell of a source runs under, which its script reads its arguments after.
 const SOURCE_NAME: &str = "winter-service-tmux-env";
 
-/// The script of the scope source: the scope's variables evaluated in the shell, whose environment is printed.
-const SCOPE_SCRIPT: &str =
-    "set -eu; scope_output=$(winter env \"$1\" ${2:+\"$2\"}) || exit $?; eval \"$scope_output\"; ";
+/// The script of the scope source: the scope's variables, from `env export` of the Workspace executable named
+/// by its first argument, evaluated in the shell, whose environment is printed.
+const SCOPE_SCRIPT: &str = "set -eu; scope_output=$(\"$1\" env export \"$2\" ${3:+\"$3\"}) || exit $?; \
+     eval \"$scope_output\"; ";
 
 /// The script of the env-file source: the file sourced with every assignment exported.
 const ENV_FILE_SCRIPT: &str =
@@ -70,7 +71,11 @@ pub fn scope_environment(
                 return Ok(Vec::new());
             }
             let what = format!("evaluate the environment of scope {scope}");
-            let arguments = [OsStr::new(scope), OsStr::new("--resolve")];
+            let arguments = [
+                call.host.executable().as_os_str(),
+                OsStr::new(scope),
+                OsStr::new("--resolve"),
+            ];
             let source = Source {
                 script: SCOPE_SCRIPT,
                 arguments: &arguments,
@@ -198,7 +203,8 @@ pub fn launch_line(
     let mut line = format!("cd {}", quote_path(&directory));
     if sources(scope, service) {
         line.push_str(&format!(
-            " && __winter_env=\"$(winter env {} --resolve)\" && eval \"$__winter_env\"",
+            " && __winter_env=\"$({} env export {} --resolve)\" && eval \"$__winter_env\"",
+            quote_path(executable),
             quote(scope)
         ));
         if let Some(env_file) = &decls.env_file {
@@ -659,7 +665,12 @@ mod tests {
         );
         assert_eq!(
             started.args[3..],
-            ["winter-service-tmux-env", "alpha", "--resolve"]
+            [
+                "winter-service-tmux-env",
+                "/opt/winter/bin/winter-workspace",
+                "alpha",
+                "--resolve"
+            ]
         );
         assert_eq!(started.cwd, Path::new("/ws/alpha"));
         assert_eq!(started.stdin, Stdin::Null);
@@ -990,7 +1001,7 @@ mod tests {
 
         let expected = concat!(
             "cd /ws/alpha/api",
-            " && __winter_env=\"$(winter env alpha --resolve)\" && eval \"$__winter_env\"",
+            " && __winter_env=\"$(/opt/winter/bin/winter-workspace env export alpha --resolve)\" && eval \"$__winter_env\"",
             " && set -a && . /ws/alpha/.env && set +a",
             " && export URL=http://\"${HOST}\":80",
             " && export EMPTY=''",
@@ -1077,7 +1088,7 @@ mod tests {
         let line = &lines[0].line;
         assert!(line.starts_with("cd /ws && echo '=== api ==='"), "{line}");
         assert!(
-            !line.contains("winter env") && !line.contains(".env"),
+            !line.contains("env export") && !line.contains(".env"),
             "{line}"
         );
     }

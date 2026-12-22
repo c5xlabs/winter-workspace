@@ -24,6 +24,8 @@ pub(crate) struct RenderInput<'a> {
     pub environment: &'a [(OsString, OsString)],
     /// The `up` call's budget, which bounds how long a probe may keep failing.
     pub budget: Duration,
+    /// The Workspace executable running the call, which each process runs to load its scope's variables.
+    pub executable: &'a Path,
 }
 
 /// Why a project file could not be rendered.
@@ -56,7 +58,7 @@ fn process(input: &RenderInput<'_>, service: &PcService) -> Result<Value, Render
     let mut object = Map::new();
     object.insert(
         "command".to_owned(),
-        launch_line(&input.scope.name, service).into(),
+        launch_line(input.executable, &input.scope.name, service).into(),
     );
     object.insert(
         "working_dir".to_owned(),
@@ -106,11 +108,13 @@ fn text(path: &Path) -> Value {
 }
 
 /// The shell line a process runs: the scope's values looked up afresh, the service's own variables exported
-/// with `$` left live, then its command. It holds no resolved value.
-fn launch_line(scope: &str, service: &PcService) -> String {
+/// with `$` left live, then its command. It holds no resolved value. The scope's values come from `env export`
+/// of `executable`, the Workspace version that renders the file.
+fn launch_line(executable: &Path, scope: &str, service: &PcService) -> String {
     let mut parts = vec![
         format!(
-            "__winter_env=\"$(winter env {} --resolve)\" || exit 1",
+            "__winter_env=\"$({} env export {} --resolve)\" || exit 1",
+            quote(&executable.to_string_lossy()),
             quote(scope)
         ),
         "eval \"$__winter_env\"".to_owned(),
@@ -352,6 +356,8 @@ mod tests {
     use super::*;
     use crate::services::process_compose::declarations::RestartPolicy;
 
+    const EXE: &str = "/srv/winter-workspace";
+
     fn service(name: &str) -> PcService {
         PcService {
             name: name.to_owned(),
@@ -400,6 +406,7 @@ mod tests {
             enabled: &enabled,
             environment: &environment,
             budget,
+            executable: Path::new(EXE),
         })
     }
 
@@ -449,7 +456,7 @@ mod tests {
         let environment = [("PORT", "5432")];
         let launch = |cmd: &str| {
             format!(
-                "__winter_env=\"$(winter env alpha --resolve)\" || exit 1; eval \"$__winter_env\"; {cmd}"
+                "__winter_env=\"$(/srv/winter-workspace env export alpha --resolve)\" || exit 1; eval \"$__winter_env\"; {cmd}"
             )
         };
         assert_eq!(
@@ -499,6 +506,7 @@ mod tests {
             enabled: &BTreeSet::new(),
             environment: &[],
             budget: Duration::from_secs(1),
+            executable: Path::new(EXE),
         })
         .expect("renders");
         assert_eq!(file["processes"]["tool"]["working_dir"], "/ws/tools/x");
@@ -506,7 +514,7 @@ mod tests {
             file["processes"]["tool"]["command"]
                 .as_str()
                 .expect("command")
-                .contains("winter env workspace --resolve")
+                .contains("/srv/winter-workspace env export workspace --resolve")
         );
     }
 
@@ -517,10 +525,14 @@ mod tests {
             ("A".to_owned(), "1".to_owned()),
             ("B".to_owned(), "x\\y\"z`w $X".to_owned()),
         ];
-        let line = launch_line("my scope", &api);
+        let line = launch_line(
+            Path::new("/srv/my build/winter-workspace"),
+            "my scope",
+            &api,
+        );
         assert_eq!(
             line,
-            "__winter_env=\"$(winter env 'my scope' --resolve)\" || exit 1; \
+            "__winter_env=\"$('/srv/my build/winter-workspace' env export 'my scope' --resolve)\" || exit 1; \
              eval \"$__winter_env\"; export A=\"1\"; export B=\"x\\\\y\\\"z\\`w $X\"; run"
         );
         assert_eq!(quote("my scope"), "'my scope'");
