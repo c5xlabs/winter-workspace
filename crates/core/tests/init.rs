@@ -101,6 +101,26 @@ fn an_existing_context_file_is_imported_from_the_placed_block_unless_already_imp
 }
 
 #[test]
+fn a_local_opt_out_already_there_keeps_the_import_out() {
+    let tree = TempTree::new().unwrap();
+    let root = tree.workspace_dir();
+    fs::write(root.join("AGENTS.winter.md"), "context\n").unwrap();
+    fs::create_dir(root.join(".winter")).unwrap();
+    fs::write(
+        root.join(".winter/config.local.toml"),
+        "import_agents_winter = false\n",
+    )
+    .unwrap();
+
+    let ended = InProcess::new(&["init"]).cwd(&root).run();
+
+    assert_eq!(ended.termination.exit_code(), 0);
+    let agents = fs::read_to_string(root.join("AGENTS.md")).unwrap();
+    assert!(agents.contains("winter-workspace/safety"), "{agents}");
+    assert!(!agents.contains("@AGENTS.winter.md"), "{agents}");
+}
+
+#[test]
 fn an_agents_file_that_cannot_take_the_block_is_a_warned_conflict() {
     let malformed: &[u8] =
         b"<!-- >>> winter-workspace/safety (managed by winter) -->\nunterminated\n";
