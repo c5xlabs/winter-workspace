@@ -155,6 +155,31 @@ mod tests {
     use std::sync::Mutex;
     use std::time::Duration;
 
+    #[test]
+    fn dashboard_topic_limits_match_background() {
+        let topic = crate::topics::find("dashboard").unwrap().text;
+        let table = topic
+            .split_once("| Program | Deadline | Request | Reply or output |")
+            .unwrap()
+            .1;
+        let rows: Vec<_> = table
+            .lines()
+            .skip(2)
+            .take_while(|line| line.starts_with('|'))
+            .collect();
+        let bounded = "10 seconds from spawn | At most 1 MiB | At most 1 MiB stdout";
+        assert_eq!(BACKGROUND.deadline, Duration::from_secs(10));
+        assert_eq!(BACKGROUND.request, 1 << 20);
+        assert_eq!(BACKGROUND.reply, 1 << 20);
+        assert_eq!(BACKGROUND.grace, Duration::from_millis(500));
+        assert_eq!(rows, [
+            format!("| Background action | {bounded} |"),
+            format!("| Observation batch | {bounded} |"),
+            "| Terminal action | No deadline | No dashboard size bound; on fd 3 | No dashboard size bound; terminal output |".to_owned(),
+        ]);
+        assert!(topic.contains("SIGKILL after 500 ms"));
+    }
+
     struct Recorder<'a> {
         original: Call<'a>,
         methods: Mutex<Vec<&'static str>>,
