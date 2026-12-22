@@ -34,9 +34,9 @@ environment and writes to the process stdout. The test module of `http.rs` follo
 `main` installs the interrupt handler first, then the panic hook, then snapshots the arguments, working directory, and
 environment. It reads `WINTER_INVOKED_AS` once, for the name printed commands go by, and removes it from the snapshot,
 so no child process inherits it: hooks, probes, providers, and the process-compose launch all build their environment
-from the snapshot. The process environment itself keeps it; nothing reads it there. It reads the local UTC offset while the process still has one thread. It builds `Homes`, detects a
-controlling terminal by whether `/dev/tty` opens, builds the tracer from the snapshot, and supplies the HTTP, terminal,
-and panic-hold adapters through the `Invocation`.
+from the snapshot. The process environment itself keeps it; nothing reads it there. It reads the local UTC offset while
+the process still has one thread. It builds `Homes`, detects a controlling terminal by whether `/dev/tty` opens, builds
+the tracer from the snapshot, and supplies the HTTP, terminal, and panic-hold adapters through the `Invocation`.
 
 `conclude` calls `run` inside an unwind catch, flushes stdout, writes the ending's diagnostic to stderr (with the
 backtrace of an internal failure), has the tracer end its span, and answers the exit code. A panic on `conclude`'s
