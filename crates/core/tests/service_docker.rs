@@ -776,9 +776,9 @@ fn an_environment_with_uppercase_letters_beside_its_lowercase_twin_has_no_docker
 
         assert_provider_failure(&ended, 1);
         assert!(
-            ended
-                .stderr
-                .contains("environment \"Alpha\" has uppercase letters"),
+            ended.stderr.contains(
+                "environment \"Alpha\": compose project winter-Alpha has uppercase letters"
+            ),
             "{args:?}: {}",
             ended.stderr
         );
@@ -808,9 +808,9 @@ fn destroying_an_environment_with_uppercase_letters_warns_of_the_refused_stop_an
     destroyed.assert_succeeded("destroy");
     assert!(
         destroyed.stderr.contains("stopping services —")
-            && destroyed
-                .stderr
-                .contains("environment \"Alpha\" has uppercase letters"),
+            && destroyed.stderr.contains(
+                "environment \"Alpha\": compose project winter-Alpha has uppercase letters"
+            ),
         "{}",
         destroyed.stderr
     );

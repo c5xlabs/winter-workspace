@@ -104,13 +104,13 @@ pub(crate) struct ComposeScope {
 pub(crate) enum Precondition {
     #[error("the scope declares no service and has no compose file")]
     Empty,
-    /// Compose lowercases a project name, so the project would be another environment's, which the
-    /// ownership check, keyed on the name as written, would not have looked at.
+    /// Compose lowercases a project name, so the project would be another one, which the ownership check,
+    /// keyed on the name as written, would not have looked at.
     #[error(
-        "environment {scope:?} has uppercase letters, and a docker compose project name cannot; compose would \
-         act on the project of the environment named in lowercase, so winter runs no docker command for it"
+        "environment {scope:?}: compose project {project} has uppercase letters, and a docker compose project \
+         name cannot; compose would act on the project named in lowercase, so winter runs no docker command for it"
     )]
-    UppercaseScope { scope: String },
+    UppercaseProject { scope: String, project: String },
     #[error("no compose project prefix: `project_prefix` is unset and the service prefix is empty")]
     NoPrefix,
     #[error("the scope declares services and has no compose file")]
@@ -132,13 +132,14 @@ pub(crate) fn compose_scope(
     if config.services(kind).is_empty() && file.is_none() {
         return Err(Precondition::Empty);
     }
-    if scope.chars().any(char::is_uppercase) {
-        let scope = scope.to_owned();
-        return Err(Precondition::UppercaseScope { scope });
-    }
     let prefix = config.project_prefix.as_deref().unwrap_or(service_prefix);
     if prefix.is_empty() {
         return Err(Precondition::NoPrefix);
+    }
+    let project = format!("{prefix}-{scope}");
+    if project.chars().any(char::is_uppercase) {
+        let scope = scope.to_owned();
+        return Err(Precondition::UppercaseProject { scope, project });
     }
     let Some(file) = file else {
         return Err(Precondition::NoComposeFile);
@@ -150,7 +151,7 @@ pub(crate) fn compose_scope(
     Ok(ComposeScope {
         scope: scope.to_owned(),
         kind,
-        project: format!("{prefix}-{scope}"),
+        project,
         file: file.to_owned(),
     })
 }
@@ -2484,10 +2485,23 @@ mod tests {
         let missing = "environment_compose_file = \"a/../gone.yml\"\n";
 
         assert_eq!(answer("", ""), Precondition::Empty);
-        let upper = compose_scope(&loaded(&declared), "", "Alpha", &host);
-        let scope = "Alpha".to_owned();
-        assert_eq!(upper, Err(Precondition::UppercaseScope { scope }));
         assert_eq!(answer(&declared, ""), Precondition::NoPrefix);
+        for (prefix, scope, project) in [
+            ("winter", "Alpha", "winter-Alpha"),
+            ("Winter", "alpha", "Winter-alpha"),
+        ] {
+            let upper = compose_scope(&loaded(&declared), prefix, scope, &host);
+            let (scope, project) = (scope.to_owned(), project.to_owned());
+            assert_eq!(
+                upper,
+                Err(Precondition::UppercaseProject { scope, project })
+            );
+        }
+        let config = loaded(&format!("project_prefix = \"App\"\n{declared}"));
+        assert!(matches!(
+            compose_scope(&config, "winter", "alpha", &host),
+            Err(Precondition::UppercaseProject { .. })
+        ));
         assert_eq!(answer(missing, ""), Precondition::NoPrefix);
         assert_eq!(answer(&declared, "winter"), Precondition::NoComposeFile);
         let path = PathBuf::from(format!("{DIRECTORY}/gone.yml"));
@@ -2689,7 +2703,7 @@ mod tests {
             assert_eq!(failed.exit, 1, "{index}");
             let said = format!("{} {}", failed.message, acted.err);
             assert!(
-                said.contains("\"Alpha\" has uppercase letters"),
+                said.contains("\"Alpha\": compose project winter-Alpha has uppercase letters"),
                 "{index}: {said}"
             );
             assert_eq!(acted.calls, [], "{index}");

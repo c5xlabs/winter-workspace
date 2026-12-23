@@ -238,6 +238,12 @@ fn a_name_that_differs_from_an_environment_only_in_case_is_refused_and_changes_n
     let again = init(&tree, "beta").events(0, "env create <env>");
     completed(&again, "beta", true);
     assert_eq!(kinds(&again, "api")[0], "exists");
+    // A twin registered by an earlier version leaves the exact name reconcilable.
+    let state = read(&tree, STATE).replace("beta = 1\n", "beta = 1\nBeta = 2\n");
+    fs::write(path(&tree, STATE), state).expect("the state");
+    let twinned = init(&tree, "beta").events(0, "env create <env>");
+    completed(&twinned, "beta", true);
+    assert_eq!(kinds(&twinned, "api")[0], "exists");
 }
 
 #[test]

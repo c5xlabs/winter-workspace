@@ -82,16 +82,18 @@ pub fn check(name: &str, reserved: &Reserved) -> Result<(), EnvNameError> {
 }
 
 /// Whether a new environment may take `name` beside the environments of `existing`: refused when one of them
-/// differs from `name` but folds alike. An environment of exactly `name` passes, so its creation reconciles it.
+/// differs from `name` but folds alike. A name `existing` holds exactly passes, whatever else folds like it, so
+/// creating it again reconciles it.
 pub fn check_distinct<'a>(
     name: &str,
     existing: impl IntoIterator<Item = &'a str>,
 ) -> Result<(), EnvNameError> {
+    let existing: Vec<&str> = existing.into_iter().collect();
+    if existing.contains(&name) {
+        return Ok(());
+    }
     let folded = fold(name);
-    match existing
-        .into_iter()
-        .find(|other| *other != name && fold(other) == folded)
-    {
+    match existing.into_iter().find(|other| fold(other) == folded) {
         Some(other) => Err(EnvNameError::CaseTwin {
             name: name.to_owned(),
             existing: other.to_owned(),
@@ -435,6 +437,9 @@ mod tests {
         }
         assert!(check_distinct("delta", existing).is_ok());
         assert!(check_distinct("Beta", ["Beta"]).is_ok());
+        for name in ["beta", "Beta"] {
+            assert!(check_distinct(name, ["beta", "Beta"]).is_ok(), "{name:?}");
+        }
     }
 
     #[test]

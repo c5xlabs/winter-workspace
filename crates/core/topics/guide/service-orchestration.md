@@ -35,6 +35,9 @@ is moved to the new name. Show the user both paths and move it.
 The keys of `config.toml`, all optional:
 
 - `project_prefix`: the prefix of the compose project names, in place of the workspace's service prefix.
+  A scope's compose project is `<prefix>-<scope>`. When it holds an uppercase letter, from the prefix or the
+  environment name, every docker action on that scope is refused and runs no docker command: compose would lowercase
+  the name and act on another project.
 - `environment_compose_file`: the compose file of every feature environment.
 - `workspace_compose_file`: the compose file of the `workspace` scope.
 - `[[service]]`: one table per declared service, with a `name` that is unique across both scopes and a `scope` of
