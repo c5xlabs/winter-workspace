@@ -259,9 +259,16 @@ pub struct ProcessInfo {
     pub pid: u32,
     pub restarts: u32,
     pub start_time: Option<String>,
+    /// The code the process ended with, `None` when the supervisor gives none.
+    pub exit_code: Option<i64>,
 }
 
 impl ProcessInfo {
+    /// Whether the process ended by itself with exit code 0, as a setup job does.
+    pub fn finished_cleanly(&self) -> bool {
+        self.status == "Completed" && self.exit_code == Some(0)
+    }
+
     /// Whether the supervisor reports the process as not running, and not to run unless started: status
     /// `Completed`, `Error`, `Skipped`, or `Disabled`.
     pub fn is_stopped(&self) -> bool {
@@ -296,6 +303,7 @@ impl ProcessInfo {
             start_time: text("process_start_time")
                 .filter(|time| !time.is_empty())
                 .map(str::to_owned),
+            exit_code: object.get("exit_code").and_then(Json::as_i64),
         })
     }
 }
@@ -1382,6 +1390,7 @@ mod tests {
                     pid: 4321,
                     restarts: 2,
                     start_time: Some("2026-01-02T03:04:05Z".to_owned()),
+                    exit_code: None,
                 },
                 ProcessInfo {
                     name: "job".to_owned(),
@@ -1391,6 +1400,7 @@ mod tests {
                     pid: 0,
                     restarts: 0,
                     start_time: None,
+                    exit_code: None,
                 },
             ]
         );

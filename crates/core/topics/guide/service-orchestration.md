@@ -36,8 +36,9 @@ The keys of `config.toml`, all optional:
 
 - `project_prefix`: the prefix of the compose project names, in place of the workspace's service prefix.
   A scope's compose project is `<prefix>-<scope>`. When it holds an uppercase letter, from the prefix or the
-  environment name, every docker action on that scope is refused and runs no docker command: compose would lowercase
-  the name and act on another project.
+  environment name, no docker command runs for that scope: compose would lowercase the name and act on another
+  project. `status` reports each selected service of the scope as `stopped`, since compose can hold no project of that
+  name, and every other docker action on the scope is refused.
 - `environment_compose_file`: the compose file of every feature environment.
 - `workspace_compose_file`: the compose file of the `workspace` scope.
 - `[[service]]`: one table per declared service, with a `name` that is unique across both scopes and a `scope` of
@@ -133,7 +134,11 @@ restart policy, even `policy = "no"`. Without one, `[service.startup]` with `ret
 failure, up to `retries` times, `retry_delay` seconds apart, for the whole life of the process, not only its start.
 
 A repeated `up` updates the running daemon: a process whose declaration is unchanged keeps running with its pid, a
-changed one restarts, and one no longer declared is stopped and removed.
+changed one restarts, and one no longer declared is stopped and removed. A process that has ended is launched again.
+
+Plain `service up` only launches the processes. `service up --wait` passes once every selected process is running and
+none is unhealthy; a process that ended with exit code 0, such as a setup job, passes while stopped, and one that ended
+with any other code fails the wait.
 
 ### Probes
 
@@ -216,6 +221,13 @@ runs.
 A new session has one pane, `0.0`, and the provider never splits it. A service whose `target` is any other pane needs a
 layout hook that makes it: `layout_hook` for the feature scope and `workspace_layout_hook` for the `workspace` scope.
 Without one, `up` tears the session down again and exits 1.
+
+A repeated `up` of a scope whose session runs, whole or of named services, launches each selected service whose pane is
+idle and leaves the running ones alone. It sends nothing to a service with an empty `cmd`, which only declares a pane to
+use by hand, names the selected services with no pane, and says the session is already running only when there was
+nothing to launch. Plain `up` only launches: a service that dies at once still leaves it at exit 0, and its notice says
+the services were launched, not started. `service up --wait` passes once every selected service is running and none is
+unhealthy; a service with an empty `cmd` passes while its pane is idle.
 
 A service's launch line runs in its pane's shell. For a feature scope, and for a workspace service with a
 `[service.env]`, it first runs `env export <scope> --resolve` of the `winter-workspace` executable that ran `service up`,

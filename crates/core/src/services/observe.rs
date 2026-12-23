@@ -49,7 +49,7 @@ pub enum Collected {
 pub enum ReadyRule {
     /// Its health is not `unhealthy`.
     Health,
-    /// Its health is not `unhealthy`, and its state is `running`.
+    /// Its health is not `unhealthy`, and its state is `running` unless it is not meant to keep running.
     RunningAndHealth,
 }
 
@@ -353,7 +353,9 @@ fn shortfall(
             short.unhealthy.push(shown());
         }
         if rule == ReadyRule::RunningAndHealth
-            && listed.iter().any(|status| status.state != State::Running)
+            && listed
+                .iter()
+                .any(|status| status.state != State::Running && !status.ends_by_design)
         {
             short.not_running.push(shown());
         }
@@ -543,6 +545,7 @@ mod tests {
                 .map(|&name| ServiceStatus {
                     runtime_id: None,
                     name: name.to_owned(),
+                    ends_by_design: false,
                     state: State::Running,
                     health: Health::Unknown,
                     ports: Vec::new(),
@@ -1170,6 +1173,7 @@ mod tests {
         ServiceStatus {
             runtime_id: None,
             name: name.to_owned(),
+            ends_by_design: false,
             state,
             health,
             ports: Vec::new(),

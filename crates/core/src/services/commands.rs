@@ -131,7 +131,7 @@ fn waited(
         diagnostics,
         index,
         patterns,
-        ReadyRule::Health,
+        ReadyRule::RunningAndHealth,
         timeout,
     );
     ports.interrupts.release();
@@ -142,11 +142,10 @@ fn waited(
     match readiness {
         Ok(Readiness::Ready) => ServiceEnd::Success,
         Ok(Readiness::Interrupted) => ServiceEnd::Interrupted,
-        // `not_running` is empty under the health rule.
         Ok(Readiness::TimedOut {
             timeout,
             unhealthy,
-            not_running: _,
+            not_running,
             absent,
             failed_status,
         }) => {
@@ -157,6 +156,7 @@ fn waited(
                 quoted(patterns)
             );
             let short = [
+                ("not running", not_running.join(", ")),
                 ("unhealthy", unhealthy.join(", ")),
                 ("absent", absent.join(", ")),
                 ("status failed", failed.join(", ")),
@@ -552,6 +552,7 @@ mod tests {
         ServiceStatus {
             runtime_id: None,
             name: name.to_owned(),
+            ends_by_design: false,
             state: State::Unknown,
             health: Health::Unknown,
             ports: Vec::new(),
@@ -628,6 +629,15 @@ mod tests {
     fn alpha_api(health: Health) -> StatusDocument {
         let mut document = one_service("alpha");
         document.envs[0].services[0].health = health;
+        document.envs[0].services[0].state = State::Running;
+        document
+    }
+
+    /// The document of `alpha` listing `api` stopped with unknown health, by design or not.
+    fn alpha_api_stopped(ends_by_design: bool) -> StatusDocument {
+        let mut document = one_service("alpha");
+        document.envs[0].services[0].state = State::Stopped;
+        document.envs[0].services[0].ends_by_design = ends_by_design;
         document
     }
 
@@ -938,6 +948,37 @@ mod tests {
             "error: timed out after 1s waiting for 'alpha' to be ready; unhealthy: alpha/api; \
              absent: alpha/db\n"
         );
+    }
+
+    #[test]
+    fn a_wait_fails_naming_a_service_that_is_not_running_without_a_health_check() {
+        let (fixture, _) = running(starting(
+            vec![Ok(()), Ok(())],
+            vec![env_service("api")],
+            vec![Ok(alpha_api_stopped(false)), Ok(alpha_api_stopped(false))],
+        ));
+
+        let (end, err) = up(&fixture, &["alpha"], true, Duration::from_secs(1));
+
+        assert_eq!(end, ServiceEnd::Failed(1));
+        assert_eq!(
+            err,
+            "error: timed out after 1s waiting for 'alpha' to be ready; not running: alpha/api\n"
+        );
+    }
+
+    #[test]
+    fn a_wait_passes_a_stopped_service_that_is_not_meant_to_keep_running() {
+        let (fixture, _) = running(starting(
+            vec![Ok(()), Ok(())],
+            vec![env_service("api")],
+            vec![Ok(alpha_api_stopped(true))],
+        ));
+
+        let (end, err) = up(&fixture, &["alpha"], true, LONG);
+
+        assert_eq!(end, ServiceEnd::Success);
+        assert_eq!(err, "");
     }
 
     #[test]
@@ -1765,6 +1806,7 @@ mod tests {
                 services: vec![ServiceStatus {
                     runtime_id: None,
                     name: "api".to_owned(),
+                    ends_by_design: false,
                     state: State::Running,
                     health: Health::Healthy,
                     ports: vec![4021],

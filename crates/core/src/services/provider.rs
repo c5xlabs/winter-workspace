@@ -231,6 +231,10 @@ pub struct ServiceStatus {
     pub runtime_id: Option<String>,
     pub log_path: Option<String>,
     pub since: Option<String>,
+    /// Whether the service is not meant to keep running, so that a wait for running services passes it when
+    /// it is not running: a tmux pane with no command, or a process-compose process that ended with exit
+    /// code 0.
+    pub ends_by_design: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

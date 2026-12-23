@@ -757,7 +757,8 @@ fn a_down_of_two_services_stops_and_removes_each_and_takes_nothing_else_down() {
 }
 
 #[test]
-fn an_environment_with_uppercase_letters_beside_its_lowercase_twin_has_no_docker_call() {
+fn every_change_and_logs_of_an_environment_with_uppercase_letters_beside_its_lowercase_twin_refuse_with_no_docker_call()
+ {
     let fixture = fixture(API_AND_DB, true);
     fs::write(
         fixture.root.join(".winter/state.toml"),
@@ -770,7 +771,7 @@ fn an_environment_with_uppercase_letters_beside_its_lowercase_twin_has_no_docker
         &["service", "up", "Alpha"][..],
         &["service", "down", "Alpha"],
         &["service", "restart", "Alpha/api"],
-        &["service", "status", "--json", "Alpha"],
+        &["service", "logs", "Alpha/api"],
     ] {
         let ended = fixture.run(args);
 
@@ -789,6 +790,84 @@ fn an_environment_with_uppercase_letters_beside_its_lowercase_twin_has_no_docker
         );
         assert_eq!(fixture.args(), Vec::<Vec<String>>::new(), "{args:?}");
     }
+}
+
+#[test]
+fn status_of_an_environment_with_uppercase_letters_beside_its_lowercase_twin_lists_it_stopped_with_no_docker_call()
+ {
+    let fixture = fixture(API_AND_DB, true);
+    fs::write(
+        fixture.root.join(".winter/state.toml"),
+        "[env_index]\nbeta = 1\nBeta = 2\n",
+    )
+    .expect("the state");
+    fixture.runs("api", "beta-api-1");
+    fixture.holds(&[container("api", "beta-api-1", "")]);
+
+    let status = fixture.run(&["service", "status", "--json", "Beta"]);
+
+    status.assert_succeeded("status");
+    assert_eq!(
+        status.document("status"),
+        json!({"envs": [{
+            "env": "Beta", "session": null, "port_base": 4040,
+            "services": [stopped("api"), stopped("db")],
+        }]})
+    );
+    assert!(!status.stdout.contains("beta-api-1"), "{}", status.stdout);
+    assert_eq!(status.stderr, "");
+    assert_eq!(fixture.args(), Vec::<Vec<String>>::new());
+}
+
+#[test]
+fn status_of_an_environment_with_uppercase_letters_lists_its_services_stopped_by_any_pattern() {
+    let fixture = fixture(API_AND_DB, true);
+    fs::write(
+        fixture.root.join(".winter/state.toml"),
+        "[env_index]\nalpha = 1\nGamma = 2\n",
+    )
+    .expect("the state");
+    let gamma = |services: &[Value]| json!({"env": "Gamma", "session": null, "port_base": 4040, "services": services});
+
+    for (args, expected) in [
+        (
+            &["service", "status", "--json", "Gamma"][..],
+            gamma(&[stopped("api"), stopped("db")]),
+        ),
+        (
+            &["service", "status", "--json", "Gamma/api"],
+            gamma(&[stopped("api")]),
+        ),
+    ] {
+        let status = fixture.run(args);
+
+        status.assert_succeeded("status");
+        assert_eq!(
+            status.document("status"),
+            json!({"envs": [expected]}),
+            "{args:?}"
+        );
+        assert_eq!(status.stderr, "", "{args:?}");
+        assert_eq!(fixture.args(), Vec::<Vec<String>>::new(), "{args:?}");
+    }
+
+    let whole = fixture.run(&["service", "status", "--json"]);
+
+    whole.assert_succeeded("whole status");
+    let document = whole.document("whole status");
+    let envs = document["envs"].as_array().expect("the environments");
+    assert!(
+        envs.contains(&gamma(&[stopped("api"), stopped("db")])),
+        "{document}"
+    );
+    assert!(
+        fixture
+            .args()
+            .iter()
+            .flatten()
+            .all(|word| !word.contains("Gamma")),
+        "only alpha reaches docker"
+    );
 }
 
 #[test]

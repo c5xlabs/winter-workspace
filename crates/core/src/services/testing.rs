@@ -612,6 +612,7 @@ pub(crate) fn listing(
                 .map(|&(name, state, health)| ServiceStatus {
                     runtime_id: None,
                     name: name.to_owned(),
+                    ends_by_design: false,
                     state,
                     health,
                     ports: Vec::new(),

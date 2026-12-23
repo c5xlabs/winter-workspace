@@ -19,7 +19,7 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
 
 fn args(command: clap::Command) -> clap::Command {
     command
-        .about("Start services in the matched scopes")
+        .about("Launch services in the matched scopes")
         .arg(
             Arg::new("patterns")
                 .value_name("PATTERNS")
@@ -32,7 +32,11 @@ fn args(command: clap::Command) -> clap::Command {
             Arg::new("wait")
                 .long("wait")
                 .action(ArgAction::SetTrue)
-                .help("Wait until every selected service is observed and none is unhealthy"),
+                .help(
+                    "Wait until every selected service is running and none is unhealthy; a tmux service \
+                     with an empty `cmd` and a process-compose process that ended with exit code 0 need \
+                     not be running",
+                ),
         )
         .arg(
             Arg::new("timeout")

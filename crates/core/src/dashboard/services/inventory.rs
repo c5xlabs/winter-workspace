@@ -152,6 +152,7 @@ mod tests {
             status: ServiceStatus {
                 runtime_id: None,
                 name: "api".into(),
+                ends_by_design: false,
                 state: State::Running,
                 health: Health::Unknown,
                 ports: Vec::new(),

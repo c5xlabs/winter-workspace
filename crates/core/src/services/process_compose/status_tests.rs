@@ -459,3 +459,34 @@ fn supervisor_states_and_health_map_independently() {
         }
     }
 }
+
+#[test]
+fn only_a_process_that_completed_with_exit_code_zero_ends_by_design() {
+    for (status, code, by_design) in [
+        ("Completed", "0", true),
+        ("Completed", "3", false),
+        ("Completed", "null", false),
+        ("Error", "0", false),
+        ("Running", "0", false),
+    ] {
+        let listing = format!(
+            r#"[{{"name":"api","status":"{status}","exit_code":{code},"is_ready":"Not Ready","has_ready_probe":true}}]"#
+        );
+        let document = run(
+            &host(true),
+            &Scripted::answering([ended(0, &listing, "")]),
+            DECLARATIONS,
+            target("alpha", Some("api")),
+            &env(None),
+        )
+        .expect("status");
+        let service = &document.envs[0].services[0];
+        assert_eq!(service.ends_by_design, by_design, "{status} {code}");
+        // A finished setup job is not unhealthy for having a probe that no longer answers.
+        assert_eq!(
+            service.health == Health::Unhealthy,
+            !by_design,
+            "{status} {code}"
+        );
+    }
+}

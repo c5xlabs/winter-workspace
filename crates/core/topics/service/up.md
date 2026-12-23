@@ -3,7 +3,9 @@ id: service/up
 title: Start services
 ---
 
-`%program% service up PATTERNS... [--wait] [--timeout SECONDS]` starts the services the patterns select.
+`%program% service up PATTERNS... [--wait] [--timeout SECONDS]` launches the services the patterns select. Plain `up`
+promises only that each launch was made: a service that dies right after its launch still exits 0. `--wait` confirms
+that the services are running.
 `service start` is the same command. No other option is accepted, so a flag of a backend is a usage error.
 
 ## Patterns
@@ -21,19 +23,23 @@ patterns are still started, but the command exits 1, naming `'workspace'`, and n
 
 Calls are made one at a time, and the first that fails ends the start it belongs to: one line on stderr names the
 failure, and one more names the calls not attempted, when there are any; an interrupted start writes no such line.
-What had started stays started. No provision
+What had started stays started. With tmux, `up` of a scope whose session runs launches the selected services that are
+stopped and leaves the running ones alone; it says the session is already running only when there was nothing to
+launch. No provision
 state is read: `up` does not require an earlier `provision`.
 
 ## Waiting
 
 `--wait` polls the status of the given patterns, not of the implicit workspace start, once every start succeeded. It
-passes only when every selected service is observed and none is unhealthy, so a service with no probe is not held. A
-passed wait does not say the workload is prepared. A provider's native startup gate, such as a compose healthcheck
+passes only when every selected service is running and none is unhealthy, with or without a probe. Two kinds of
+service are not meant to keep running and pass while stopped: a tmux service with an empty `cmd`, which only declares a
+pane to use by hand, and a process-compose process that ended with exit code 0, such as a setup job. One that ended with
+any other code fails the wait. A passed wait does not say the workload is prepared. A provider's native startup gate, such as a compose healthcheck
 dependency, is the provider's own and separate from `--wait`; neither grants nor implies the other's guarantee.
 
 `--timeout` is a number of seconds, `120.0` by default, that is not negative and not too large to hold. It is the time
 each start call is given and the time the wait is given. At least one poll always runs. A wait that times out writes one
-line naming the timeout, the patterns, the services that are unhealthy or absent, and the providers whose status failed.
+line naming the timeout, the patterns, the services that are not running, unhealthy, or absent, and the providers whose status failed.
 What a start call does with its time is the provider's own: `%program% context guide/service-orchestration` says,
 for each provider, what `--timeout` bounds and what it does not.
 
