@@ -253,6 +253,7 @@ fn send_all(
             return Ok(());
         }
         let pane = format!("{}.{}", service.target.window, service.target.pane);
+        line.arm(call.host);
         client.send(name, &pane, &line.line)?;
     }
     // A session made for a scope that declares no service launches nothing, and says so by saying nothing.
@@ -300,7 +301,7 @@ fn retry_startups(
     let mut failed: Vec<String> = Vec::new();
     for (service, line, pane, retries, delay) in candidates {
         if let Err(reason) = settle_service(
-            call, client, name, &table, service, &line.line, pane, retries, delay,
+            call, client, name, &table, service, line, pane, retries, delay,
         ) {
             failed.push(format!("{}: {reason}", service.name));
         }
@@ -322,7 +323,7 @@ fn settle_service(
     name: &SessionName,
     table: &dyn ProcessTable,
     service: &ServiceDecl,
-    line: &str,
+    line: &LaunchLine,
     pane: &Pane,
     retries: u32,
     delay: f64,
@@ -345,8 +346,9 @@ fn settle_service(
         let note = format!("retrying {} (attempt {attempt}/{retries})", service.name);
         diagnostics::notice(call.diagnostics.err, &note);
         let pane_at = format!("{}.{}", service.target.window, service.target.pane);
+        line.arm(call.host);
         client
-            .send(name, &pane_at, line)
+            .send(name, &pane_at, &line.line)
             .map_err(|failure| failure.message)?;
         call.host.sleep(Duration::from_secs_f64(delay));
         if up(table)? {
@@ -1790,6 +1792,7 @@ mod tests {
         let mut left: Vec<_> = left
             .iter()
             .map(|f| f.to_string_lossy().into_owned())
+            .filter(|name| !name.ends_with(".launched"))
             .collect();
         left.sort();
         assert_eq!(

@@ -50,7 +50,7 @@ impl Fixture {
              while [ -e \"$calls/$n\" ]; do n=$((n + 1)); done\n\
              printf '%s\\n' \"$@\" > \"$calls/$n\"\n\
              case \"$1\" in\n\
-             up) : > \"$6\" ;;\n\
+             up) : > \"$7\" ;;\n\
              -U) [ \"$5\" = list ] && printf '[]\\n' ;;\n\
              esac\n\
              exit 0\n",
@@ -170,6 +170,7 @@ fn launch_makes_the_directory_of_the_socket_private() {
             "up",
             "-D",
             "-t=false",
+            "--keep-project",
             "-U",
             "-u",
             text(&socket),

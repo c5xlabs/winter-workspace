@@ -155,6 +155,7 @@ fn relaunch(
                 for line in terminated.warnings() {
                     diagnostics::notice(call.diagnostics.err, &line);
                 }
+                launch.arm(call.host);
                 match client.send(&scope.name, &pane.target, &launch.line) {
                     Ok(()) => {
                         let note = format!(

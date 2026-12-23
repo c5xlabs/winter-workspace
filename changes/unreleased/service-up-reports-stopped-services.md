@@ -7,6 +7,8 @@ breaking: true
 with or without a health check; a tmux service with an empty `cmd` and a process-compose process that ended with exit
 code 0 still pass. With tmux, a repeated `service up` launches the services that are stopped instead of only saying
 that the session is already running, and plain `service up` says that it launched services, not that it started them.
+A tmux service still running its launch prelude, such as its env file, reads `unknown` until it reaches its `cmd`, and
+the process-compose daemon stays up after its last process ends, until `service down`.
 
 ## Upgrade
 

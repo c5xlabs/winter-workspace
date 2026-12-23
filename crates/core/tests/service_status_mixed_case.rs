@@ -199,6 +199,9 @@ fn a_mixed_case_environment_is_reported_by_every_provider_and_its_other_services
         "tmux-list-sessions",
         &format!("demo-Gamma\t{root}\tGamma\n"),
     );
+    // The stand-in tmux runs no launch line, so the pane shell's write of its pid on reaching `cmd` is made here.
+    let marker = fixture.root.join("Gamma/.winter/logs/web.launched");
+    fs::write(&marker, "101\n").expect("the launch marker");
     fixture.answer("pgrep", "9001\n");
     fixture.answer(
         "process-compose-process-list",
