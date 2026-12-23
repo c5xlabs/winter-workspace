@@ -6,6 +6,40 @@ note is in [changes/README.md](../../changes/README.md).
 
 An agent stops before the tag. Pushing a tag is the maintainer's act, and nothing here is run to publish.
 
+## Release branch
+
+Release from a branch of its own when `master` must take work that the release leaves out. Without one, prepare the
+candidates on `master` and skip this section. The checks and the release workflow run the same for either.
+
+1. **Cut.** Branch `release/X.Y.0` from the `master` commit that holds everything the release needs, and push it.
+   Prepare every candidate and the stable version there, as below, and push those commits to it directly: a merged pull
+   request gets new commit ids, and the pre-tag check counts only for the exact commit.
+2. **Fix.** Land a fix and its note on `master` first. Then copy it to a new branch off the release branch with `git -c
+   merge.directoryRenames=false cherry-pick -x <commit>`, and open a pull request to the release branch. The next cut
+   there picks up the note. Correct a note that is already cut on the release branch, not on `master`.
+3. **Bring back.** Once the stable release is verified, open a pull request to `master` from a new branch off `master`,
+   with one commit and no merge:
+   - take `changes/X.Y.0/` and `CHANGELOG.md` from the stable tag, with `git checkout vX.Y.0 -- changes/X.Y.0
+     CHANGELOG.md`;
+   - delete from `changes/unreleased/` each note that `changes/X.Y.0/` now holds, and leave the others pending;
+   - set the version to `X.Y.0` and refresh the lockfile as in [Prepare a candidate](#prepare-a-candidate);
+   - run `cargo dev notes check`, which fails on a note left in both places.
+
+`master` keeps its version until then, and cuts no notes for the next release before that commit lands. Its next version
+is the first candidate of the next release.
+
+If the stable release fails, prepare the version that replaces it on the same branch. Bring back from the tag that was
+verified in the end, with the `changes/` directory of every version cut on the branch.
+
+Two traps:
+
+- **Misfiled notes.** A commit that empties `changes/unreleased/`, as a cut does and a bring-back can, looks to Git like
+  a renamed directory. A merge, rebase or cherry-pick across it then puts new pending notes under `changes/X.Y.0/`, in
+  the wrong release. Git reports a conflict, but the notes check passes on the result. Use the option above for each of
+  them, a rebase of an open pull request included, and never merge the release branch into `master`.
+- **Deleted branch.** GitHub deletes the head branch of a merged pull request here. Never open one from the release
+  branch.
+
 ## Prepare a candidate
 
 Start from a clean checkout of the branch to release, with the [release tools](./development.md#third-party-notices)
