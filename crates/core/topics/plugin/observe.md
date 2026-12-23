@@ -27,7 +27,9 @@ Options:
 
 - `--request-only` prints each request, byte for byte, one per line, and runs nothing.
 - `--show-target` prints each target's value; otherwise only whether one was returned is shown, and in the `--json`
-  `reply` each item's `target` reads `true`, so the reply is the program's own bytes only with `--show-target`.
+  `reply` each item's `target` reads `true`, so the reply is the program's own bytes only with `--show-target`. A reply that is not one
+  `{"items": [...]}` object, such as one with a debug line around it, cannot be searched for targets and is null
+  unless `--show-target` is given.
 - `--json` prints one document: `observation`, `batches` (each with `request`, the raw `reply` or null, `subjects`,
   `error`, and `items` with `subject`, `result` of `spans`, `empty`, `error`, or `invalid`, and `spans`, `target`, or
   `reason`), and `oversized`. With `--request-only` it holds `requests` instead of `batches`.

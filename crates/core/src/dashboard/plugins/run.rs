@@ -555,25 +555,36 @@ pub(crate) fn item_text(subject: &Subject, outcome: &ItemOutcome, show_target: b
 pub(crate) fn reply_json(exchanged: Option<&Exchanged>, show_target: bool) -> Value {
     exchanged.map_or(Value::Null, |exchanged| {
         let raw = String::from_utf8_lossy(&exchanged.reply).into_owned();
-        if show_target {
+        if show_target || raw.trim().is_empty() {
             return Value::String(raw);
         }
-        Value::String(redacted(&raw).unwrap_or(raw))
+        redacted(&raw).map_or(Value::Null, Value::String)
     })
 }
 
-/// An observer reply with the value of each item's `target` replaced by `true`, or `None` when the reply holds no
-/// target to hide. A target is private to the plugin, so its value is printed only when asked.
+/// An observer reply with the value of each item's `target` replaced by `true`, or `None` when the reply is not
+/// one `{"items": [...]}` object, so that a target it may hold cannot be found and hidden. A target is private to
+/// the plugin, so its value is printed only when asked.
 fn redacted(raw: &str) -> Option<String> {
     let mut reply: Value = serde_json::from_str(raw).ok()?;
+    if !reply.is_object() || reply.as_object()?.len() != 1 {
+        return None;
+    }
+    let items = reply.get_mut("items")?.as_array_mut()?;
     let mut hid = false;
-    for item in reply.get_mut("items")?.as_array_mut()? {
+    for item in items.iter_mut() {
         if let Some(target) = item.get_mut("target") {
             *target = Value::Bool(true);
             hid = true;
         }
     }
-    hid.then(|| reply.to_string())
+    // The raw bytes are kept only when nothing in them can name a target; a repeated key, say, decodes to its
+    // last value and could hide an earlier one.
+    Some(if hid || raw.contains("target") {
+        reply.to_string()
+    } else {
+        raw.to_owned()
+    })
 }
 
 /// The request bytes as a JSON value; a request is always JSON this program encoded.

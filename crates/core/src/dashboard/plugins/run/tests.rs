@@ -175,3 +175,36 @@ fn an_error_with_an_empty_reason_reads_as_an_error_without_one() {
     let reported = ItemOutcome::Reported("down".to_owned());
     assert_eq!(item_text(&subject, &reported, false), "alpha: error: down");
 }
+
+#[test]
+fn a_reply_that_cannot_be_redacted_is_withheld_unless_the_target_is_asked_for() {
+    use crate::programs::Exchanged;
+    let reply = |text: &str| Exchanged {
+        reply: text.as_bytes().to_vec(),
+        ..Exchanged::ended(crate::programs::Outcome::Success)
+    };
+    let secret = r#"{"items":[{"ref":"r0","empty":true,"target":{"t":"SECRET"}}]}"#;
+    for raw in [
+        format!("debug\n{secret}"),
+        format!("{secret}\ntrailing"),
+        r#"[{"ref":"r0","target":{"t":"SECRET"}}]"#.to_owned(),
+    ] {
+        let exchanged = reply(&raw);
+        assert_eq!(reply_json(Some(&exchanged), false), Value::Null, "{raw}");
+        assert_eq!(
+            reply_json(Some(&exchanged), true),
+            Value::String(raw.clone())
+        );
+    }
+    let repeated = r#"{"items":[{"ref":"r0","target":{"t":"SECRET"}}],"items":[]}"#;
+    let shown = reply_json(Some(&reply(repeated)), false);
+    assert!(!shown.to_string().contains("SECRET"), "{shown}");
+    let exchanged = reply(secret);
+    let shown = reply_json(Some(&exchanged), false);
+    assert!(!shown.as_str().expect("a reply").contains("SECRET"));
+    let plain = r#"{"items":[{"ref":"r0","empty":true}]}"#;
+    assert_eq!(
+        reply_json(Some(&reply(plain)), false),
+        Value::String(plain.to_owned())
+    );
+}
