@@ -22,10 +22,12 @@ Options:
 
 - `--request-only` prints the request and runs nothing, not even a required observation; stderr notes that a run adds
   the observation's `target`.
-- `--show-target` prints the target's value; otherwise only whether one was returned is shown.
+- `--show-target` prints the target's value; otherwise only whether one was returned is shown, and in the observer's
+  `reply` each item's `target` reads `true`.
 - `--json` prints one document with `action`, `subject`, `mode`, `observation` (the observer's batch, or null),
   `target`, `request` (without its target), `sent`, the raw `reply` of a background program, `outcome`, `reason`,
   and `summary`.
 
-The command exits 0 when the action succeeded, 130 when an interrupt stopped it, and 1 otherwise. An interrupt sent to the
-command alone stops the program, whatever its mode.
+The command exits 0 when the action succeeded, 130 when an interrupt sent to the command stopped it, and 1 otherwise. An
+interrupt sent to the command alone stops the program, whatever its mode. Ctrl-C at the terminal during a `terminal`
+action reaches the program instead, as in the dashboard, and the command reports how the program ended.

@@ -66,6 +66,10 @@ fn a_required_observation_hands_its_target_to_the_action_without_showing_it() {
     let sent: Value =
         serde_json::from_slice(&f.received(&directory, "view").expect("ran")).expect("JSON");
     assert_eq!(sent["target"]["mr"], "secret");
+
+    let ended = f.run(&["plugin", "act", "gl/view", "alpha/web", "--json"]);
+    ended.assert_success("json");
+    assert!(!ended.stdout.contains("secret"), "{}", ended.stdout);
 }
 
 #[test]
@@ -143,4 +147,18 @@ fn an_interrupt_stops_a_background_action_program_and_ends_the_invocation_as_int
         "{:?}",
         ended.termination
     );
+}
+
+#[test]
+fn a_directory_that_is_not_a_listed_environment_is_refused_without_running() {
+    let (f, directory) = plugin(r#"{"items":[]}"#);
+    std::fs::create_dir_all(f.root.join("docs/api")).expect("a plain directory");
+    for subject in ["projects/api", "docs/api", "./api", "../api"] {
+        let refused = plugins::refusal(f.run(&["plugin", "act", "gl/open", subject]));
+        assert!(
+            refused.contains("is not an environment the dashboard lists"),
+            "{subject}: {refused}"
+        );
+    }
+    assert_eq!(f.received(&directory, "open"), None, "nothing ran");
 }

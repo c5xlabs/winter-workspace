@@ -26,7 +26,8 @@ object with an `items` array. A subject too large to send even alone is reported
 Options:
 
 - `--request-only` prints each request, byte for byte, one per line, and runs nothing.
-- `--show-target` prints each target's value; otherwise only whether one was returned is shown.
+- `--show-target` prints each target's value; otherwise only whether one was returned is shown, and in the `--json`
+  `reply` each item's `target` reads `true`, so the reply is the program's own bytes only with `--show-target`.
 - `--json` prints one document: `observation`, `batches` (each with `request`, the raw `reply` or null, `subjects`,
   `error`, and `items` with `subject`, `result` of `spans`, `empty`, `error`, or `invalid`, and `spans`, `target`, or
   `reason`), and `oversized`. With `--request-only` it holds `requests` instead of `batches`.

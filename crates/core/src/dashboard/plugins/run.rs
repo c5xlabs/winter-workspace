@@ -168,6 +168,51 @@ pub enum PluginRefusal {
     Selection { subject: String, refusal: Refusal },
     #[error("the request cannot name the workspace: {0}")]
     Workspace(Refusal),
+    #[error(
+        "{subject}: {environment} is not an environment the dashboard lists: an alias or a recorded environment whose directory holds a project worktree"
+    )]
+    NotEnvironment {
+        subject: String,
+        environment: String,
+    },
+    #[error("{subject}: the environments of the workspace cannot be read: {reason}")]
+    Environments { subject: String, reason: String },
+}
+
+/// Refuses each subject whose environment is not one the dashboard lists: an alias or a name of the state
+/// registry whose directory holds a project worktree, as its environment collection yields them.
+fn listed_environments(
+    workspace: &Loaded,
+    files: &dyn ReadFiles,
+    named: &[Named],
+) -> Result<(), PluginRefusal> {
+    let Some(first) = named.iter().find(|subject| subject.environment().is_some()) else {
+        return Ok(());
+    };
+    let registry =
+        crate::state_registry::read_in_order(files, &workspace.root).map_err(|error| {
+            PluginRefusal::Environments {
+                subject: first.to_string(),
+                reason: error.to_string(),
+            }
+        })?;
+    let listed: Vec<String> =
+        crate::environments::candidates(files, &workspace.root, &workspace.config, &registry)
+            .into_iter()
+            .filter(|candidate| !matches!(candidate.listed, Ok(false)))
+            .map(|candidate| candidate.name)
+            .collect();
+    for subject in named {
+        if let Some(environment) = subject.environment()
+            && !listed.iter().any(|name| name == environment)
+        {
+            return Err(PluginRefusal::NotEnvironment {
+                subject: subject.to_string(),
+                environment: environment.to_owned(),
+            });
+        }
+    }
+    Ok(())
 }
 
 /// The enabled source whose id is `plugin`, or the inventory's reason none is.
@@ -417,6 +462,7 @@ pub(crate) fn prepare_observe<'r>(
     for subject in &named {
         in_scope(subject, &observation.scopes, "observation", name)?;
     }
+    listed_environments(workspace, ports.files, &named)?;
     let environments = read_environments(ports, workspace, &named)?;
     let plan = observation_plan(workspace, &environments, plugin, observation, &named)?;
     Ok(Observe {
@@ -506,10 +552,28 @@ pub(crate) fn item_text(subject: &Subject, outcome: &ItemOutcome, show_target: b
 }
 
 /// The reply as text, or `None` when the program was not started or answered nothing usable.
-pub(crate) fn reply_json(exchanged: Option<&Exchanged>) -> Value {
+pub(crate) fn reply_json(exchanged: Option<&Exchanged>, show_target: bool) -> Value {
     exchanged.map_or(Value::Null, |exchanged| {
-        Value::String(String::from_utf8_lossy(&exchanged.reply).into_owned())
+        let raw = String::from_utf8_lossy(&exchanged.reply).into_owned();
+        if show_target {
+            return Value::String(raw);
+        }
+        Value::String(redacted(&raw).unwrap_or(raw))
     })
+}
+
+/// An observer reply with the value of each item's `target` replaced by `true`, or `None` when the reply holds no
+/// target to hide. A target is private to the plugin, so its value is printed only when asked.
+fn redacted(raw: &str) -> Option<String> {
+    let mut reply: Value = serde_json::from_str(raw).ok()?;
+    let mut hid = false;
+    for item in reply.get_mut("items")?.as_array_mut()? {
+        if let Some(target) = item.get_mut("target") {
+            *target = Value::Bool(true);
+            hid = true;
+        }
+    }
+    hid.then(|| reply.to_string())
 }
 
 /// The request bytes as a JSON value; a request is always JSON this program encoded.
@@ -564,6 +628,7 @@ pub(crate) fn prepare_act<'r>(
     });
     let subject = Named::parse(workspace, subject);
     in_scope(&subject, &action.scopes, "action", name)?;
+    listed_environments(workspace, ports.files, std::slice::from_ref(&subject))?;
     let captured = selection::capture(
         ports.files,
         &NonInteractive(ports.programs),
@@ -704,7 +769,22 @@ impl Act<'_> {
         run
     }
 
+    /// Hands the terminal to the program. The interrupt is taken over from before the terminal is opened until
+    /// after it is restored, so an interrupt sent to the command in between still leaves the terminal as it was.
     fn lend(
+        &self,
+        ports: &RunPorts<'_>,
+        terminal: &dyn OpenTerminal,
+        request: &[u8],
+        context: Option<(String, Option<String>)>,
+    ) -> Ended {
+        ports.interrupts.defer();
+        let ended = self.lend_held(ports, terminal, request, context);
+        ports.interrupts.release();
+        ended
+    }
+
+    fn lend_held(
         &self,
         ports: &RunPorts<'_>,
         terminal: &dyn OpenTerminal,
@@ -743,7 +823,6 @@ impl Act<'_> {
             .iter()
             .map(OsString::from)
             .collect();
-        ports.interrupts.defer();
         let outcome = programs::terminal(
             ports.programs,
             &argv,
@@ -753,7 +832,6 @@ impl Act<'_> {
             &loan,
             ports.interrupts,
         );
-        ports.interrupts.release();
         drop(loan);
         // Dropping the terminal restores it as it was before it was opened.
         drop(opened);
@@ -765,6 +843,8 @@ impl Act<'_> {
 pub(crate) fn needs_target() -> &'static str {
     NEEDS_TARGET
 }
+
+pub(crate) mod render;
 
 #[cfg(test)]
 mod tests;
