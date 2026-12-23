@@ -113,6 +113,9 @@ and earlier do not wait for another setup.
 - `winter workspace setup` now clones a standalone whose path lies below `.winter/ext/`, and `winter workspace repo add
   --standalone --path` refuses a reserved location, anywhere in `projects/` or `.winter` outside `.winter/ext/`, before it
   writes the configuration.
+- With tmux, two `service up` of one scope at once, or one right after the other, launch each service once: the second no
+  longer types the command into a pane that has not started it yet, which left services at `unknown` and failed `--wait`.
+  An `up` that waits for another says so, counts the wait against `--timeout` and stops on Ctrl-C.
 - The `init` and `guide/walkthrough` topics of `winter workspace context` tell you to run the commands as printed, instead
   of by the absolute path of a built binary.
 
@@ -120,4 +123,4 @@ and earlier do not wait for another setup.
 
 See [Installation](https://github.com/c5xlabs/winter-workspace#-installation).
 
-The first release: see its [commit history](https://github.com/c5xlabs/winter-workspace/commits/22545b2dc94ebff76421bd889429038023a4c9fe).
+The first release: see its [commit history](https://github.com/c5xlabs/winter-workspace/commits/03400090417bbe47173e783239a52c99eaddf122).
