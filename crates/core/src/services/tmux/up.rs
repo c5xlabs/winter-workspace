@@ -54,7 +54,6 @@ pub(super) fn up(
             .collect(),
     };
     let services = in_dependency_order(scope, services);
-    let whole = matches!(selected, Selected::Whole);
     match client.ownership(&name, scope)? {
         Ownership::Foreign { workspace } => Err(refusal(format!(
             "{scope}: session {} belongs to the workspace {workspace}; nothing was changed",
@@ -67,7 +66,6 @@ pub(super) fn up(
             name.as_str(),
             call.diagnostics.program
         ))),
-        Ownership::Owned if whole => already_running(call, &client, &name, declared),
         Ownership::Owned => partial(
             call,
             &client,
@@ -95,29 +93,9 @@ pub(super) fn up(
     }
 }
 
-/// The one notice of a whole `up` of a running session.
-fn already_running(
-    call: &mut Invocation<'_, '_>,
-    client: &TmuxClient<'_>,
-    name: &SessionName,
-    declared: &[ServiceDecl],
-) -> Result<(), ProviderFailure> {
-    let panes = client.panes(name)?;
-    let missing: Vec<&str> = declared
-        .iter()
-        .filter(|decl| pane_of(&panes, decl).is_none())
-        .map(|decl| decl.name.as_str())
-        .collect();
-    let mut note = format!("session {} is already running", name.as_str());
-    if !missing.is_empty() {
-        note.push_str(&format!("; no pane for {}", missing.join(", ")));
-    }
-    diagnostics::notice(call.diagnostics.err, &note);
-    Ok(())
-}
-
-/// `up` of the selected services into a session that is running: only a service with its pane and no child
-/// process there is launched.
+/// `up` of the selected services into a session that is running: only a service with a command, its pane,
+/// and no child process there is launched. With nothing to launch, the one notice says the session is already
+/// running; either way it names the selected services with no pane.
 fn partial(
     call: &mut Invocation<'_, '_>,
     client: &TmuxClient<'_>,
@@ -130,10 +108,16 @@ fn partial(
     let panes = client.panes(name)?;
     let table = OsProcessTable::new(call.programs, call.root);
     let mut launchable: Vec<&ServiceDecl> = Vec::new();
+    let mut missing: Vec<&str> = Vec::new();
     for service in services {
         let Some(pane) = pane_of(&panes, service) else {
+            missing.push(service.name.as_str());
             continue;
         };
+        // A pane with no command is only declared for use by hand.
+        if service.cmd.is_empty() {
+            continue;
+        }
         let children = table.children(pane.pid).map_err(|error| {
             refusal(format!(
                 "{scope}: service '{}': could not tell whether its pane is busy: {error}",
@@ -145,9 +129,20 @@ fn partial(
         }
     }
     if launchable.is_empty() {
-        let note = format!("nothing to start in session {}", name.as_str());
+        let mut note = format!("session {} is already running", name.as_str());
+        if !missing.is_empty() {
+            note.push_str(&format!("; no pane for {}", missing.join(", ")));
+        }
         diagnostics::notice(call.diagnostics.err, &note);
         return Ok(());
+    }
+    if !missing.is_empty() {
+        let note = format!(
+            "no pane for {} in session {}",
+            missing.join(", "),
+            name.as_str()
+        );
+        diagnostics::notice(call.diagnostics.err, &note);
     }
     let lines = lines_of(call, declarations, scope, &launchable, launch.env)?;
     send_all(
@@ -260,8 +255,11 @@ fn send_all(
         let pane = format!("{}.{}", service.target.window, service.target.pane);
         client.send(name, &pane, &line.line)?;
     }
-    let note = format!("started in session {}", name.as_str());
-    diagnostics::notice(call.diagnostics.err, &note);
+    // A session made for a scope that declares no service launches nothing, and says so by saying nothing.
+    if !services.is_empty() {
+        let note = format!("launched in session {}", name.as_str());
+        diagnostics::notice(call.diagnostics.err, &note);
+    }
     Ok(())
 }
 
@@ -1016,7 +1014,7 @@ mod tests {
         assert_eq!(started.answer, Ok(()));
         assert_eq!(
             started.err,
-            "waiting for dependency alpha/db\nstarted in session winter-alpha\n"
+            "waiting for dependency alpha/db\nlaunched in session winter-alpha\n"
         );
         let lines = programs.lines();
         let create = lines
@@ -1295,17 +1293,63 @@ mod tests {
     }
 
     #[test]
-    fn a_whole_up_of_a_running_session_is_one_notice_naming_the_missing_panes() {
-        let programs = serving(OWNED).overriding("list-panes", done("0.0 101\n0.1 102\n"));
+    fn a_whole_up_of_a_running_session_with_every_pane_busy_is_one_notice_naming_the_missing_panes()
+    {
+        let programs = serving(OWNED)
+            .overriding("list-panes", done("0.0 101\n0.1 102\n"))
+            .answering("pgrep -P 101", done("201\n"))
+            .answering("pgrep -P 102", done("202\n"));
+        for service in [None, Some("*")] {
+            let started = start(&programs, service);
+
+            assert_eq!(started.answer, Ok(()));
+            assert_eq!(
+                started.err,
+                "session winter-alpha is already running; no pane for web\n"
+            );
+        }
+        assert!(programs.sent().is_empty());
+    }
+
+    #[test]
+    fn a_whole_up_of_a_running_session_launches_each_idle_pane_and_names_the_missing_ones() {
+        let programs = serving(OWNED)
+            .overriding("list-panes", done("0.0 101\n0.1 102\n"))
+            .answering("pgrep -P 101", ended(1, ""))
+            .answering("pgrep -P 102", done("202\n"));
         let started = start(&programs, None);
 
         assert_eq!(started.answer, Ok(()));
-        assert_eq!(
-            started.err,
-            "session winter-alpha is already running; no pane for web\n"
+        let sent = programs.sent();
+        assert_eq!(sent.len(), 1, "{sent:?}");
+        assert!(sent[0].contains("=winter-alpha:0.0") && sent[0].contains("=== api ==="));
+        assert!(
+            started
+                .err
+                .starts_with("no pane for web in session winter-alpha\n")
+                && started.err.ends_with("launched in session winter-alpha\n"),
+            "{}",
+            started.err
         );
+    }
+
+    #[test]
+    fn a_repeated_up_sends_nothing_to_an_idle_pane_with_no_command() {
+        let config = [
+            service("api", "0.0", ""),
+            "[[service]]\nname = \"shell\"\ntarget = \"0.1\"\nscope = \"project\"\n".to_owned(),
+        ]
+        .concat();
+        let programs = serving(OWNED)
+            .overriding("list-panes", done("0.0 101\n0.1 102\n"))
+            .answering("pgrep -P 101", done("201\n"))
+            .answering("pgrep -P 102", ended(1, ""));
+        let started = start_with(host(), &programs, &config, "alpha", None);
+
+        assert_eq!(started.answer, Ok(()));
+        assert_eq!(started.err, "session winter-alpha is already running\n");
         assert!(programs.sent().is_empty());
-        assert!(!programs.ran("pgrep"));
+        assert!(!programs.ran("pgrep -P 102"));
     }
 
     #[test]
@@ -1324,7 +1368,7 @@ mod tests {
     }
 
     #[test]
-    fn a_partial_up_skips_a_service_without_its_pane_silently() {
+    fn a_partial_up_skips_a_service_without_its_pane_naming_it() {
         let programs = serving(OWNED)
             .overriding("list-panes", done("0.1 102\n"))
             .answering("pgrep -P 102", ended(1, ""));
@@ -1332,7 +1376,10 @@ mod tests {
 
         assert_eq!(started.answer, Ok(()));
         assert_eq!(programs.sent().len(), 1);
-        assert_eq!(started.err, "started in session winter-alpha\n");
+        assert_eq!(
+            started.err,
+            "no pane for api in session winter-alpha\nlaunched in session winter-alpha\n"
+        );
     }
 
     #[test]

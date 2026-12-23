@@ -170,6 +170,7 @@ fn observe(
         services.push(ServiceStatus {
             runtime_id: None,
             name: service.name.clone(),
+            ends_by_design: service.cmd.is_empty(),
             state,
             health,
             ports: ports(service, base),

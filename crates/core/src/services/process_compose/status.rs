@@ -122,6 +122,7 @@ fn service_status(
         _ => State::Stopped,
     };
     let health = match process {
+        Some(process) if process.finished_cleanly() => Health::Unknown,
         Some(process) if process.has_ready_probe && state == State::Stopped => Health::Unhealthy,
         Some(process) if process.is_ready == "Ready" => Health::Healthy,
         Some(process) if process.has_ready_probe => Health::Unhealthy,
@@ -137,6 +138,7 @@ fn service_status(
     ServiceStatus {
         runtime_id: None,
         name: name.to_owned(),
+        ends_by_design: process.is_some_and(ProcessInfo::finished_cleanly),
         state,
         health,
         ports: port

@@ -331,6 +331,7 @@ pub(super) fn read(
                     status: ServiceStatus {
                         runtime_id: None,
                         name: declaration.name.clone(),
+                        ends_by_design: false,
                         state: State::Unknown,
                         health: Health::Unknown,
                         ports: Vec::new(),

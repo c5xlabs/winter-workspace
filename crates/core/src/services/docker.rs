@@ -883,6 +883,7 @@ fn service_entries(
                     .clone()
                     .filter(|id| id.len() == 64 && id.bytes().all(|byte| byte.is_ascii_hexdigit())),
                 name: name.to_owned(),
+                ends_by_design: false,
                 state,
                 health,
                 ports: container.published.clone(),
@@ -903,6 +904,7 @@ fn absent(name: &str) -> ServiceStatus {
     ServiceStatus {
         runtime_id: None,
         name: name.to_owned(),
+        ends_by_design: false,
         state: State::Stopped,
         health: Health::Unknown,
         ports: Vec::new(),
@@ -1729,6 +1731,20 @@ impl ServiceProvider for Docker {
         let scope = target.scope.as_str();
         let compose = match compose_scope(config, call.service_prefix, scope, call.host) {
             Err(Precondition::Empty) => return Ok(status_document(scope, None, Vec::new())),
+            // Compose accepts no project of this name, so the scope can have no container; asking compose
+            // would answer for the project named in lowercase.
+            Err(Precondition::UppercaseProject { project, .. }) => {
+                let kind = ScopeKind::of(scope);
+                let services = service_entries(
+                    config.services(kind),
+                    &[],
+                    target.service.as_deref(),
+                    &project,
+                    call.diagnostics,
+                );
+                let port_base = integer_of(env, status_port_base(kind));
+                return Ok(status_document(scope, port_base, services));
+            }
             compose => compose.map_err(|precondition| failure(1, precondition.to_string()))?,
         };
         let base_name = status_port_base(compose.kind);
@@ -2682,18 +2698,10 @@ mod tests {
     #[test]
     fn every_action_on_an_environment_with_uppercase_letters_refuses_with_no_docker_call() {
         let config = two_services();
-        let env = || launch(&[("WINTER_PORT_BASE", "4020")]);
         let acted = [
             up(&config, "Alpha", None, Recording::exiting(0)),
             down(&config, "Alpha", None, Recording::exiting(0)),
             down(&config, "Alpha", Some("api"), Recording::exiting(0)),
-            act(
-                &config,
-                "Alpha",
-                None,
-                Recording::exiting(0),
-                |call, target| Docker::default().status(call, target, &env()).map(drop),
-            ),
             act(&config, "Alpha", None, Recording::exiting(0), |call, _| {
                 Docker::default().restart(call, &["Alpha/api".to_owned()])
             }),
@@ -3832,6 +3840,7 @@ mod tests {
         let expected = ServiceStatus {
             runtime_id: None,
             name: "api".to_owned(),
+            ends_by_design: false,
             state: State::Stopped,
             health: Health::Unknown,
             ports: Vec::new(),
@@ -3975,6 +3984,25 @@ mod tests {
     }
 
     #[test]
+    fn status_of_an_environment_with_uppercase_letters_lists_its_services_stopped_with_no_docker_call()
+     {
+        let env = [("WINTER_PORT_BASE", "4020")];
+        for (service, names) in [(None, vec!["api", "db"]), (Some("api"), vec!["api"])] {
+            // Its lowercase twin's containers are listed, and none of them may answer for it.
+            let status = status_of(&two_services(), "Alpha", service, &env, listed(PROJECT));
+            let document = status.answer.expect("a status document");
+            let only = &document.envs[0];
+            assert_eq!(only.env, "Alpha");
+            assert_eq!(only.port_base, Some(4020));
+            let stopped: Vec<ServiceStatus> = names.iter().map(|name| absent(name)).collect();
+            assert_eq!(only.services, stopped, "{service:?}");
+            assert_eq!(status.err, "", "{service:?}");
+            assert!(status.calls.is_empty(), "{service:?}");
+            assert!(status.checks.is_empty(), "{service:?}");
+        }
+    }
+
+    #[test]
     fn status_answers_each_replica_in_declaration_order_then_each_undeclared_service() {
         let status = status_of(&two_services(), "alpha", None, &[], listed(PROJECT));
         assert_eq!(status.names(), ["api", "api", "db", "cache"]);
@@ -3985,6 +4013,7 @@ mod tests {
         let first = ServiceStatus {
             runtime_id: None,
             name: "api".to_owned(),
+            ends_by_design: false,
             state: State::Running,
             health: Health::Healthy,
             ports: vec![4020],
