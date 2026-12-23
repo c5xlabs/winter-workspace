@@ -127,7 +127,7 @@ fn observe(
                     })?;
                     if children.is_empty() {
                         State::Stopped
-                    } else if in_prelude(call, &root, service, pane) {
+                    } else if in_prelude(call, &root, service) {
                         State::Unknown
                     } else {
                         State::Running
@@ -1047,16 +1047,17 @@ fn unknown_group(group: &str) -> LogPatternError {
     }
 }
 
-/// Whether the pane of `service` still runs the prelude of its launch line: its marker exists and does not hold
-/// the pane shell's pid. With no marker, as for a line sent by an earlier version, a busy pane counts as running.
-fn in_prelude(call: &Invocation<'_, '_>, root: &Path, service: &ServiceDecl, pane: &Pane) -> bool {
+/// Whether the pane of `service` still runs the prelude of its launch line: its marker, emptied before the line
+/// was sent, exists and is still empty. The line's shell need not be the pane's own, so what it wrote is not
+/// compared with the pane's pid. With no marker, as for a line sent by an earlier version, a busy pane counts as
+/// running.
+fn in_prelude(call: &Invocation<'_, '_>, root: &Path, service: &ServiceDecl) -> bool {
     if service.cmd.is_empty() {
         return false;
     }
-    match call.host.read(&launch_marker(root, &service.name)) {
-        Ok(held) => String::from_utf8_lossy(&held).trim() != pane.pid.to_string(),
-        Err(_) => false,
-    }
+    call.host
+        .read(&launch_marker(root, &service.name))
+        .is_ok_and(|held| held.trim_ascii().is_empty())
 }
 
 #[cfg(test)]
@@ -1759,7 +1760,8 @@ mod flow {
         let marker = Path::new("/ws/alpha/.winter/logs/api.launched");
         for (held, state) in [
             ("", State::Unknown),
-            ("999\n", State::Unknown),
+            ("\n", State::Unknown),
+            ("999\n", State::Running),
             ("101\n", State::Running),
         ] {
             let case = api("");
