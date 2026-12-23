@@ -28,6 +28,13 @@ stopped and leaves the running ones alone; it says the session is already runnin
 launch. Two of them for one scope take turns: the later one waits, saying so once, for at most `--timeout` seconds, and
 launches nothing the first did. No provision state is read: `up` does not require an earlier `provision`.
 
+With tmux, the command of a service is not typed into its pane: `up` writes the service's launch line to
+`.winter/logs/<service>.launch` of its scope, where it stays, and types a short line that runs it, so `cmd` has no
+length limit. That typed line names the scope's paths, and a pane takes at most 4000 bytes of it. The line of a service
+with an empty `cmd` is typed whole, as is any line when its launch file cannot be written, and the same limit holds. A service whose line is longer, as in a workspace of a very long path, is refused
+before anything is sent for its scope: `up` exits 1 and names the service and the length. `service restart` and a
+startup retry type the same line.
+
 ## Waiting
 
 `--wait` polls the status of the given patterns, not of the implicit workspace start, once every start succeeded. It

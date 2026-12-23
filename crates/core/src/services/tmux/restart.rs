@@ -155,9 +155,14 @@ fn relaunch(
                 for line in terminated.warnings() {
                     diagnostics::notice(call.diagnostics.err, &line);
                 }
-                let armed = launch.arm(call.host, pane);
-                let line = armed.as_ref().unwrap_or(&launch.line);
-                match client.send(&scope.name, &pane.target, line) {
+                let armed = match launch.arm(call.host, pane) {
+                    Ok(armed) => armed,
+                    Err(reason) => {
+                        failed.push(format!("{label}: {reason}"));
+                        continue;
+                    }
+                };
+                match client.send(&scope.name, &pane.target, &armed.text) {
                     Ok(()) => {
                         let note = format!(
                             "restarted {} in {}:{}",

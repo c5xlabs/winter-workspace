@@ -53,34 +53,91 @@ pub struct LaunchLine {
     pub line: String,
     /// The marker the line writes a pid to on reaching `cmd`, `None` for a service with no `cmd`.
     pub marker: Option<PathBuf>,
-    /// Whether the output of `cmd` goes through the log writer, which leaves `cmd` in braces of its own.
-    captured: bool,
+}
+
+/// The most bytes a line typed into a pane may hold. A Linux terminal keeps at most 4095 bytes of one line until
+/// the shell reads its input itself, which a line sent to a pane whose shell is still starting must wait for.
+pub const TYPED_LIMIT: usize = 4000;
+
+/// The text to type into a pane for one launch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Armed {
+    pub text: String,
+    /// Whether the text runs only while the marker names this launch.
+    pub guarded: bool,
 }
 
 impl LaunchLine {
-    /// Records in the marker that the line is about to be sent to `pane`, and answers the text to send: the line,
-    /// which does nothing when the marker names a later launch by the time the shell reads it. So of the lines a
-    /// shell has not read yet only the last runs. Recalled from the shell's history, the line runs again.
+    /// Records in the marker that the line is about to be sent to `pane`, and answers the text to send. The line
+    /// itself goes to the launch file beside the marker, and the text sources it: so it is short whatever the
+    /// length of `cmd`, and does nothing when the marker names a later launch by the time the shell reads it. So of
+    /// the lines a shell has not read yet only the last runs. Recalled from the shell's history, it runs again.
     ///
-    /// `None` when there is no marker or it cannot be written, which holds no launch back: `line` is then sent as
-    /// it is.
-    pub fn arm(&self, host: &dyn ProviderHost, pane: &Pane) -> Option<String> {
+    /// With no marker, or when the launch file or the marker cannot be written, `line` is sent as it is and holds
+    /// no launch back.
+    ///
+    /// # Errors
+    ///
+    /// The reason, naming the service, when the text to send would be longer than [`TYPED_LIMIT`] bytes.
+    pub fn arm(&self, host: &dyn ProviderHost, pane: &Pane) -> Result<Armed, String> {
+        if let Some(text) = self.guard(host, pane) {
+            return Ok(Armed {
+                text,
+                guarded: true,
+            });
+        }
+        if self.line.len() > TYPED_LIMIT {
+            return Err(too_long(&self.service, self.line.len()));
+        }
+        Ok(Armed {
+            text: self.line.clone(),
+            guarded: false,
+        })
+    }
+
+    fn guard(&self, host: &dyn ProviderHost, pane: &Pane) -> Option<String> {
         let marker = self.marker.as_ref()?;
+        let file = launch_file(marker);
+        // The launch file is written before the marker, so the launch the marker names finds its own line there.
+        host.replace(&file, format!("{}\n", self.line).as_bytes())
+            .ok()?;
         let launch = sent(pane.pid, host.now().unix_timestamp_nanos());
         host.replace(marker, format!("{launch}\n").as_bytes())
             .ok()?;
-        let marker = quote_path(marker);
-        // The redirection of the group keeps the marker open in the shell itself until the line ends, also when it
-        // fails or is interrupted. The marker is read by its path, since `replace` puts another file there. A
-        // `cmd` that is not in braces may end in `&` or a comment, which only a new line closes.
-        let end = if self.captured { " ;" } else { "\n" };
-        Some(format!(
-            "{{ {{ read -r __winter_sent < {marker}; }} 2>/dev/null; case $__winter_sent in {}) ;; 'sent '*) false ;; esac \
-             && {{ {}{end} }} ; }} 9>>{marker}",
-            quote(&launch),
-            self.line
-        ))
+        Some(guarded(marker, &file, &launch))
     }
+
+    /// The length of the longest text [`Self::arm`] sends when the marker can be written.
+    fn longest_typed(&self) -> usize {
+        match &self.marker {
+            Some(marker) => guarded(marker, &launch_file(marker), &sent(u32::MAX, i128::MIN)).len(),
+            None => self.line.len(),
+        }
+    }
+}
+
+/// The text that sources `file` while `marker` names `launch`. The redirection of the group keeps the marker open in
+/// the shell itself until the line ends, also when it fails or is interrupted. The marker is read by its path, since
+/// `replace` puts another file there.
+fn guarded(marker: &Path, file: &Path, launch: &str) -> String {
+    let marker = quote_path(marker);
+    format!(
+        "{{ {{ read -r __winter_sent < {marker}; }} 2>/dev/null; case $__winter_sent in {}) ;; 'sent '*) false ;; esac \
+         && . {} ; }} 9>>{marker}",
+        quote(launch),
+        quote_path(file)
+    )
+}
+
+/// The file beside `marker` that holds the launch line the guarded text sources.
+fn launch_file(marker: &Path) -> PathBuf {
+    marker.with_extension("launch")
+}
+
+fn too_long(service: &str, length: usize) -> String {
+    format!(
+        "service '{service}': its launch line is {length} bytes, longer than the {TYPED_LIMIT} a pane takes; nothing was sent"
+    )
 }
 
 /// The scope environment `S` of `action` for the `services` selected in `scope`.
@@ -214,13 +271,17 @@ pub fn preflight(
                 runtime_environment(call, scope, service, decls.env_file.as_deref(), s, None)?;
             resolve_mapping(scope, service, &runtime)?;
         }
-        lines.push(LaunchLine {
+        let line = LaunchLine {
             marker: (!service.cmd.is_empty())
                 .then(|| launch_marker(&scope_root(call.root, scope), &service.name)),
             service: service.name.clone(),
             line: launch_line(call.host.executable(), call.root, scope, decls, service),
-            captured: service.captured(),
-        });
+        };
+        let typed = line.longest_typed();
+        if typed > TYPED_LIMIT {
+            return Err(failure(scope, too_long(&service.name, typed)));
+        }
+        lines.push(line);
     }
     Ok(lines)
 }
@@ -1138,8 +1199,92 @@ mod tests {
         };
         let armed = lines[0].arm(&host, &pane).expect("a guarded line");
         assert_eq!(host.read(marker).expect("marker"), b"sent 101.0\n");
-        assert!(armed.contains("'sent 101.0') ;;") && armed.contains(&lines[0].line));
-        assert_eq!(lines[1].arm(&host, &pane), None);
+        let file = Path::new("/ws/alpha/.winter/logs/api.launch");
+        assert_eq!(
+            host.read(file).expect("the launch file"),
+            format!("{}\n", lines[0].line).as_bytes()
+        );
+        assert!(armed.guarded);
+        assert!(
+            armed.text.contains("'sent 101.0') ;;")
+                && armed.text.contains(". /ws/alpha/.winter/logs/api.launch ;")
+                && !armed.text.contains(&lines[0].line),
+            "{}",
+            armed.text
+        );
+        assert_eq!(
+            lines[1].arm(&host, &pane),
+            Ok(Armed {
+                text: lines[1].line.clone(),
+                guarded: false
+            })
+        );
+    }
+
+    #[test]
+    fn a_long_command_is_typed_as_a_short_line_that_sources_it() {
+        let host = host();
+        let programs = Recording::default();
+        let long = service("api", &format!("echo {}", "a".repeat(6000)));
+        host.create_dir_all(Path::new("/ws/alpha/.winter/logs"), 0o755)
+            .expect("directory");
+
+        let lines = calling(&host, &programs, |call| {
+            preflight(call, &declarations(None), "alpha", &[&long], &[])
+        })
+        .expect("launches");
+        let pane = Pane {
+            target: "0.0".to_owned(),
+            pid: 101,
+        };
+        let armed = lines[0].arm(&host, &pane).expect("a guarded line");
+
+        assert!(armed.guarded && armed.text.len() < 400, "{}", armed.text);
+        let file = host
+            .read(Path::new("/ws/alpha/.winter/logs/api.launch"))
+            .expect("the launch file");
+        assert!(String::from_utf8_lossy(&file).contains(&"a".repeat(6000)));
+    }
+
+    #[test]
+    fn a_launch_line_too_long_for_a_pane_is_refused_by_preflight_naming_the_service() {
+        let host = host();
+        let programs = Recording::default();
+        let shell = mapped(service("shell", ""), &[("BIG", &"b".repeat(5000))]);
+
+        let text = message(calling(&host, &programs, |call| {
+            preflight(call, &declarations(None), "alpha", &[&shell], &[])
+        }));
+
+        assert!(
+            text.contains("alpha")
+                && text.contains("'shell'")
+                && text.contains("longer than the 4000"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_long_line_whose_launch_file_cannot_be_written_is_refused_not_cut_off() {
+        let host = host();
+        let programs = Recording::default();
+        let long = service("api", &format!("echo {}", "a".repeat(5000)));
+
+        let lines = calling(&host, &programs, |call| {
+            preflight(call, &declarations(None), "alpha", &[&long], &[])
+        })
+        .expect("launches");
+        let pane = Pane {
+            target: "0.0".to_owned(),
+            pid: 101,
+        };
+        // No log directory: neither the launch file nor the marker can be written.
+        let reason = lines[0].arm(&host, &pane).expect_err("refused");
+
+        assert!(
+            reason.contains("'api'") && reason.contains("longer than"),
+            "{reason}"
+        );
     }
 
     #[test]

@@ -387,11 +387,13 @@ fn send_all(
         if holds(call.host, service, pane) {
             continue;
         }
-        let armed = line.arm(call.host, pane);
-        if armed.is_some() && overtaken(call.host, &root, service, pane) {
+        let armed = line
+            .arm(call.host, pane)
+            .map_err(|reason| refusal(format!("{scope}: {reason}")))?;
+        if armed.guarded && overtaken(call.host, &root, service, pane) {
             continue;
         }
-        client.send(name, &pane.target, armed.as_ref().unwrap_or(&line.line))?;
+        client.send(name, &pane.target, &armed.text)?;
     }
     // A session made for a scope that declares no service launches nothing, and says so by saying nothing.
     if !services.is_empty() {
@@ -485,10 +487,10 @@ fn settle_service(
         }
         let note = format!("retrying {} (attempt {attempt}/{retries})", service.name);
         diagnostics::notice(call.diagnostics.err, &note);
-        let armed = line.arm(call.host, pane);
-        if armed.is_none() || !overtaken(host, root, service, pane) {
+        let armed = line.arm(call.host, pane)?;
+        if !armed.guarded || !overtaken(host, root, service, pane) {
             client
-                .send(name, &pane.target, armed.as_ref().unwrap_or(&line.line))
+                .send(name, &pane.target, &armed.text)
                 .map_err(|failure| failure.message)?;
         }
         call.host.sleep(Duration::from_secs_f64(delay));
@@ -1183,9 +1185,9 @@ mod tests {
         assert!(create < first);
         let sent = programs.sent();
         assert_eq!(sent.len(), 3);
-        assert!(sent[0].contains("=winter-alpha:0.1") && sent[0].contains("=== db ==="));
-        assert!(sent[1].contains("=winter-alpha:0.2") && sent[1].contains("=== web ==="));
-        assert!(sent[2].contains("=winter-alpha:0.0") && sent[2].contains("=== api ==="));
+        assert!(sent[0].contains("=winter-alpha:0.1") && sent[0].contains("/db.launch ;"));
+        assert!(sent[1].contains("=winter-alpha:0.2") && sent[1].contains("/web.launch ;"));
+        assert!(sent[2].contains("=winter-alpha:0.0") && sent[2].contains("/api.launch ;"));
         assert!(started.host.is_dir(Path::new("/ws/alpha/.winter/logs")));
     }
 
@@ -1251,7 +1253,7 @@ mod tests {
         assert_eq!(polls.len(), 2);
         let api = lines
             .iter()
-            .position(|l| l.contains("send-keys") && l.contains("=== api ==="))
+            .position(|l| l.contains("send-keys") && l.contains("/api.launch ;"))
             .expect("api sent");
         assert!(polls[1] < api);
         assert_eq!(started.host.monotonic(), Duration::from_secs(1));
@@ -1399,7 +1401,7 @@ mod tests {
         assert_eq!(answer, Ok(()));
         let sent = programs.sent();
         assert_eq!(sent.len(), 2);
-        assert!(sent[0].contains("=== db ===") && sent[1].contains("=== web ==="));
+        assert!(sent[0].contains("/db.launch ;") && sent[1].contains("/web.launch ;"));
         let polls = programs
             .lines()
             .iter()
@@ -1417,7 +1419,7 @@ mod tests {
         assert_eq!(started.answer, Ok(()));
         let sent = programs.sent();
         assert_eq!(sent.len(), 2);
-        assert!(sent[0].contains("=== db ===") && sent[1].contains("=== api ==="));
+        assert!(sent[0].contains("/db.launch ;") && sent[1].contains("/api.launch ;"));
     }
 
     #[test]
@@ -1477,7 +1479,7 @@ mod tests {
         assert_eq!(started.answer, Ok(()));
         let sent = programs.sent();
         assert_eq!(sent.len(), 1, "{sent:?}");
-        assert!(sent[0].contains("=winter-alpha:0.0") && sent[0].contains("=== api ==="));
+        assert!(sent[0].contains("=winter-alpha:0.0") && sent[0].contains("/api.launch ;"));
         assert!(
             started
                 .err
@@ -1760,7 +1762,7 @@ mod tests {
         assert_eq!(started.answer, Ok(()));
         let sent = programs.sent();
         assert_eq!(sent.len(), 1, "{sent:?}");
-        assert!(sent[0].contains("=winter-alpha:0.1") && sent[0].contains("=== db ==="));
+        assert!(sent[0].contains("=winter-alpha:0.1") && sent[0].contains("/db.launch ;"));
         assert!(!programs.ran("pgrep -P 103"));
         assert!(!programs.ran("new-session"));
     }
@@ -2188,7 +2190,11 @@ mod tests {
         let mut left: Vec<_> = left
             .iter()
             .map(|f| f.to_string_lossy().into_owned())
-            .filter(|name| !name.ends_with(".launched") && !name.ends_with(".lock"))
+            .filter(|name| {
+                !name.ends_with(".launched")
+                    && !name.ends_with(".launch")
+                    && !name.ends_with(".lock")
+            })
             .collect();
         left.sort();
         assert_eq!(
