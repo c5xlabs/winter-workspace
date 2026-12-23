@@ -6,8 +6,8 @@ title: Tear down feature environments
 `%program% env destroy <PATTERNS>...` runs the `destroy` of the data handlers and then of the resource handlers
 that the workspace declares under `[provision]` for each feature environment the patterns select, stops its services,
 runs eligible adopted extensions' `on_env_destroy` hooks, then removes its worktrees, its directory when nothing else is in
-it, its block in the workspace exclude file, and its port-offset index. It is destructive: read what it keeps before
-you run it.
+it, its block in the workspace exclude file when the directory went, and its port-offset index. It is destructive: read
+what it keeps before you run it.
 
 ## Selection
 
@@ -122,6 +122,14 @@ Apart from provider state, everything else in the environment directory stays, a
 clones, and worktrees of anything else. The branch `<env>` of each source checkout stays, as do its stashes. Sibling
 environments, `projects/`, and standalones are not changed. When a worktree cannot be removed, the directory, the
 exclude block, and the index stay.
+
+A directory that stays keeps its `winter-dir/<env>` block in the workspace exclude file, so that what it still holds
+stays out of `git status`; `--dry-run` names the block's removal only when the directory would go. Delete what is left
+and run the command again with the environment's literal name to remove the directory and the block.
+
+Docker volumes stay, as with `%program% service down <env>`, since they may hold data you want. List those of the
+environment with `docker volume ls --filter label=com.docker.compose.project=<project>`, where `<project>` is the
+environment's compose project, `<prefix>-<env>`, and remove one with `docker volume rm <volume>`.
 
 ## Exit codes and recovery
 

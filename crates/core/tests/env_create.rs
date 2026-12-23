@@ -206,6 +206,41 @@ fn a_refused_name_writes_nothing_and_starts_no_git() {
 }
 
 #[test]
+fn a_name_that_differs_from_an_environment_only_in_case_is_refused_and_changes_nothing() {
+    let tree = fixture(&setup("api"), &["api"]);
+    completed(
+        &init(&tree, "beta").events(0, "env create <env>"),
+        "beta",
+        true,
+    );
+    let before = snapshot(&tree.workspace_dir());
+    let branches = git(&tree, "projects/api", &["for-each-ref", "refs/heads"]);
+
+    for name in ["Beta", "BETA"] {
+        let ended = init(&tree, name);
+
+        assert_eq!(ended.stdout, "", "{name}");
+        assert_eq!(ended.termination.exit_code(), 1, "{name}");
+        let diagnostic = ended.termination.diagnostic().expect("a diagnostic");
+        assert!(
+            diagnostic.contains(&format!(
+                "environment name \"{name}\" matches the existing environment \"beta\""
+            )),
+            "{diagnostic}"
+        );
+        assert_eq!(snapshot(&tree.workspace_dir()), before, "{name}");
+        assert_eq!(
+            git(&tree, "projects/api", &["for-each-ref", "refs/heads"]),
+            branches
+        );
+    }
+
+    let again = init(&tree, "beta").events(0, "env create <env>");
+    completed(&again, "beta", true);
+    assert_eq!(kinds(&again, "api")[0], "exists");
+}
+
+#[test]
 fn the_workspace_scope_is_refused_before_anything_is_read() {
     // A configuration that does not parse would be the ending of any run that read it.
     let tree = fixture(&setup("api"), &[]);

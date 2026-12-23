@@ -61,7 +61,6 @@ status
     # branch.oid 433bfa465f3c37391071039b790afa4429faae2c
     # branch.head main
     ? .winter/state.toml
-    ? alpha/stray.txt
 stash
 config
     core.bare=false
@@ -70,6 +69,9 @@ config
     core.repositoryformatversion=0
 in-progress
 exclude
+    # >>> winter-dir/alpha (managed by winter)
+    /alpha/
+    # <<< winter-dir/alpha
 log
     refs/heads/main
     433bfa465f3c37391071039b790afa4429faae2c  Fixture Author author@fixture.invalid 946684920 Fixture Committer committer@fixture.invalid 946684920 Workspace root

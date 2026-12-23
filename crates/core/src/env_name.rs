@@ -81,6 +81,25 @@ pub fn check(name: &str, reserved: &Reserved) -> Result<(), EnvNameError> {
     }
 }
 
+/// Whether a new environment may take `name` beside the environments of `existing`: refused when one of them
+/// differs from `name` but folds alike. An environment of exactly `name` passes, so its creation reconciles it.
+pub fn check_distinct<'a>(
+    name: &str,
+    existing: impl IntoIterator<Item = &'a str>,
+) -> Result<(), EnvNameError> {
+    let folded = fold(name);
+    match existing
+        .into_iter()
+        .find(|other| *other != name && fold(other) == folded)
+    {
+        Some(other) => Err(EnvNameError::CaseTwin {
+            name: name.to_owned(),
+            existing: other.to_owned(),
+        }),
+        None => Ok(()),
+    }
+}
+
 /// The first reason `name`, a branch of any number of components, is no branch name, as
 /// `git check-ref-format --branch` and `@` have it. Unlike an environment name, it may hold `/`.
 pub(crate) fn feature_branch_fault(name: &str) -> Option<BranchFault> {
@@ -397,6 +416,25 @@ mod tests {
                 }
             );
         }
+    }
+
+    #[test]
+    fn a_name_that_folds_like_another_environment_is_refused_and_its_own_name_passes() {
+        let existing = ["beta", "gamma"];
+        for name in ["Beta", "BETA", "beta"] {
+            let answer = check_distinct(name, existing);
+            if name == "beta" {
+                assert!(answer.is_ok(), "{answer:?}");
+            } else {
+                assert!(
+                    matches!(&answer, Err(EnvNameError::CaseTwin { name: n, existing: e })
+                        if n == name && e == "beta"),
+                    "{name:?}: {answer:?}"
+                );
+            }
+        }
+        assert!(check_distinct("delta", existing).is_ok());
+        assert!(check_distinct("Beta", ["Beta"]).is_ok());
     }
 
     #[test]

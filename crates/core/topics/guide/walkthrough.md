@@ -4,8 +4,8 @@ title: Walk through workspace setup
 ---
 
 Start in a fresh temporary directory outside any real workspace or checkout. To resume, use only the scratch
-directory created for this walkthrough. In the examples, replace `%program%` with the absolute path to the
-built binary. Check each step before repeating it: `setup` reruns configured commands and hooks.
+directory created for this walkthrough. Run the examples as printed. Check each step before repeating it: `setup`
+reruns configured commands and hooks.
 Ask one question at a time, explain each change before making it, and skip completed steps.
 
 ## 1. Create the workspace

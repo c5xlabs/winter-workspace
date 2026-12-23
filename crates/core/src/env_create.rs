@@ -76,7 +76,8 @@ fn config_error(error: ConfigError) -> EnvInitError {
 /// Creates or reconciles the environment `name` of the workspace found from `start`.
 ///
 /// The workspace service scope is refused before anything is read. Then the configuration is loaded, the name
-/// checked, and the env index registry read, each before any git call or write.
+/// checked, the env index registry read, and the name held against the environments it registers, each before any
+/// git call or write.
 pub(crate) fn init_env(
     ports: &Ports<'_>,
     env: &ProcessEnv,
@@ -90,7 +91,9 @@ pub(crate) fn init_env(
     }
     let workspace = config_load::load(ports.files, start).map_err(config_error)?;
     env_name::check(name, &Reserved::of(&workspace.config)).map_err(EnvInitError::EnvName)?;
-    state_registry::read(ports.files, &workspace.root).map_err(config_error)?;
+    let registry = state_registry::read(ports.files, &workspace.root).map_err(config_error)?;
+    env_name::check_distinct(name, registry.keys().map(String::as_str))
+        .map_err(EnvInitError::EnvName)?;
     Ok(reconcile_env(
         ports,
         env,

@@ -6,6 +6,9 @@ title: Create or reconcile one feature environment
 Run `%program% env create alpha` to create or reconcile the feature environment `alpha`. The name identifies
 the environment, its directory `<root>/<env>`, and its branch. It is one path component that does not start with `.`
 and is a valid Git branch name, other than `workspace`, `projects`, and the first directory of a declared standalone.
+The reserved names are compared ignoring case. A name that matches an existing environment only when case is
+ignored, such as `Beta` beside `beta`, is refused, naming the existing one; the exact name of an existing environment
+reconciles it.
 The command loads configuration, checks the name, and reads `.winter/state.toml` before any Git call or write.
 `--json` prints one event per line as it happens.
 

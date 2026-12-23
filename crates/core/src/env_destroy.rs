@@ -6,9 +6,9 @@
 //! it holds, the audit of the nested workspaces among it, the refusal of work that would be lost, the destroy
 //! of each environment of those workspaces and then the stop of their workspace services, the stop of the
 //! environment's own services, its `on_env_destroy` hooks, the removal of the worktrees and of an emptied
-//! directory, the exclude block, and the index. A dry run meets the same refusals, then reports what would
-//! become of the nested workspaces, the worktrees, the directory, and the exclude block, runs nothing more in a
-//! nested workspace, stops no service, runs no hook, and writes nothing.
+//! directory, the exclude block of a removed directory, and the index. A dry run meets the same refusals, then
+//! reports what would become of the nested workspaces, the worktrees, the directory, and the exclude block, runs
+//! nothing more in a nested workspace, stops no service, runs no hook, and writes nothing.
 //!
 //! A nested workspace that cannot be read, whose environment cannot be destroyed, or whose services cannot be
 //! stopped keeps its environment, `force` or not. A service of the environment that cannot be stopped is only a
@@ -360,8 +360,9 @@ impl Target<'_, '_, '_> {
         if !self.remove_worktrees(&inventory, options.force)? {
             return Ok(());
         }
-        self.remove_directory()?;
-        self.strip_exclude()?;
+        if self.remove_directory()? {
+            self.strip_exclude()?;
+        }
         self.release().map(drop)
     }
 
@@ -398,8 +399,10 @@ impl Target<'_, '_, '_> {
             let name = &project.common.name;
             self.action(name, location, Action::WouldRemoveWorktree, String::new())?;
         }
-        self.preview_directory(inventory)?;
-        self.preview_exclude()
+        if self.preview_directory(inventory)? {
+            self.preview_exclude()?;
+        }
+        Ok(())
     }
 
     /// Reports what the teardown would do in the nested workspaces of `children`.
@@ -413,8 +416,9 @@ impl Target<'_, '_, '_> {
         Ok(())
     }
 
-    /// Whether the directory would be empty once the worktrees of `inventory` are gone, or what would keep it.
-    fn preview_directory(&mut self, inventory: &Inventory) -> Result<(), Termination> {
+    /// Reports whether the directory would be empty once the worktrees of `inventory` are gone, or what would keep
+    /// it, and answers whether it would be removed.
+    fn preview_directory(&mut self, inventory: &Inventory) -> Result<bool, Termination> {
         let mut names = match self.ports.files.entries(&self.directory) {
             Ok(names) => names,
             Err(cause) => {
@@ -423,7 +427,7 @@ impl Target<'_, '_, '_> {
                     path: self.directory.clone(),
                     cause: cause.to_string(),
                 };
-                return self.env_error(message.to_string());
+                return self.env_error(message.to_string()).map(|()| false);
             }
         };
         names.retain(|entry| {
@@ -433,9 +437,12 @@ impl Target<'_, '_, '_> {
                 .any(|(project, _)| entry.as_os_str() == project.common.name.as_str())
         });
         if names.is_empty() {
-            return self.env_action(Action::WouldRemoveEnv, String::new());
+            return self
+                .env_action(Action::WouldRemoveEnv, String::new())
+                .map(|()| true);
         }
         self.env_action(Action::WouldKeepEnv, listed(names))
+            .map(|()| false)
     }
 
     fn preview_exclude(&mut self) -> Result<(), Termination> {
@@ -982,19 +989,24 @@ impl Target<'_, '_, '_> {
         Ok(false)
     }
 
-    /// Removes the environment directory when it holds nothing, and reports what keeps it otherwise.
-    fn remove_directory(&mut self) -> Result<(), Termination> {
+    /// Removes the environment directory when it holds nothing, reports what keeps it otherwise, and answers
+    /// whether it was removed. A kept directory keeps its exclude block, so that what it still holds stays ignored.
+    fn remove_directory(&mut self) -> Result<bool, Termination> {
         let failure = |cause| format!("removing env directory — {cause}");
         let names: Vec<OsString> = match self.ports.files.entries(&self.directory) {
             Ok(names) => names,
-            Err(cause) => return self.env_error(failure(cause)),
+            Err(cause) => return self.env_error(failure(cause)).map(|()| false),
         };
         if !names.is_empty() {
-            return self.env_action(Action::EnvKept, listed(names));
+            return self
+                .env_action(Action::EnvKept, listed(names))
+                .map(|()| false);
         }
         match self.ports.writer.remove_empty_dir(&self.directory) {
-            Ok(()) => self.env_action(Action::EnvRemoved, String::new()),
-            Err(cause) => self.env_error(failure(cause)),
+            Ok(()) => self
+                .env_action(Action::EnvRemoved, String::new())
+                .map(|()| true),
+            Err(cause) => self.env_error(failure(cause)).map(|()| false),
         }
     }
 
