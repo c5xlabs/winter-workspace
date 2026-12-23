@@ -11,8 +11,8 @@ that the services are running.
 ## Patterns
 
 A pattern is `<scope>/<service>`; a scope is a feature environment or `workspace`. A bare `<scope>` means every service
-of it. At least one pattern is required. Either half may be a glob, but a glob never matches `workspace`. Quote a glob so
-the shell does not expand it.
+of it. At least one pattern is required. Either half may be a glob, but a glob never matches `workspace`. Quote a glob
+so the shell does not expand it.
 
 When no pattern is `workspace` or starts with `workspace/`, the workspace's shared services are started first, then the
 given patterns. Both are attempted, whatever the first came to. So patterns that select nothing still start the
@@ -31,17 +31,18 @@ state is read: `up` does not require an earlier `provision`.
 ## Waiting
 
 `--wait` polls the status of the given patterns, not of the implicit workspace start, once every start succeeded. It
-passes only when every selected service is running and none is unhealthy, with or without a probe. Two kinds of
-service are not meant to keep running and pass while stopped: a tmux service with an empty `cmd`, which only declares a
-pane to use by hand, and a process-compose process that ended with exit code 0, such as a setup job. One that ended with
-any other code fails the wait. A passed wait does not say the workload is prepared. A provider's native startup gate, such as a compose healthcheck
-dependency, is the provider's own and separate from `--wait`; neither grants nor implies the other's guarantee.
+passes only when every selected service is running and none is unhealthy, with or without a probe. Two kinds of service
+are not meant to keep running and pass while stopped: a tmux service with an empty `cmd`, which only declares a pane to
+use by hand, and a process-compose process that ended with exit code 0, such as a setup job. One that ended with any
+other code fails the wait. A passed wait does not say the workload is prepared. A provider's native startup gate, such
+as a compose healthcheck dependency, is the provider's own and separate from `--wait`; neither grants nor implies the
+other's guarantee.
 
 `--timeout` is a number of seconds, `120.0` by default, that is not negative and not too large to hold. It is the time
 each start call is given and the time the wait is given. At least one poll always runs. A wait that times out writes one
-line naming the timeout, the patterns, the services that are not running, unhealthy, or absent, and the providers whose status failed.
-What a start call does with its time is the provider's own: `%program% context guide/service-orchestration` says,
-for each provider, what `--timeout` bounds and what it does not.
+line naming the timeout, the patterns, the services that are not running, unhealthy, or absent, and the providers whose
+status failed. What a start call does with its time is the provider's own: `%program% context
+guide/service-orchestration` says, for each provider, what `--timeout` bounds and what it does not.
 
 ## Exit code
 

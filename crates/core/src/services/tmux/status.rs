@@ -116,6 +116,9 @@ fn observe(
         let state = match &ownership {
             Ownership::Owned => match pane {
                 Some(pane) => {
+                    // Read before the children, so that a marker written just before `cmd` ended cannot pair
+                    // with a child of the prelude.
+                    let prelude = in_prelude(call, &root, service);
                     children = table.children(pane.pid).map_err(|error| {
                         failure(
                             scope,
@@ -127,7 +130,7 @@ fn observe(
                     })?;
                     if children.is_empty() {
                         State::Stopped
-                    } else if in_prelude(call, &root, service) {
+                    } else if prelude {
                         State::Unknown
                     } else {
                         State::Running

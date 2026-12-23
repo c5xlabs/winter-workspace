@@ -218,12 +218,13 @@ pub fn launch_line(
     let marker = quote_path(&launch_marker(&scope_root, &service.name));
     // The marker is emptied before the prelude and is no longer empty once `cmd` is reached, so that status can
     // tell a running `cmd` from a prelude still running. `>|` writes it under `noclobber` too, and neither write
-    // can hold the launch back.
+    // can hold the launch back: `true`, unlike the special builtin `:`, does not end a POSIX shell when its
+    // redirection fails.
     let mut line = if service.cmd.is_empty() {
         format!("cd {}", quote_path(&directory))
     } else {
         format!(
-            "{{ : >| {marker} || :; }} 2>/dev/null; cd {}",
+            "{{ true >| {marker} || true; }} 2>/dev/null; cd {}",
             quote_path(&directory)
         )
     };
@@ -252,7 +253,9 @@ pub fn launch_line(
     if service.cmd.is_empty() {
         return line;
     }
-    line.push_str(&format!(" && {{ echo $$ >| {marker} || :; }} 2>/dev/null"));
+    line.push_str(&format!(
+        " && {{ echo $$ >| {marker} || true; }} 2>/dev/null"
+    ));
     if service.captured() {
         let log = scope_root
             .join(".winter")
@@ -1036,14 +1039,14 @@ mod tests {
         .expect("launches");
 
         let expected = concat!(
-            "{ : >| /ws/alpha/.winter/logs/api.launched || :; } 2>/dev/null; cd /ws/alpha/api",
+            "{ true >| /ws/alpha/.winter/logs/api.launched || true; } 2>/dev/null; cd /ws/alpha/api",
             " && __winter_env=\"$(/opt/winter/bin/winter-workspace env export alpha --resolve)\" && eval \"$__winter_env\"",
             " && set -a && . /ws/alpha/.env && set +a",
             " && export URL=http://\"${HOST}\":80",
             " && export EMPTY=''",
             " && export PLAIN='it'\"'\"'s'",
             " && echo '=== api ==='",
-            " && { echo $$ >| /ws/alpha/.winter/logs/api.launched || :; } 2>/dev/null",
+            " && { echo $$ >| /ws/alpha/.winter/logs/api.launched || true; } 2>/dev/null",
             " && { run --serve ; } 2>&1 | OTEL_SDK_DISABLED=true /opt/winter/bin/winter-workspace",
             " service tmux-log-writer /ws/alpha/.winter/logs/api.log --rotate-size 1000 --max-rotations 3",
         );
@@ -1128,7 +1131,7 @@ mod tests {
             lines[0]
                 .line
                 .ends_with(
-                    " && echo '=== watch ===' && { echo $$ >| /ws/alpha/.winter/logs/watch.launched || :; } \
+                    " && echo '=== watch ===' && { echo $$ >| /ws/alpha/.winter/logs/watch.launched || true; } \
                      2>/dev/null && tail -f x | cat"
                 ),
             "{}",
@@ -1150,7 +1153,7 @@ mod tests {
         let line = &lines[0].line;
         assert!(
             line.starts_with(
-                "{ : >| /ws/.winter/logs/api.launched || :; } 2>/dev/null; cd /ws && echo '=== api ==='"
+                "{ true >| /ws/.winter/logs/api.launched || true; } 2>/dev/null; cd /ws && echo '=== api ==='"
             ),
             "{line}"
         );
