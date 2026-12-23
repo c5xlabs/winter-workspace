@@ -1,6 +1,6 @@
 → projects/
 [winter] workspace excludes updated: /projects/
-[winter] workspace excludes updated: /.winter/logs/, /.winter/state.toml, /.winter/process-compose/, /AGENTS.winter.md
+[winter] workspace excludes updated: /.winter/logs/, /.winter/setup.lock, /.winter/state.toml, /.winter/process-compose/, /AGENTS.winter.md
 [api] exists at <ROOT>/workspace/projects/api
 ✓ projects/ done
 → standalone/

@@ -7,6 +7,7 @@ d workspace
 d workspace/.git
 d workspace/.winter
 f - f68d0f0d9fb72c5071edb3e4485c5b11f0549946 workspace/.winter/config.toml
+f - da39a3ee5e6b4b0d3255bfef95601890afd80709 workspace/.winter/setup.lock
 f - c1367dcf7a925dee971158955a3d835423a61c53 workspace/AGENTS.winter.md
 d workspace/projects
 d workspace/projects/pkg

@@ -8,6 +8,15 @@ repositories. `%program% setup --all` reconciles the workspace and then every en
 [Every environment](#every-environment) describes. `--json` prints one event per line as it happens, rather than human rows.
 To create or reconcile a single feature environment, read `%program% context env/create`.
 
+## One run at a time
+
+Once the configuration loads, both forms create `.winter/setup.lock` under the workspace root if it is missing and
+hold an exclusive lock on it for the rest of the run; that file is the one thing written before the steps below. A second
+`setup` of the same workspace says once on stderr that it is waiting, then waits for the first to end and does its
+own work; Ctrl-C ends the wait. The lock goes with the process, however it ends, so a killed run leaves no wait
+behind. A nested workspace has a lock of its own, so its `setup` never waits on its parent. Other commands take no
+lock.
+
 ## Order and effects
 
 The command loads the workspace configuration before changing anything, then runs:
@@ -52,7 +61,7 @@ leaving an unchanged file unchanged:
 
 - `winter-dir/projects`: `/projects/`.
 - `winter-workspace/artifacts`: the machine-local files winter writes at the root, `/.winter/logs/`,
-  `/.winter/state.toml`, `/.winter/process-compose/`, and `/AGENTS.winter.md`.
+  `/.winter/setup.lock`, `/.winter/state.toml`, `/.winter/process-compose/`, and `/AGENTS.winter.md`.
 - `winter-config`: `.winter/config/**/*.local.*` and `/.winter/config.local.toml`.
 - `winter-workspace/workspace-skills`: the workspace skill projections of the prefix.
 

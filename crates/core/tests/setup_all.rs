@@ -287,7 +287,14 @@ fn a_state_file_that_does_not_parse_ends_the_run_before_the_workspace_part() {
         ended.termination
     );
     assert_eq!(ended.stdout, "");
-    assert_eq!(snapshot(&tree.workspace_dir()), before);
+    // The setup lock, taken once the configuration loads, is the one entry the run leaves.
+    let mut after = snapshot(&tree.workspace_dir());
+    assert!(
+        after
+            .remove(std::path::Path::new(".winter/setup.lock"))
+            .is_some()
+    );
+    assert_eq!(after, before);
 }
 
 #[test]

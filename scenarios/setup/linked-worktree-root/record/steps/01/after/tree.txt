@@ -10,6 +10,7 @@ d workspace/linked
 f - 6d2aef6f5613d20bbbefd87b4f494b2dd55d0365 workspace/linked/.git
 d workspace/linked/.winter
 f - e716d1418a553b61992aa6ad12a2ad319ec1f8ad workspace/linked/.winter/config.toml
+f - da39a3ee5e6b4b0d3255bfef95601890afd80709 workspace/linked/.winter/setup.lock
 d workspace/linked/projects
 d workspace/linked/projects/api
 d workspace/linked/projects/api/.git

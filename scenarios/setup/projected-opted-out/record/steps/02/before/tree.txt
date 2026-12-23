@@ -17,6 +17,7 @@ d workspace/.opencode/agent
 d workspace/.opencode/skill
 d workspace/.winter
 f - 8d4d11c5c1df66de292df47d42018420b9e127c2 workspace/.winter/config.toml
+f - da39a3ee5e6b4b0d3255bfef95601890afd80709 workspace/.winter/setup.lock
 f - db9d6d2bb5d474921a10581893a5aa88688dea10 workspace/AGENTS.winter.md
 d workspace/kit
 d workspace/kit/.git

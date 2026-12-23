@@ -132,6 +132,7 @@ url = "https://fixture.invalid/tools.git"
     for line in [
         "/projects/",
         "/.winter/logs/",
+        "/.winter/setup.lock",
         "/.winter/state.toml",
         "/.winter/process-compose/",
         "/AGENTS.winter.md",

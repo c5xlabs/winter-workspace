@@ -204,8 +204,12 @@ fn race_site_classifier_rejects_unqualified_and_unrelated_io_failures() {
 
 fn outcome(observed: &Observation, races: bool, root: &Path) {
     let stderr = String::from_utf8_lossy(&observed.stderr);
+    let waited = format!(
+        "waiting for another setup of {} to finish\n",
+        root.display()
+    );
     assert!(
-        stderr.is_empty(),
+        stderr.is_empty() || stderr == waited,
         "unexpected stderr: {stderr}\n{observed:?}"
     );
     let events: Vec<Value> = String::from_utf8_lossy(&observed.stdout)
@@ -283,12 +287,7 @@ fn concurrent_workspace_skill_rounds_publish_whole_copies_and_repair() {
             r#"#!/bin/sh
 if [ "$WINTER_TEST_PARTICIPANT" = repair ]; then exit 0; fi
 calls='{calls}'
-: > "$calls/$WINTER_TEST_ROUND.$WINTER_TEST_PARTICIPANT.ready"
-while [ ! -f "$calls/$WINTER_TEST_ROUND.first.ready" ] ||
-      [ ! -f "$calls/$WINTER_TEST_ROUND.second.ready" ]; do
-    sleep 0.01
-done
-: > "$calls/$WINTER_TEST_ROUND.$WINTER_TEST_PARTICIPANT.overlapped"
+: > "$calls/$WINTER_TEST_ROUND.$WINTER_TEST_PARTICIPANT.ran"
 "#,
             calls = tree.root().join("calls").display()
         ),
@@ -340,9 +339,8 @@ cmd = ["{}"]
             }
         }
         let source_before = snapshot(&root.join("skills"));
-        // Both processes reach the project cmd before either can leave it for
-        // workspace projection. Readiness files, not launch-time sleeps, prove
-        // overlap. invoke owns deadlines and group cleanup, including failures.
+        // Both processes start together; the workspace lock makes one wait for the
+        // other, and both must succeed. invoke owns deadlines and group cleanup.
         let (first, second) = thread::scope(|scope| {
             let first = scope.spawn(|| invoke(invocation(&tree, "first", round)));
             let second = scope.spawn(|| invoke(invocation(&tree, "second", round)));
@@ -353,14 +351,14 @@ cmd = ["{}"]
         let second = second
             .expect("second worker")
             .expect("second bounded process");
-        outcome(&first, true, &root);
-        outcome(&second, true, &root);
+        outcome(&first, false, &root);
+        outcome(&second, false, &root);
         for participant in ["first", "second"] {
             assert!(
                 tree.root()
-                    .join(format!("calls/{round}.{participant}.overlapped"))
+                    .join(format!("calls/{round}.{participant}.ran"))
                     .is_file(),
-                "both binaries must witness the barrier"
+                "both binaries ran the project cmd"
             );
         }
         for name in ["a", "b"] {

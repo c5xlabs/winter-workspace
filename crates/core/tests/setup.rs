@@ -2,6 +2,7 @@
 use std::fs;
 use std::io::{self, Write};
 use std::os::unix::fs::MetadataExt;
+use std::path::Path;
 
 use serde_json::{Value, json};
 use winter_workspace_core::Termination;
@@ -138,6 +139,7 @@ fn first_json_run_and_text_repeat_preserve_excludes_and_rerun_commands() {
     for line in [
         "/projects/",
         "/.winter/logs/",
+        "/.winter/setup.lock",
         "/.winter/state.toml",
         "/.winter/process-compose/",
         "/AGENTS.winter.md",
@@ -530,7 +532,7 @@ fn an_earlier_artifacts_block_gains_the_local_files_and_user_lines_stay() {
 
     run(&tree, true).assert_success("first run");
     let excludes = read(&tree, EXCLUDE);
-    assert!(excludes.starts_with("mine/\n\n# >>> winter-workspace/artifacts (managed by winter)\n/.winter/logs/\n/.winter/state.toml\n/.winter/process-compose/\n/AGENTS.winter.md\n# <<< winter-workspace/artifacts\n\n# >>> other (managed by someone)\nkept\n# <<< other\n"), "{excludes}");
+    assert!(excludes.starts_with("mine/\n\n# >>> winter-workspace/artifacts (managed by winter)\n/.winter/logs/\n/.winter/setup.lock\n/.winter/state.toml\n/.winter/process-compose/\n/AGENTS.winter.md\n# <<< winter-workspace/artifacts\n\n# >>> other (managed by someone)\nkept\n# <<< other\n"), "{excludes}");
 
     run(&tree, true).assert_success("repeat");
     assert_eq!(read(&tree, EXCLUDE), excludes);
@@ -590,7 +592,10 @@ fn broken_output_preserves_termination_and_stops_before_first_target_effects() {
                 ended.termination
             );
             assert_eq!(ended.stderr, "");
-            assert_eq!(snapshot(&tree.workspace_dir()), before);
+            // The setup lock is taken before any target; it is no effect of one.
+            let mut after = snapshot(&tree.workspace_dir());
+            assert!(after.remove(Path::new(".winter/setup.lock")).is_some());
+            assert_eq!(after, before);
         }
     }
 }

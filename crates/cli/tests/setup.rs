@@ -1,7 +1,6 @@
 //! Overlapping executable reconciliation, with real Git and locked workspace persistence.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::thread;
 
@@ -20,6 +19,74 @@ fn invocation(tree: &TempTree, participant: &str) -> Invocation {
 fn success(observed: &Observation) {
     assert_eq!(observed.exit, Exit::Code(0), "{observed:?}");
     assert!(observed.stderr.is_empty(), "{observed:?}");
+}
+
+/// A run that may have waited for an overlapping one: it succeeds, and its stderr is empty or the one notice
+/// that it waited for the setup of `tree`'s workspace.
+fn success_after_any_wait(tree: &TempTree, observed: &Observation) {
+    assert_eq!(observed.exit, Exit::Code(0), "{observed:?}");
+    assert!(
+        observed.stderr.is_empty() || observed.stderr == waited(tree).as_bytes(),
+        "{observed:?}"
+    );
+}
+
+/// A run that waited for the lock: it succeeds, and its stderr is the one notice.
+fn success_after_a_wait(tree: &TempTree, observed: &Observation) {
+    assert_eq!(observed.exit, Exit::Code(0), "{observed:?}");
+    assert_eq!(observed.stderr, waited(tree).as_bytes(), "{observed:?}");
+}
+
+/// The notice a run gives once when it waits for the setup of `tree`'s workspace.
+fn waited(tree: &TempTree) -> String {
+    format!(
+        "waiting for another setup of {} to finish\n",
+        tree.workspace_dir().display()
+    )
+}
+
+/// Takes the setup lock of `tree`'s workspace as another holder would.
+fn hold_setup_lock(tree: &TempTree) -> fs::File {
+    let holder = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(tree.workspace_dir().join(".winter/setup.lock"))
+        .expect("lock file");
+    holder.lock().expect("held lock");
+    holder
+}
+
+/// Returns once `count` requests wait on the setup lock of `tree`'s workspace, read from the kernel's table of
+/// locks, so a test knows the runs it started are blocked on the lock rather than guessing from time.
+#[cfg(target_os = "linux")]
+fn await_waiters(tree: &TempTree, count: usize) {
+    use std::os::unix::fs::MetadataExt;
+    let inode = fs::metadata(tree.workspace_dir().join(".winter/setup.lock"))
+        .expect("lock file")
+        .ino();
+    let suffix = format!(":{inode}");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    loop {
+        let table = fs::read_to_string("/proc/locks").expect("lock table");
+        let blocked = table
+            .lines()
+            .filter(|line| {
+                let mut fields = line.split_whitespace();
+                fields.nth(1) == Some("->")
+                    && line
+                        .split_whitespace()
+                        .any(|field| field.ends_with(&suffix))
+            })
+            .count();
+        if blocked >= count {
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "{blocked} of {count} runs wait on the lock"
+        );
+        thread::yield_now();
+    }
 }
 
 fn unique_state(tree: &TempTree) {
@@ -75,8 +142,9 @@ fn unique_state(tree: &TempTree) {
     }
 }
 
+#[cfg(target_os = "linux")]
 #[test]
-fn overlapping_initializations_preserve_unique_state_and_recover_on_rerun() {
+fn overlapping_initializations_both_succeed_with_unique_state_and_recover_on_rerun() {
     let tree = TempTree::new().expect("isolated tree");
     let seed = CommitSpec {
         message: "seed".into(),
@@ -103,55 +171,15 @@ ref = "v1"
         .build()
         .expect("workspace and seeded remotes");
 
-    // Both binaries must reach each clone *before* either can create its destination. This
-    // witnesses overlap inside reconciliation, rather than guessing from launch times. Once
-    // both have observed absence, let the first Git finish before the second Git attempts the
-    // same clone: the latter reports the real, permitted destination-exists race, not an
-    // unrelated index/ref lock conflict. No persistence operation is replaced by the fixture.
-    //
-    // All waits belong to invoke's process groups and 30-second deadlines; joining both calls
-    // before inspecting results also guarantees cleanup if either participant fails.
-    let shim = tree.root().join("bin/git");
-    fs::write(
-        &shim,
-        format!(
-            r#"#!/bin/sh
-PATH=${{PATH#*:}}
-export PATH
-if [ "$1" = clone ] && [ "$WINTER_TEST_PARTICIPANT" != rerun ]; then
-    repo=
-    for arg do
-        case "$arg" in
-            https://fixture.invalid/api.git) repo=api ;;
-            https://fixture.invalid/tools.git) repo=tools ;;
-        esac
-    done
-    if [ -n "$repo" ]; then
-        calls='{calls}'
-        : > "$calls/$repo.$WINTER_TEST_PARTICIPANT.ready"
-        while [ ! -f "$calls/$repo.first.ready" ] || [ ! -f "$calls/$repo.second.ready" ]; do
-            sleep 0.01
-        done
-        if [ "$WINTER_TEST_PARTICIPANT" = first ]; then
-            git "$@"
-            result=$?
-            : > "$calls/$repo.finished"
-            exit "$result"
-        fi
-        while [ ! -f "$calls/$repo.finished" ]; do sleep 0.01; done
-    fi
-fi
-exec git "$@"
-"#,
-            calls = tree.root().join("calls").display(),
-        ),
-    )
-    .expect("clone barrier");
-    fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).expect("executable shim");
-
+    // The test holds the lock until both runs wait on it, so the two are known to overlap; once released, they
+    // take turns and both succeed.
+    fs::create_dir_all(tree.workspace_dir().join(".winter")).expect("workspace directory");
+    let holder = hold_setup_lock(&tree);
     let (first, second) = thread::scope(|scope| {
         let first = scope.spawn(|| invoke(invocation(&tree, "first")));
         let second = scope.spawn(|| invoke(invocation(&tree, "second")));
+        await_waiters(&tree, 2);
+        drop(holder);
         (first.join(), second.join())
     });
     let first = first
@@ -160,42 +188,8 @@ exec git "$@"
     let second = second
         .expect("second worker")
         .expect("second bounded invocation");
-    success(&first);
-    assert_eq!(second.exit, Exit::Code(1), "{second:?}");
-    let errors = String::from_utf8(second.stderr.clone()).expect("UTF-8 stderr");
-    let mut expected_errors = String::new();
-    for (repo, target, location, branch, remaining) in [
-        (
-            "api",
-            "projects/",
-            "projects/api",
-            "--branch main ",
-            "identity, excludes, cmd",
-        ),
-        (
-            "tools",
-            "standalone/",
-            "tools",
-            "",
-            "identity, excludes, cmd, pin",
-        ),
-    ] {
-        let root = tree.workspace_dir();
-        let destination = root.join(location);
-        expected_errors.push_str(&format!(
-            "[{repo}] ERROR: clone failed for {repo}\n  $ git clone {branch}-- https://fixture.invalid/{repo}.git {destination}\n  cwd: {root}\n  exit 128\n  stderr: fatal: destination path '{destination}' already exists and is not an empty directory. (failed at location; not attempted: {remaining})\n✗ {target} failed\n",
-            root = root.display(),
-            destination = destination.display(),
-        ));
-        for participant in ["first", "second"] {
-            assert!(
-                tree.root()
-                    .join(format!("calls/{repo}.{participant}.ready"))
-                    .is_file()
-            );
-        }
-    }
-    assert_eq!(errors, expected_errors, "only the permitted clone races");
+    success_after_a_wait(&tree, &first);
+    success_after_a_wait(&tree, &second);
     unique_state(&tree);
 
     let third = invoke(invocation(&tree, "rerun")).expect("bounded recovery invocation");
@@ -481,12 +475,14 @@ fn overlapping_initializations_never_show_a_reader_part_of_an_agent_copy() {
             );
             (first.join(), second.join())
         });
-        success(
+        success_after_any_wait(
+            &tree,
             &first
                 .expect("first worker")
                 .expect("first bounded invocation"),
         );
-        success(
+        success_after_any_wait(
+            &tree,
             &second
                 .expect("second worker")
                 .expect("second bounded invocation"),
@@ -502,4 +498,61 @@ fn overlapping_initializations_never_show_a_reader_part_of_an_agent_copy() {
             "{copy}"
         );
     }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_setup_waits_once_for_the_holder_of_the_workspace_lock_and_not_for_one_that_has_ended() {
+    let tree = TempTree::new().expect("isolated tree");
+    WorkspaceBuilder::new(&tree)
+        .config("")
+        .root_repository("")
+        .build()
+        .expect("workspace");
+    let root = tree.workspace_dir();
+
+    let holder = hold_setup_lock(&tree);
+    let observed = thread::scope(|scope| {
+        let mut json = invocation(&tree, "waiter");
+        json.args = ["setup", "--json"].map(Into::into).into();
+        let waiter = scope.spawn(|| invoke(json));
+        await_waiters(&tree, 1);
+        drop(holder);
+        waiter.join()
+    });
+    let observed = observed.expect("waiter worker").expect("waiter invocation");
+    success_after_a_wait(&tree, &observed);
+    let stdout = String::from_utf8(observed.stdout).expect("UTF-8 stdout");
+    assert!(!stdout.is_empty());
+    for line in stdout.lines() {
+        serde_json::from_str::<serde_json::Value>(line).expect("one JSON event per line");
+    }
+
+    // A holder that has ended holds nothing: the file stays and the next run does not wait.
+    assert!(root.join(".winter/setup.lock").is_file());
+    success(&invoke(invocation(&tree, "after")).expect("bounded invocation"));
+    let status = Git::new(&tree)
+        .expect("git")
+        .run(&root, &["status", "--porcelain", "--", ".winter"])
+        .expect("status");
+    assert_eq!(status, "", "the lock is not in the root's status");
+}
+
+#[test]
+fn a_nested_workspace_does_not_wait_for_the_setup_lock_of_its_parent() {
+    let tree = TempTree::new().expect("isolated tree");
+    WorkspaceBuilder::new(&tree)
+        .config("")
+        .root_repository("")
+        .build()
+        .expect("workspace");
+    let nested = tree.workspace_dir().join("alpha");
+    fs::create_dir_all(nested.join(".winter")).expect("nested workspace");
+    fs::write(nested.join(".winter/config.toml"), "").expect("nested configuration");
+
+    let _parent = hold_setup_lock(&tree);
+    let mut call = invocation(&tree, "nested");
+    call.cwd = nested.clone();
+    success(&invoke(call).expect("bounded invocation"));
+    assert!(nested.join(".winter/setup.lock").is_file());
 }
