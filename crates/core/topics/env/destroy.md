@@ -50,25 +50,25 @@ input exits 1 with `aborted` and nothing done. One literal name never asks.
 ## Nested workspaces
 
 Before anything is removed, the status of every nested workspace in the environment (a worktree of a project declared
-`nested = true`) is read with `winter-workspace status --json` in it, using the `winter-workspace` found on `PATH`. Without `--force`, work that the removal would delete
-keeps the environment. A child environment with uncommitted work is listed among the dirty worktrees as
-`<repo> (nested: <envs>)`. A second refusal, `<repo> (nested: <where>)`, names the unpushed work of the child's
-environments, and what the child's source checkouts and standalones hold: uncommitted changes, which are not in the
-dirty list, commits ahead of `origin` or local only, stashes, and any of these whose state the child does not report.
-To keep such work, commit and push it, or move it out of the worktree.
+`nested = true`) is read with `%program% status --json` in it, run by this executable through its absolute path. Without
+`--force`, work that the removal would delete keeps the environment. A child environment with uncommitted work is listed
+among the dirty worktrees as `<repo> (nested: <envs>)`. A second refusal, `<repo> (nested: <where>)`, names the unpushed
+work of the child's environments, and what the child's source checkouts and standalones hold: uncommitted changes, which
+are not in the dirty list, commits ahead of `origin` or local only, stashes, and any of these whose state the child does
+not report. To keep such work, commit and push it, or move it out of the worktree.
 
 A nested workspace that cannot be read keeps the environment, with `--force` too. Its error says why; the others are
 still read.
 
 After the refusals, and before anything is removed, each nested workspace is retired, one command at a time. Each of its
-environments is destroyed by its own `winter-workspace env destroy <env>`, which is given `--force`, `--strict`, and
-`--no-provision-teardown` when the parent's destroy was, and every one is attempted. When all of them succeed, `winter-workspace service down workspace` runs in each nested workspace that binds a service
-provider: one that holds `.winter/config/service-<backend>/config.toml`, or its old
-`.winter/config/winter-service-<backend>/config.toml`, for `docker`, `process-compose`, or `tmux`. When none of these is
-found and one cannot be looked at, as under a directory that cannot be searched, the stop counts as failed, and so does
-the preview of `--dry-run`.
-A failure of either keeps the environment, its exclude block, and its index, with `--force` too. What a nested workspace
-has already destroyed or stopped stays so.
+environments is destroyed by its own `%program% env destroy <env>`, which is given `--force`, `--strict`, and
+`--no-provision-teardown` when the parent's destroy was, and every one is attempted. When all of them succeed,
+`%program% service down workspace` runs in each nested workspace that binds a service provider: one that holds
+`.winter/config/service-<backend>/config.toml`, or its old `.winter/config/winter-service-<backend>/config.toml`, for
+`docker`, `process-compose`, or `tmux`. When none of these is found and one cannot be looked at, as under a directory
+that cannot be searched, the stop counts as failed, and so does the preview of `--dry-run`. A failure of either keeps
+the environment, its exclude block, and its index, with `--force` too. What a nested workspace has already destroyed or
+stopped stays so.
 
 ## Provision teardown
 

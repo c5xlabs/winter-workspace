@@ -12,8 +12,6 @@ use crate::workspace_files::{CONFIG_FILE, LOCAL_CONFIG_FILE};
 
 use super::{Nesting, config_unreadable, refusal, unreadable};
 
-/// The command of the child's reconciliation, as its events and its failure name it.
-const CHILD_INIT: &str = "winter-workspace setup";
 /// The outer local keys a child inherits when its entry names none.
 const INHERITED_BY_DEFAULT: &str = "git";
 
@@ -397,9 +395,10 @@ fn child_init(
     root: &Path,
     sink: &mut dyn FnMut(InitEvent),
 ) -> Result<(), checkout::Cause> {
+    let command = format!("{} setup", nesting.program());
     sink(InitEvent::CmdStarted {
         repo: repo.to_owned(),
-        command: CHILD_INIT.to_owned(),
+        command: command.clone(),
     });
     let args = ["setup"].map(OsStr::new);
     let returncode = nesting
@@ -412,7 +411,7 @@ fn child_init(
         .map_err(checkout::Cause::Repo)?;
     sink(InitEvent::CmdCompleted {
         repo: repo.to_owned(),
-        command: CHILD_INIT.to_owned(),
+        command: command.clone(),
         returncode,
     });
     if returncode == 0 {
@@ -421,7 +420,7 @@ fn child_init(
     Err(checkout::Cause::Repo(refusal(
         root,
         RepoMessage::NestedCommandFailed {
-            command: CHILD_INIT.to_owned(),
+            command,
             returncode,
         },
     )))

@@ -341,7 +341,7 @@ fn run(
 }
 
 #[test]
-fn workspace_is_the_file_in_the_path_the_call_gives_its_child() {
+fn workspace_is_the_running_executable_and_never_a_file_in_the_path() {
     let tree = TempTree::new().expect("an isolated tree");
     let stub = |directory: &str| {
         let bin = tree.root().join(directory);
@@ -352,11 +352,11 @@ fn workspace_is_the_file_in_the_path_the_call_gives_its_child() {
             &format!("#!/bin/sh\nprintf '%s' '{directory}'\n"),
         )
         .expect("a stub");
-        bin.into_os_string()
+        workspace
     };
     // `bin/` of a tree is first on its pinned `PATH`.
-    stub("bin");
-    let other = stub("other");
+    let on_path = stub("bin");
+    let own = stub("own");
     let programs = OsPrograms::new(
         &ProcessEnv::from_vars(
             tree.env()
@@ -364,26 +364,29 @@ fn workspace_is_the_file_in_the_path_the_call_gives_its_child() {
                 .map(|(name, value)| (name.to_owned(), value.to_owned())),
         ),
         false,
-    );
-    let run = |env: &[(&OsStr, &OsStr)]| {
-        programs
-            .run(&Call {
-                program: Program::Workspace,
-                args: &[],
-                cwd: tree.root(),
-                timeout: Some(Duration::from_secs(5)),
-                env,
-                remove: &[],
-                stdin: Stdin::Null,
-                group: ProcessGroup::Inherit,
-                interrupts: None,
-            })
-            .expect("a finished call")
-            .stdout
-    };
+    )
+    .with_workspace(own);
+    let path = on_path
+        .parent()
+        .expect("a directory")
+        .as_os_str()
+        .to_owned();
 
-    assert_eq!(run(&[]), b"bin");
-    assert_eq!(run(&[(OsStr::new("PATH"), other.as_os_str())]), b"other");
+    let finished = programs
+        .run(&Call {
+            program: Program::Workspace,
+            args: &[],
+            cwd: tree.root(),
+            timeout: Some(Duration::from_secs(5)),
+            env: &[(OsStr::new("PATH"), path.as_os_str())],
+            remove: &[],
+            stdin: Stdin::Null,
+            group: ProcessGroup::Inherit,
+            interrupts: None,
+        })
+        .expect("a finished call");
+
+    assert_eq!(finished.stdout, b"own");
 }
 
 #[test]

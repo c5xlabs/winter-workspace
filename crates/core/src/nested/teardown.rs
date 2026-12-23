@@ -186,7 +186,7 @@ pub(crate) fn retire_envs(
             let destroyed = call(
                 nesting,
                 child,
-                &format!("winter-workspace env destroy {env}"),
+                &format!("{} env destroy {env}", nesting.program()),
                 &forwarded.destroy_args(env),
                 &format!("nested env {env}"),
                 sink,
@@ -213,7 +213,7 @@ pub(crate) fn stop_services(
     sink: &mut dyn FnMut(InitEvent),
 ) -> bool {
     const CONTEXT: &str = "nested workspace services";
-    let command = format!("winter-workspace {}", SERVICE_DOWN.join(" "));
+    let command = format!("{} {}", nesting.program(), SERVICE_DOWN.join(" "));
     let mut stopped = true;
     for child in children {
         let repo = &child.project.common.name;
@@ -408,7 +408,7 @@ mod tests {
             tracer: &NoTrace,
         };
         let snapshot = ProcessEnv::from_vars([]);
-        let nesting = Nesting::new(&ports, &snapshot, Path::new("/ws"));
+        let nesting = Nesting::new(&ports, &snapshot, Path::new("/ws"), "winter-workspace");
         let [web, api] = ["web", "api"].map(project);
         let children = [
             child(&web, vec![env("a", &[], &[])], &[]),
@@ -470,7 +470,7 @@ mod tests {
             tracer: &NoTrace,
         };
         let snapshot = ProcessEnv::from_vars([]);
-        let nesting = Nesting::new(&ports, &snapshot, Path::new("/ws"));
+        let nesting = Nesting::new(&ports, &snapshot, Path::new("/ws"), "winter-workspace");
         let [web, api] = ["web", "api"].map(project);
         let two = vec![env("a", &[], &[]), env("b", &[], &[])];
         let children = [

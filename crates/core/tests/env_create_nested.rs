@@ -116,6 +116,7 @@ fn call(tree: &TempTree, relative: &str, args: &str) -> String {
 
 fn init(tree: &TempTree, target: &str, exit: u8) -> Vec<Value> {
     InProcess::in_tree(tree, &["env", "create", target, "--json"])
+        .executable(&tree.root().join("bin/winter-workspace"))
         .run()
         .events(exit, "env create")
 }
@@ -231,7 +232,9 @@ fn a_repeat_reports_no_write_and_reconciles_the_child_again() {
     let tree = one_child();
     init(&tree, "alpha", 0);
 
-    let ended = InProcess::in_tree(&tree, &["env", "create", "alpha"]).run();
+    let ended = InProcess::in_tree(&tree, &["env", "create", "alpha"])
+        .executable(&tree.root().join("bin/winter-workspace"))
+        .run();
 
     ended.assert_success("env create <env>");
     assert!(
@@ -262,7 +265,9 @@ fn every_environment_of_all_takes_the_step() {
     }
     fs::remove_file(tree.root().join("calls/winter")).expect("the calls");
 
-    let ended = InProcess::in_tree(&tree, &["setup", "--all", "--json"]).run();
+    let ended = InProcess::in_tree(&tree, &["setup", "--all", "--json"])
+        .executable(&tree.root().join("bin/winter-workspace"))
+        .run();
 
     let events = ended.events(0, "setup --all");
     let written: Vec<&str> = events
@@ -469,7 +474,7 @@ fn a_slice_that_moves_is_reported_before_the_overlay_changes() {
         programs: &programs,
         tracer: &NoTrace,
     };
-    let nesting = Nesting::new(&ports, &env, &workspace.root);
+    let nesting = Nesting::new(&ports, &env, &workspace.root, "winter-workspace");
     let worktree = EnvWorktree {
         project: &workspace.config.project_repositories[1],
         source: path(&tree, "projects/child"),

@@ -680,6 +680,7 @@ impl Nested {
         InProcess::new(&[&["status"], args].concat())
             .cwd(&self.root)
             .pinned(&self.tree.env())
+            .executable(&self.tree.root().join("bin/winter-workspace"))
             .run()
     }
 

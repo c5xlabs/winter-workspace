@@ -94,7 +94,7 @@ impl Fixture {
             env: "alpha",
             inferred,
         };
-        let nesting = Nesting::new(&ports, &self.env, &self.root);
+        let nesting = Nesting::new(&ports, &self.env, &self.root, "winter-workspace");
         let mut events = Vec::new();
         let succeeded = reconcile_worktree(
             &ports,

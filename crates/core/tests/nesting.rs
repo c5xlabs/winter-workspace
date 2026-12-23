@@ -119,14 +119,27 @@ impl Fixture {
         env: &ProcessEnv,
         work: impl FnOnce(&Nesting<'_>) -> T,
     ) -> T {
-        let programs = OsPrograms::new(env, false);
+        let stand_in = self.tree.root().join("bin/winter-workspace");
+        self.nested_by(&stand_in, "winter-workspace", own, env, work)
+    }
+
+    /// As [`Fixture::nested_from`], with `executable` as the running executable, invoked as `program`.
+    fn nested_by<T>(
+        &self,
+        executable: &Path,
+        program: &'static str,
+        own: &Path,
+        env: &ProcessEnv,
+        work: impl FnOnce(&Nesting<'_>) -> T,
+    ) -> T {
+        let programs = OsPrograms::new(env, false).with_workspace(executable.to_path_buf());
         let ports = PinPorts {
             files: &OsFiles,
             writer: &OsFiles,
             programs: &programs,
             tracer: &NoTrace,
         };
-        work(&Nesting::new(&ports, env, own))
+        work(&Nesting::new(&ports, env, own, program))
     }
 
     /// Each start of the stand-in: its working directory and its arguments.
@@ -274,17 +287,36 @@ fn a_root_reported_through_a_link_to_the_child_verifies() {
 }
 
 #[test]
-fn no_workspace_binary_on_the_path_is_not_started() {
+fn the_running_executable_is_started_with_no_workspace_binary_on_the_path() {
     let fixture = fixture();
-    let empty = fixture.tree.root().join("home").display().to_string();
+    // The stand-in's own tools stay reachable; no directory of the PATH holds a `winter-workspace`.
+    let env = fixture.env(&[("PATH", "/usr/bin:/bin")]);
 
-    let error = fixture.refused(&fixture.env(&[("PATH", &empty)]));
+    fixture
+        .nested(&env, |nesting| nesting.ensure_verified(&fixture.child))
+        .expect("a verified child");
+
+    assert_eq!(fixture.starts().len(), 1);
+}
+
+#[test]
+fn a_workspace_binary_on_the_path_is_not_started_and_the_failure_names_the_invoked_program() {
+    let fixture = fixture();
+    let on_path = fixture.tree.root().join("bin").display().to_string();
+    let env = fixture.env(&[("PATH", &on_path)]);
+    let absent = fixture.tree.root().join("absent/winter-workspace");
+
+    let error = *fixture
+        .nested_by(&absent, "winter workspace", &fixture.own, &env, |nesting| {
+            nesting.ensure_verified(&fixture.child)
+        })
+        .expect_err("a refusal");
 
     assert!(
         matches!(
             &error.message,
             RepoMessage::NestedNotStarted { command, root, .. }
-                if command == "winter-workspace status --json" && *root == fixture.child
+                if command == "winter workspace status --json" && *root == fixture.child
         ),
         "{error:?}"
     );
@@ -721,8 +753,7 @@ fn a_run_whose_child_cannot_be_started_names_the_command() {
     let error = fixture
         .nested(&env, |nesting| {
             nesting.ensure_verified(&fixture.child).expect("verified");
-            // The stand-in stays the file found on the PATH, so that the lookup never reaches a directory of
-            // the host; its interpreter is absent, so it cannot start.
+            // The stand-in stays the running executable; its interpreter is absent, so it cannot start.
             let broken = format!("#!{}\n", fixture.tree.root().join("absent").display());
             fixture
                 .tree

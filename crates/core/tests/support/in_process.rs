@@ -90,6 +90,7 @@ pub struct InProcess {
     interrupts: Arc<Interrupts>,
     homes: Homes,
     invoked: &'static str,
+    executable: PathBuf,
 }
 
 /// No user is known: the default of an invocation, so no test reads the host's password database.
@@ -115,7 +116,14 @@ impl InProcess {
                 user: no_user,
             },
             invoked: "winter-workspace",
+            executable: PathBuf::from("/opt/winter/bin/winter-workspace"),
         }
+    }
+
+    /// Sets the path of the running executable, which a nested workspace is driven by.
+    pub fn executable(mut self, executable: &Path) -> Self {
+        self.executable = executable.to_path_buf();
+        self
     }
 
     /// An invocation of `args` in the workspace directory of `tree`, under the whole pinned environment.
@@ -254,7 +262,7 @@ impl InProcess {
                 invoked: self.invoked,
                 version: "0.1.0",
             },
-            executable: PathBuf::from("/opt/winter/bin/winter-workspace"),
+            executable: self.executable,
             stdin: &mut stdin,
             inherit_stdin: false,
             stdout,

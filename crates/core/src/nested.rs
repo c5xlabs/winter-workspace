@@ -120,6 +120,8 @@ pub fn child_environment(
 pub struct Nesting<'p> {
     ports: &'p Ports<'p>,
     snapshot: &'p ProcessEnv,
+    /// The name this program was invoked as, which every nested command shown to the reader is named by.
+    program: &'static str,
     /// The workspace root of this invocation, resolved.
     own_root: PathBuf,
     /// The roots of the nested calls this invocation runs in, outermost first.
@@ -129,15 +131,27 @@ pub struct Nesting<'p> {
 }
 
 impl<'p> Nesting<'p> {
-    /// The nested calls of the invocation with the environment `snapshot` in the workspace `own_root`.
-    pub fn new(ports: &'p Ports<'p>, snapshot: &'p ProcessEnv, own_root: &Path) -> Self {
+    /// The nested calls of the invocation with the environment `snapshot` in the workspace `own_root`, invoked
+    /// as `program`.
+    pub fn new(
+        ports: &'p Ports<'p>,
+        snapshot: &'p ProcessEnv,
+        own_root: &Path,
+        program: &'static str,
+    ) -> Self {
         Self {
             ports,
             snapshot,
+            program,
             own_root: ports.files.resolve(own_root),
             chain: chain(snapshot),
             verified: Mutex::default(),
         }
+    }
+
+    /// The name this program was invoked as, which nested commands shown to the reader are named by.
+    pub(crate) fn program(&self) -> &'static str {
+        self.program
     }
 
     /// What the nested workspace at `root` holds. The status of the child is read on every call, and verifies
@@ -254,7 +268,7 @@ impl<'p> Nesting<'p> {
     fn read_status(&self, root: &Path, resolved: PathBuf) -> Result<Value, Box<RepoError>> {
         let finished = self.run_status(root)?;
         if !matches!(finished.exit, Exit::Code(0 | 1)) {
-            return Err(status_failed(root, &finished));
+            return Err(status_failed(self.program, root, &finished));
         }
         let document: Value = serde_json::from_slice(&finished.stdout).map_err(|error| {
             refusal(
@@ -318,7 +332,7 @@ impl<'p> Nesting<'p> {
             interrupts: None,
         })
         .map_err(|error| {
-            let mut command = Program::Workspace.name().to_owned();
+            let mut command = self.program.to_owned();
             for arg in args {
                 command.push(' ');
                 command.push_str(&arg.to_string_lossy());
@@ -411,8 +425,8 @@ fn shape(root: &Path, fault: ShapeFault) -> Box<RepoError> {
 }
 
 /// The error of a status read that ended otherwise than with exit 0 or 1, with the call and what it wrote to
-/// its stderr.
-fn status_failed(root: &Path, finished: &Finished) -> Box<RepoError> {
+/// its stderr, naming the program as it was invoked, `program`.
+fn status_failed(program: &str, root: &Path, finished: &Finished) -> Box<RepoError> {
     let stderr = String::from_utf8_lossy(&finished.stderr);
     let stderr = stderr.trim();
     let mut args = STATUS_ARGS.iter().map(|&arg| arg.to_owned());
@@ -420,7 +434,7 @@ fn status_failed(root: &Path, finished: &Finished) -> Box<RepoError> {
         message: RepoMessage::NestedStatusFailed {
             root: root.to_owned(),
         },
-        program: Some(Program::Workspace.name().to_owned()),
+        program: Some(program.to_owned()),
         subcommand: args.next(),
         args: args.collect(),
         cwd: Some(root.to_owned()),
@@ -540,7 +554,7 @@ mod tests {
         };
         let args = ["setup"].map(OsStr::new);
 
-        let code = Nesting::new(&ports, &snapshot, Path::new("/own")).run(
+        let code = Nesting::new(&ports, &snapshot, Path::new("/own"), "winter-workspace").run(
             Path::new("/child"),
             &args,
             &mut |_| {},
@@ -572,7 +586,8 @@ mod tests {
             programs: &programs,
             tracer: &NoTrace,
         };
-        Nesting::new(&ports, &snapshot, Path::new("/own")).binds_service(Path::new("/child"))
+        Nesting::new(&ports, &snapshot, Path::new("/own"), "winter-workspace")
+            .binds_service(Path::new("/child"))
     }
 
     #[test]
