@@ -280,7 +280,8 @@ pub(crate) fn run_with(entries: &[Entry], invocation: Invocation<'_>) -> Termina
                 }
             };
             let programs = OsPrograms::new(&env, inherit_stdin)
-                .with_controlling_terminal(has_controlling_terminal);
+                .with_controlling_terminal(has_controlling_terminal)
+                .with_workspace(executable.clone());
             let host = OsProviderHost::new(cwd.clone(), executable, http);
             let mut cx = Context {
                 cwd: &cwd,

@@ -1,5 +1,5 @@
-//! Nested workspaces end to end: the built binary drives each workspace, with a `winter-workspace` fixture translating
-//! the installed CLI's commands at the nested boundary.
+//! Nested workspaces end to end: the built binary drives each workspace, itself included, by its own path. A
+//! `winter-workspace` first on the `PATH` of every run is an impostor that must never be started.
 
 use std::fs;
 use std::path::Path;
@@ -99,7 +99,7 @@ fn outer_holding(
         builder = builder.remote(name, vec![seed]);
     }
     builder.build().expect("a workspace");
-    install_workspace(&tree);
+    install_impostor(&tree);
     tree
 }
 
@@ -110,34 +110,23 @@ fn one_level(settings: &str) -> TempTree {
     outer(&[("child", child)], &[], &["api"])
 }
 
-/// Records the arguments of each child call before running the built binary as `winter-workspace`.
-fn install_workspace(tree: &TempTree) {
+/// Places a `winter-workspace` first on the pinned `PATH` that notes each start and fails, so that a nested
+/// call that looks the program up instead of starting the running executable is seen.
+fn install_impostor(tree: &TempTree) {
     let script = format!(
         "#!/bin/sh\n\
-         here=$(pwd -P)\n\
-         echo \"start $here $*\" >>'{journal}'\n\
-         '{BINARY}' \"$@\"\n\
-         code=$?\n\
-         echo \"end $here $* -> $code\" >>'{journal}'\n\
-         exit $code\n",
+         echo \"impostor $(pwd -P) $*\" >>'{journal}'\n\
+         exit 97\n",
         journal = tree.root().join("calls/winter").display(),
     );
     tree.executable(&tree.root().join("bin/winter-workspace"), &script)
-        .expect("the built binary as winter-workspace");
+        .expect("an impostor winter-workspace");
 }
 
-/// What `winter-workspace` noted since the last [`forget_runs`], each directory from the outer workspace.
-fn runs(tree: &TempTree) -> Vec<String> {
-    let root = format!("{}/", tree.workspace_dir().display());
-    fs::read_to_string(tree.root().join("calls/winter"))
-        .unwrap_or_default()
-        .lines()
-        .map(|line| line.replace(&root, ""))
-        .collect()
-}
-
-fn forget_runs(tree: &TempTree) {
-    fs::write(tree.root().join("calls/winter"), "").expect("the journal");
+/// Asserts that the impostor on the `PATH` was never started.
+fn assert_no_impostor(tree: &TempTree) {
+    let journal = fs::read_to_string(tree.root().join("calls/winter")).unwrap_or_default();
+    assert_eq!(journal, "", "the impostor on the PATH was started");
 }
 
 /// The built binary with `args` in the directory `relative` of the outer workspace, under the pinned
@@ -267,16 +256,7 @@ fn init_delegates_to_the_child_which_reports_its_delegated_ports_and_prefix() {
 
     let source = path(&tree, CHILD_ROOT).join("projects/api");
     assert!(source.join("README").is_file(), "{}", source.display());
-    assert_eq!(
-        runs(&tree),
-        [
-            // The child has no source checkout yet, which its status reports with exit 1.
-            "start alpha/child status --json",
-            "end alpha/child status --json -> 1",
-            "start alpha/child setup",
-            "end alpha/child setup -> 0",
-        ]
-    );
+    assert_no_impostor(&tree);
 
     succeed(&tree, CHILD_ROOT, &["env", "create", "one"]);
 
@@ -316,7 +296,6 @@ fn assert_unpushed_work_refuses_the_teardown(leave: impl FnOnce(&TempTree), name
     leave(&tree);
 
     assert_eq!(outer_row(&tree, "child", 0)["nested"], read_member(1, true));
-    forget_runs(&tree);
     let events = events(&tree, &["env", "destroy", "alpha", "--json"], 1);
     let refusal = format!(
         "refusing to destroy — unpushed work in nested workspaces: child (nested: {named}). It would be deleted \
@@ -324,13 +303,7 @@ fn assert_unpushed_work_refuses_the_teardown(leave: impl FnOnce(&TempTree), name
          --force to delete it."
     );
     assert_eq!(errors(&events, "alpha"), [refusal]);
-    assert_eq!(
-        runs(&tree),
-        [
-            "start alpha/child status --json",
-            "end alpha/child status --json -> 0",
-        ]
-    );
+    assert_no_impostor(&tree);
     assert_alpha_kept(&tree);
     assert!(path(&tree, CHILD_ENV).join("api").is_dir());
 }
@@ -388,43 +361,21 @@ fn two_levels_are_read_through_and_destroyed_innermost_first() {
         outer_row(&tree, "child", 0)["nested"],
         read_member(1, false)
     );
-    forget_runs(&tree);
 
     stash(&tree, "alpha/child/one/inner/one/app");
 
     assert_eq!(outer_row(&tree, "child", 0)["nested"], read_member(1, true));
-    // The outer read runs the child's, which runs the inner one inside it.
-    assert_eq!(
-        runs(&tree),
-        [
-            "start alpha/child status --json",
-            "start alpha/child/one/inner status --json",
-            "end alpha/child/one/inner status --json -> 0",
-            "end alpha/child status --json -> 0",
-        ]
-    );
-    forget_runs(&tree);
+    // The outer read reaches the inner workspace only through the child's own read of it.
 
     let events = events(&tree, &["env", "destroy", "alpha", "--force", "--json"], 0);
 
-    let destroys: Vec<String> = runs(&tree)
-        .into_iter()
-        .filter(|run| run.contains(" env destroy "))
-        .collect();
-    assert_eq!(
-        destroys,
-        [
-            "start alpha/child env destroy one --force",
-            "start alpha/child/one/inner env destroy one --force",
-            "end alpha/child/one/inner env destroy one --force -> 0",
-            "end alpha/child env destroy one --force -> 0",
-        ]
-    );
+    assert!(!path(&tree, INNER_ROOT).exists());
     assert!(
         position_of(&events, "nested_env_destroyed") < position_of(&events, "worktree_removed"),
         "{events:?}"
     );
     assert_alpha_removed(&tree);
+    assert_no_impostor(&tree);
 }
 
 #[test]
@@ -466,7 +417,6 @@ fn a_failed_stop_of_the_childs_services_keeps_the_outer_env() {
     let provider = (".winter/config/service-tmux/config.toml", "service = 1\n");
     let tree = outer_holding(&[("child", child)], &[], &["api"], &[provider]);
     succeed(&tree, "", &["env", "create", "alpha"]);
-    forget_runs(&tree);
 
     let events = events(&tree, &["env", "destroy", "alpha", "--force", "--json"], 1);
 
@@ -491,8 +441,7 @@ fn a_failed_stop_of_the_childs_services_keeps_the_outer_env() {
         errors(&events, "alpha"),
         ["aborting destroy — a nested workspace's services could not be stopped; keeping the env."]
     );
-    let ended = format!("end alpha/child service down workspace -> {code}");
-    assert!(runs(&tree).contains(&ended), "{:?}", runs(&tree));
+    assert_no_impostor(&tree);
     assert_alpha_kept(&tree);
 }
 
@@ -505,7 +454,6 @@ fn a_run_whose_own_root_is_on_the_chain_starts_no_nested_command() {
         &["api", "web"],
     );
     succeed(&tree, "", &["env", "create", "alpha"]);
-    forget_runs(&tree);
     let root = tree.workspace_dir().display().to_string();
     let chain = [("WINTER_NESTED_CHAIN", root.as_str())];
     let refusal = |name: &str| {
@@ -534,5 +482,5 @@ fn a_run_whose_own_root_is_on_the_chain_starts_no_nested_command() {
         };
         assert!(error.starts_with(&refusal(name)), "{error}");
     }
-    assert_eq!(runs(&tree), Vec::<String>::new());
+    assert_no_impostor(&tree);
 }

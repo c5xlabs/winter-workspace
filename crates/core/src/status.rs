@@ -976,7 +976,7 @@ fn read_nested(
         })
         .unzip();
 
-    let nesting = Nesting::new(ports, env, root);
+    let nesting = Nesting::new(ports, env, root, diagnostics.program);
     let work = |path: &PathBuf, _: &mut Diagnostics<'_>| nested_member(nesting.state(path));
     let read = probe_each(diagnostics, paths, |path| path, &work)?;
     for (member, read) in members.into_iter().zip(read) {

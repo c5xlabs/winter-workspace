@@ -263,7 +263,7 @@ pub fn destroy(
     sink: &mut InitSink<'_>,
 ) -> RunEnd {
     ports.in_own_repository(|ports| {
-        let nesting = Nesting::new(ports, env, &workspace.root);
+        let nesting = Nesting::new(ports, env, &workspace.root, diagnostics.program);
         let mut target = Target {
             ports,
             env,

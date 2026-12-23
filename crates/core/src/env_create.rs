@@ -339,7 +339,7 @@ fn steps(
     }
 
     // One value for the target, so that a root verified once is not read again.
-    let nesting = Nesting::new(ports, env, root);
+    let nesting = Nesting::new(ports, env, root, program);
     success &= bootstrap::schedule(ready.len(), emit, &|index, send| {
         let w = &ready[index];
         worktree::run(ports, env, workspace, w, &nesting, program, &mut |event| {

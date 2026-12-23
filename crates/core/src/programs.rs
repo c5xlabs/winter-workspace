@@ -92,8 +92,8 @@ pub enum Program {
     Git,
     /// `/bin/sh -c`, with the command line supplied as the first argument.
     Shell,
-    /// This tool, `winter-workspace`, looked up in the `PATH` the child receives. A nested workspace is driven
-    /// by it.
+    /// This tool: the running executable, by its absolute path, never looked up in a `PATH`. A nested workspace
+    /// is driven by it.
     Workspace,
     /// The program the first argument names, started with the others as its arguments and no shell in between.
     /// A word that holds `/` is that path, relative to the working directory of the call; any other is looked up
@@ -509,6 +509,8 @@ pub struct OsPrograms {
     path: Option<OsString>,
     inherit_stdin: bool,
     has_controlling_terminal: bool,
+    /// The running executable, which [`Program::Workspace`] starts; `None` when it is not known.
+    workspace: Option<PathBuf>,
 }
 
 impl OsPrograms {
@@ -522,7 +524,14 @@ impl OsPrograms {
             path,
             inherit_stdin,
             has_controlling_terminal: false,
+            workspace: None,
         }
+    }
+
+    /// The same programs, which start `executable` for [`Program::Workspace`].
+    pub fn with_workspace(mut self, executable: PathBuf) -> Self {
+        self.workspace = Some(executable);
+        self
     }
 
     /// The same programs, which answer `has` for [`RunPrograms::has_controlling_terminal`].
@@ -532,19 +541,21 @@ impl OsPrograms {
     }
 
     /// The file `call` starts, by `executable`. The shell is `/bin/sh`. Git is searched for in the `PATH` of the
-    /// snapshot, and `winter-workspace` in the `PATH` the child receives: that of `call.env` when it sets one, its last
-    /// when it sets several, else the snapshot's. The file of [`Program::Argv`] is its first argument: that path
+    /// snapshot. `winter-workspace` is the running executable [`OsPrograms::with_workspace`] names, and no
+    /// file at all when none was named. The file of [`Program::Argv`] is its first argument: that path
     /// when it holds `/`, else the file of that name in the `PATH` of the composed environment of the child.
     fn locate(&self, call: &Call<'_>, executable: &dyn Fn(&Path) -> bool) -> io::Result<PathBuf> {
         let path = match call.program {
             Program::Shell => return Ok(PathBuf::from(call.program.name())),
             Program::Git => self.path.as_deref(),
-            Program::Workspace => call
-                .env
-                .iter()
-                .rfind(|(name, _)| *name == OsStr::new("PATH"))
-                .map(|&(_, value)| value)
-                .or(self.path.as_deref()),
+            Program::Workspace => {
+                return self.workspace.clone().ok_or_else(|| {
+                    io::Error::new(
+                        io::ErrorKind::NotFound,
+                        "the path of the running executable is not known",
+                    )
+                });
+            }
             Program::Argv => return self.locate_argv(call, executable),
         };
         let name = call.program.name();
@@ -2040,39 +2051,41 @@ mod tests {
     ];
 
     #[test]
-    fn workspace_is_found_past_the_virtual_environment_the_scrub_dropped() {
-        let scrub = crate::nested::scrubbed(&virtual_snapshot());
-        let env: Vec<(&OsStr, &OsStr)> = scrub
-            .env
-            .iter()
-            .map(|(name, value)| (name.as_os_str(), value.as_os_str()))
-            .collect();
+    fn workspace_is_the_running_executable_whatever_path_holds() {
+        let env = [(OsStr::new("PATH"), OsStr::new("/later"))];
+        let programs = OsPrograms::new(&virtual_snapshot(), false)
+            .with_workspace(PathBuf::from("/opt/winter/bin/winter-workspace"));
+        let call = Call {
+            program: Program::Workspace,
+            args: &[],
+            cwd: Path::new("/work"),
+            timeout: None,
+            env: &env,
+            remove: &[],
+            stdin: Stdin::Null,
+            group: Group::Inherit,
+            interrupts: None,
+        };
+        let asked = RefCell::new(Vec::new());
 
-        let (program, asked) = located(Program::Workspace, &env, &HELD);
+        let found = programs.locate(&call, &|candidate| {
+            asked.borrow_mut().push(candidate.to_owned());
+            HELD.iter().any(|held| Path::new(held) == candidate)
+        });
 
-        assert_eq!(program, Some(PathBuf::from("/later/winter-workspace")));
-        assert_eq!(asked, [Path::new("/later/winter-workspace")]);
+        assert_eq!(
+            found.ok(),
+            Some(PathBuf::from("/opt/winter/bin/winter-workspace"))
+        );
+        assert!(asked.into_inner().is_empty());
     }
 
     #[test]
-    fn workspace_without_a_path_of_its_own_is_searched_for_in_that_of_the_snapshot() {
-        let other = [(OsStr::new("HOME"), OsStr::new("/home/a"))];
+    fn workspace_with_no_running_executable_named_is_not_searched_for_on_path() {
+        let (program, asked) = located(Program::Workspace, &[], &HELD);
 
-        let (program, _) = located(Program::Workspace, &other, &HELD);
-
-        assert_eq!(program, Some(PathBuf::from("/venv/bin/winter-workspace")));
-    }
-
-    #[test]
-    fn the_last_path_a_call_sets_is_the_one_workspace_is_searched_for_in() {
-        let env = [
-            (OsStr::new("PATH"), OsStr::new("/venv/bin")),
-            (OsStr::new("PATH"), OsStr::new("/later")),
-        ];
-
-        let (program, _) = located(Program::Workspace, &env, &HELD);
-
-        assert_eq!(program, Some(PathBuf::from("/later/winter-workspace")));
+        assert_eq!(program, None);
+        assert!(asked.is_empty());
     }
 
     #[test]
