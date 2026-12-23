@@ -168,3 +168,34 @@ fn names_from_the_workspace_reach_the_terminal_as_one_escaped_line() {
         assert!(all.contains("e^[[2J^Jplug"), "{args:?}: {all}");
     }
 }
+
+#[test]
+fn an_extension_name_from_the_configuration_is_one_escaped_line() {
+    let f = Fixture::new();
+    let config = f.root.join(".winter/config.toml");
+    let mut text = fs::read_to_string(&config).expect("config");
+    text.push_str(
+        "\n[[standalone_repository]]\nname = \"x\\u001b[2J\\u009b1m\\u0007\\nFORGED [personal] enabled\"\npath = \"ext\"\n",
+    );
+    fs::write(&config, text).expect("config");
+    let ext = f.root.join("ext");
+    fs::create_dir_all(&ext).expect("the extension");
+    fs::write(ext.join("winter-ext.toml"), "prefix = \"ext\"\n").expect("winter-ext.toml");
+    f.declare(&ext, &declaration("ext"));
+
+    let ended = f.run(&["inspect", "plugins"]);
+    ended.assert_success("inspect");
+    assert!(
+        ended.stdout.contains("extension x^[[2J"),
+        "{}",
+        ended.stdout
+    );
+    for control in ['\u{1b}', '\u{9b}', '\u{7}'] {
+        assert!(!ended.stdout.contains(control), "{}", ended.stdout);
+    }
+    assert!(
+        !ended.stdout.lines().any(|line| line.starts_with("FORGED")),
+        "{}",
+        ended.stdout
+    );
+}

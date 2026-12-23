@@ -125,7 +125,7 @@ pub(crate) fn text(registry: &PluginRegistry) -> String {
         out.push_str(&format!(
             "\n{} [{}] {}\n",
             one_line(id(source)),
-            kind(source),
+            one_line(&kind(source)),
             source.state.label()
         ));
         out.push_str(&format!("  Path    {}\n", shown(&source.declared)));
