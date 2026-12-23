@@ -1,9 +1,9 @@
 {"target":"projects/","type":"target_started"}
 {"action":"workspace_excludes_updated","detail":"/projects/","location":"<ROOT>/workspace/.git/info/exclude","repo":"winter","type":"repo_action"}
-{"action":"workspace_excludes_updated","detail":"/.winter/logs/, /.winter/state.toml, /.winter/process-compose/, /AGENTS.winter.md","location":"<ROOT>/workspace/.git/info/exclude","repo":"winter","type":"repo_action"}
-{"action":"cloned","detail":"","location":"<ROOT>/workspace/projects/api","repo":"api","type":"repo_action"}
+{"action":"workspace_excludes_updated","detail":"/.winter/logs/, /.winter/setup.lock, /.winter/state.toml, /.winter/process-compose/, /AGENTS.winter.md","location":"<ROOT>/workspace/.git/info/exclude","repo":"winter","type":"repo_action"}
 {"action":"cloned","detail":"","location":"<ROOT>/workspace/projects/web","repo":"web","type":"repo_action"}
 {"command":"echo web ready","repo":"web","type":"cmd_started"}
+{"action":"cloned","detail":"","location":"<ROOT>/workspace/projects/api","repo":"api","type":"repo_action"}
 {"command":"echo before","repo":"api","type":"cmd_started"}
 {"line":"web ready","repo":"web","type":"cmd_output_line"}
 {"command":"echo web ready","repo":"web","returncode":0,"type":"cmd_completed"}

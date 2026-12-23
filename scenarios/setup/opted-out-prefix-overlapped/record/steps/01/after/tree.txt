@@ -35,6 +35,7 @@ d workspace/.opencode/skill/kit-x-gamma
 f - 20f294b1df8c5c1f9b0502ad8aa831938fdf5b30 workspace/.opencode/skill/kit-x-gamma/SKILL.md
 d workspace/.winter
 f - f6fff488cd308212a9e55ced2a1f66d98694594a workspace/.winter/config.toml
+f - da39a3ee5e6b4b0d3255bfef95601890afd80709 workspace/.winter/setup.lock
 f - 0da9baed8ce4c7e6acbd26d2465820c5365c30b9 workspace/AGENTS.winter.md
 d workspace/extra
 d workspace/extra/.git

@@ -6,6 +6,7 @@ d workspace
 d workspace/.git
 d workspace/.winter
 f - bf2fa34ef1cdd8891443a5f6cbcbbabdb839661f workspace/.winter/config.toml
+f - da39a3ee5e6b4b0d3255bfef95601890afd80709 workspace/.winter/setup.lock
 d workspace/projects
 d workspace/skills
 d workspace/skills/note

@@ -52,6 +52,7 @@ exclude
     
     # >>> winter-workspace/artifacts (managed by winter)
     /.winter/logs/
+    /.winter/setup.lock
     /.winter/state.toml
     /.winter/process-compose/
     /AGENTS.winter.md

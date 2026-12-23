@@ -18,6 +18,7 @@ d workspace/.opencode/skill/kit-alpha
 f - 1a11507b56a5a429d9d875d69e94b439eb9d187c workspace/.opencode/skill/kit-alpha/SKILL.md
 d workspace/.winter
 f - acf7bdae1868d334715aa8705cdb98a152ff4ecc workspace/.winter/config.toml
+f - da39a3ee5e6b4b0d3255bfef95601890afd80709 workspace/.winter/setup.lock
 f - 497a71ce9107ece3574b6d0d3f37051b83a1a8ae workspace/.winter/state.toml
 f - 111c0110602c62ff90bd68f44a98d84e4fc38b62 workspace/AGENTS.md
 f - db6f4aca635a8e805934f93f9dc159902a5c7241 workspace/AGENTS.winter.md

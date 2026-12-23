@@ -1,6 +1,8 @@
 //! Shared reconciliation reporting for workspace setup and environment creation.
 
+use crate::bootstrap::BootstrapError;
 use crate::bootstrap::{self, InitEvent, TextStream};
+use crate::config_load;
 use crate::context::Context;
 use crate::diagnostics::{self, Diagnostics};
 use crate::env_create::{self, EnvInitError};
@@ -9,6 +11,10 @@ use crate::pins::repin::RunEnd;
 use crate::ports::Ports;
 use crate::termination::{CommandError, Termination};
 
+/// The file under the workspace root that `setup` locks for the whole reconciliation, so two runs in one
+/// workspace take turns rather than race.
+pub(crate) const SETUP_LOCK: &str = ".winter/setup.lock";
+
 pub(crate) enum Target<'a> {
     Workspace,
     All,
@@ -16,6 +22,35 @@ pub(crate) enum Target<'a> {
 }
 
 pub(crate) fn run(cx: &mut Context<'_>, target: Target<'_>, json: bool) -> Termination {
+    // The lock is taken once the configuration loads, so a start outside any workspace or with a configuration
+    // that does not load changes nothing; the reconciliation reports either itself.
+    let root = match target {
+        Target::Workspace | Target::All => config_load::load(cx.files, cx.cwd)
+            .ok()
+            .map(|workspace| workspace.root),
+        Target::Environment(_) => None,
+    };
+    let _held = match root {
+        Some(root) => {
+            let path = root.join(SETUP_LOCK);
+            let err = &mut *cx.err;
+            let mut waiting = || {
+                diagnostics::notice(
+                    err,
+                    &format!("waiting for another setup of {} to finish", root.display()),
+                );
+            };
+            match cx.file_writer.hold(&path, &mut waiting) {
+                Ok(held) => Some(held),
+                Err(source) => {
+                    return Termination::Command(Box::new(CommandError::Bootstrap(
+                        BootstrapError::SetupLock { path, source },
+                    )));
+                }
+            }
+        }
+        None => None,
+    };
     let ports = Ports {
         files: cx.files,
         writer: cx.file_writer,

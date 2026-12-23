@@ -24,8 +24,9 @@ use crate::workspace_files::{PROJECTS_DIR, standalone_location};
 
 /// The lines of the `winter-workspace/artifacts` exclude block: the machine-local files and directories winter
 /// writes at the workspace root.
-const ARTIFACT_EXCLUDES: [&str; 4] = [
+const ARTIFACT_EXCLUDES: [&str; 5] = [
     "/.winter/logs/",
+    "/.winter/setup.lock",
     "/.winter/state.toml",
     "/.winter/process-compose/",
     "/AGENTS.winter.md",
@@ -52,6 +53,12 @@ pub enum BootstrapError {
         "'workspace' is a reserved service scope and cannot be used as a feature environment name"
     )]
     WorkspaceTarget,
+    #[error("cannot lock {} for setup: {source}", .path.display())]
+    SetupLock {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
 }
 
 /// A failure before reconciliation can start.

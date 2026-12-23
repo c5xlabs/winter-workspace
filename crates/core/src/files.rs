@@ -208,9 +208,8 @@ pub struct LockGuard {
     _file: Option<std::fs::File>,
 }
 
-#[cfg(test)]
 impl LockGuard {
-    /// A lock without an operating-system resource, for in-memory hosts.
+    /// A lock without an operating-system resource, for in-memory hosts and ports.
     pub(crate) fn empty() -> Self {
         Self { _file: None }
     }
@@ -378,6 +377,14 @@ pub trait WriteFiles: Sync {
     /// the directory for permission, so this is how a file that refuses a plain write is told from one that
     /// does not.
     fn writable_mode(&self, path: &Path) -> io::Result<u32>;
+
+    /// An exclusive advisory lock on the file at `path`, created when missing, held until the guard drops or
+    /// the process ends in any way. When another holder has it, `waiting` is called once and the call waits.
+    /// A port with no operating-system files holds nothing.
+    fn hold(&self, path: &Path, waiting: &mut dyn FnMut()) -> io::Result<LockGuard> {
+        let _ = (path, waiting);
+        Ok(LockGuard::empty())
+    }
 }
 
 /// Makes scratch files: a file in a directory of its own, which is removed with its handle.
@@ -662,6 +669,22 @@ impl WriteFiles for OsFiles {
     fn writable_mode(&self, path: &Path) -> io::Result<u32> {
         let file = std::fs::OpenOptions::new().write(true).open(path)?;
         Ok(file.metadata()?.permissions().mode() & 0o7777)
+    }
+
+    fn hold(&self, path: &Path, waiting: &mut dyn FnMut()) -> io::Result<LockGuard> {
+        let file = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)?;
+        match file.try_lock() {
+            Ok(()) => {}
+            Err(std::fs::TryLockError::WouldBlock) => {
+                waiting();
+                lock_exclusive(&file)?;
+            }
+            Err(std::fs::TryLockError::Error(error)) => return Err(error),
+        }
+        Ok(LockGuard { _file: Some(file) })
     }
 }
 
