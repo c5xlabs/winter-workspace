@@ -1,7 +1,7 @@
 //! The base environment of the processes the tmux provider starts, the process table, and the termination of
 //! a pane's descendants.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::Path;
@@ -205,11 +205,7 @@ fn signal_descendants(
     signal: Signal,
     unsent: &mut Vec<(u32, Signal, SignalError)>,
 ) -> Result<(), TerminationFailure> {
-    let mut found = Vec::new();
-    for &root in roots {
-        descendants(table, root, &mut found).map_err(TerminationFailure::Inspection)?;
-    }
-    for pid in found {
+    for pid in descendants(table, roots).map_err(TerminationFailure::Inspection)? {
         match host.signal(pid, signal) {
             Ok(()) | Err(SignalError::NoSuchProcess) => {}
             Err(error) => unsent.push((pid, signal, error)),
@@ -218,17 +214,32 @@ fn signal_descendants(
     Ok(())
 }
 
-/// Appends the descendants of `pid` depth first, those of each child before the child.
-fn descendants(
-    table: &dyn ProcessTable,
-    pid: u32,
-    into: &mut Vec<u32>,
-) -> Result<(), ProcessError> {
-    for child in table.children(pid)? {
-        descendants(table, child, into)?;
-        into.push(child);
+/// The descendants of `roots` depth first, those of each child before the child, each once and no root among
+/// them. The walk ends whatever the table answers: pids reused between two reads can make it name a process
+/// its own ancestor.
+fn descendants(table: &dyn ProcessTable, roots: &[u32]) -> Result<Vec<u32>, ProcessError> {
+    let mut seen: BTreeSet<u32> = roots.iter().copied().collect();
+    let mut found = Vec::new();
+    for &root in roots {
+        // The processes from `root` down to the one being walked, each with its children still to walk.
+        let mut path = vec![(root, table.children(root)?.into_iter())];
+        while let Some((pid, children)) = path.last_mut() {
+            let pid = *pid;
+            match children.next() {
+                Some(child) if seen.insert(child) => {
+                    path.push((child, table.children(child)?.into_iter()));
+                }
+                Some(_) => {}
+                None => {
+                    path.pop();
+                    if !path.is_empty() {
+                        found.push(pid);
+                    }
+                }
+            }
+        }
     }
-    Ok(())
+    Ok(found)
 }
 
 #[cfg(test)]
@@ -319,6 +330,27 @@ mod tests {
         // One sleep, taken after the three TERMs.
         assert_eq!(*slept.lock().expect("slept"), [3]);
         assert_eq!(host.monotonic(), Duration::from_secs(1));
+    }
+
+    #[test]
+    fn a_cycle_of_parents_is_walked_once_and_signals_no_root() {
+        let tree = Tree::default();
+        *tree.children.lock().expect("tree") =
+            [(ROOT, vec![A]), (A, vec![A, B]), (B, vec![ROOT, A, C])].into();
+
+        assert_eq!(descendants(&tree, &[ROOT]), Ok(vec![C, B, A]));
+        assert_eq!(*tree.asked.lock().expect("asked"), [ROOT, A, B, C]);
+    }
+
+    #[test]
+    fn a_chain_of_any_depth_is_walked() {
+        const DEPTH: u32 = 200_000;
+        let tree = Tree::default();
+        *tree.children.lock().expect("tree") = (1..DEPTH).map(|pid| (pid, vec![pid + 1])).collect();
+
+        let found = descendants(&tree, &[1]).expect("walked");
+
+        assert!(found.into_iter().eq((2..=DEPTH).rev()));
     }
 
     #[test]
