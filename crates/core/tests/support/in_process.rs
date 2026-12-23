@@ -8,7 +8,10 @@
 use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::Duration;
 
 use serde_json::Value;
 use winter_workspace_core::{
@@ -84,7 +87,7 @@ pub struct InProcess {
     stdout_is_terminal: bool,
     stderr_is_terminal: bool,
     has_controlling_terminal: bool,
-    interrupts: Interrupts,
+    interrupts: Arc<Interrupts>,
     homes: Homes,
     invoked: &'static str,
 }
@@ -106,7 +109,7 @@ impl InProcess {
             stdout_is_terminal: false,
             stderr_is_terminal: false,
             has_controlling_terminal: false,
-            interrupts: Interrupts::new(),
+            interrupts: Arc::new(Interrupts::new()),
             homes: Homes {
                 own: None,
                 user: no_user,
@@ -193,6 +196,33 @@ impl InProcess {
     pub fn controlling_terminal(mut self) -> Self {
         self.has_controlling_terminal = true;
         self
+    }
+
+    /// Runs the invocation as [`InProcess::run`] does, while another thread watches `ready` and, the first time it
+    /// holds, notes an interrupt as the process's handler would. Returns what the invocation ended with, and whether
+    /// the command deferred the interrupt when it was noted, or `None` when `ready` never held before the end.
+    pub fn run_interrupting(self, ready: impl Fn() -> bool + Send) -> (Ended, Option<bool>) {
+        let finished = AtomicBool::new(false);
+        let interrupts = Arc::clone(&self.interrupts);
+        thread::scope(|scope| {
+            let finished = &finished;
+            let watcher = scope.spawn(move || {
+                loop {
+                    if ready() {
+                        let deferred = interrupts.is_deferred();
+                        interrupts.note();
+                        return Some(deferred);
+                    }
+                    if finished.load(Ordering::SeqCst) {
+                        return None;
+                    }
+                    thread::sleep(Duration::from_millis(2));
+                }
+            });
+            let ended = self.run();
+            finished.store(true, Ordering::SeqCst);
+            (ended, watcher.join().expect("the watcher"))
+        })
     }
 
     /// Runs the invocation with an in-memory stdout and stderr, and returns both as text.

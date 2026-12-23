@@ -86,25 +86,62 @@ impl Fixture {
             .run()
     }
 
-    /// The same invocation, with an interrupt already noted, as if one had arrived as the program started.
-    pub fn run_interrupted(&self, args: &[&str]) -> Ended {
+    /// An invocation of `args` as [`Fixture::run`] makes, in which an interrupt is noted once the program `name` of
+    /// `directory`, written by [`Fixture::stoppable_program`], has started. Returns what the invocation ended with, and
+    /// whether the command deferred the interrupt when it was noted, or `None` when the program never started.
+    pub fn run_interrupted_once_started(
+        &self,
+        args: &[&str],
+        directory: &Path,
+        name: &str,
+    ) -> (Ended, Option<bool>) {
+        let ready = directory.join(format!("{name}.ready"));
+        let _contained = Contained(ready.clone());
         InProcess::new(args)
             .cwd(&self.root)
             .pinned(&self.tree.env())
             .homes(Some(&self.home()), |_| None)
-            .interrupt_pending()
-            .run()
+            .run_interrupting(|| ready.exists())
     }
 
-    /// Writes the program `name` of `directory`: a script that reads its request and then sleeps far past any
-    /// test's patience, so only a cancellation ends it promptly.
-    pub fn slow_program(&self, directory: &Path, name: &str) {
+    /// Writes the program `name` of `directory`: a script that copies its request to `<name>.request`, writes the
+    /// number of its process group to `<name>.ready`, and waits on a bounded sleep; a SIGTERM makes it write
+    /// `<name>.stopped` and exit.
+    pub fn stoppable_program(&self, directory: &Path, name: &str) {
         self.tree
             .executable(
                 &directory.join(name),
-                &format!("#!/bin/sh\ncat > {name}.request\nexec sleep 60\n"),
+                &format!(
+                    "#!/bin/sh
+cat > {name}.request
+                     trap 'echo > {name}.stopped; exit 143' TERM
+                     sleep 30 &
+                     echo $$ > {name}.ready.tmp && mv {name}.ready.tmp {name}.ready
+                     wait
+"
+                ),
             )
             .expect("a program");
+    }
+
+    /// Whether the program `name` of `directory` wrote that a SIGTERM stopped it.
+    pub fn stopped(&self, directory: &Path, name: &str) -> bool {
+        directory.join(format!("{name}.stopped")).exists()
+    }
+}
+
+/// Kills the process group a [`Fixture::stoppable_program`] recorded in the ready file at `.0`, if any, when
+/// dropped, so the stand-in never outlives its test.
+struct Contained(PathBuf);
+
+impl Drop for Contained {
+    fn drop(&mut self) {
+        if let Ok(group) = fs::read_to_string(&self.0) {
+            let _ = std::process::Command::new("kill")
+                .args(["-KILL", "--", &format!("-{}", group.trim())])
+                .stderr(std::process::Stdio::null())
+                .status();
+        }
     }
 }
 

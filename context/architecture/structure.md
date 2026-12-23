@@ -183,7 +183,9 @@ child through the program port with the session's interrupts, on the loop's own 
 child's life while the worker holds the action slot; it takes the terminal back, clears the held keys and the drawn
 frame, and replies. The worker's wait ends on that reply, on the loop dropping the launch, or on the dashboard's stop,
 so it never blocks the join; the loop launches nothing once it is quitting. A terminal that cannot be taken back ends
-the session with the terminal's error.
+the session with the terminal's error. Outside the dashboard, `plugin act` lends the terminal to a `terminal` action the
+same way, through the program port on the command's own thread, holding the interrupt from opening the terminal until it
+is restored.
 
 Service status runs at most eight cells at once; log following has one worker per routed provider. A worker never shares
 a diagnostics handle: each off-thread provider call gets buffered `Diagnostics`, which status replays whole in cell

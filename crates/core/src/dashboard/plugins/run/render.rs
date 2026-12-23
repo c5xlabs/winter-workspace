@@ -174,7 +174,7 @@ pub(crate) fn act_document(name: &str, act: &Act<'_>, ran: &ActRun, show: bool) 
         ),
     };
     let mut request = ran
-        .sent
+        .prepared
         .as_deref()
         .map_or(act.request.clone(), request_value);
     if let Value::Object(object) = &mut request {

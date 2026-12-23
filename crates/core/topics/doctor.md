@@ -41,8 +41,8 @@ remedy names only the line to add by hand.
 The core Git check covers general availability. A pass does not guarantee support for `env reset`, which needs
 `--no-lazy-fetch` (Git 2.45 or newer).
 
-Under `adopt_extensions = "none"` the extension probes and the agent rows are left out, and only the workspace skill rows
-remain.
+Under `adopt_extensions = "none"` the extension probes and the agent rows are left out; the workspace skill rows and the
+plugin rows remain.
 
 ## Report
 

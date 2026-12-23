@@ -130,15 +130,20 @@ fn an_interrupt_stops_a_background_action_program_and_ends_the_invocation_as_int
     let directory = f.personal("gl");
     f.declare(&directory, ACTION);
     f.program(&directory, "observe", "{}");
-    f.slow_program(&directory, "open");
-    let started = std::time::Instant::now();
+    f.stoppable_program(&directory, "open");
 
-    let ended = f.run_interrupted(&["plugin", "act", "gl/open", "alpha/api"]);
-
-    assert!(
-        started.elapsed() < std::time::Duration::from_secs(10),
-        "the program was stopped, not waited for"
+    let (ended, deferred) = f.run_interrupted_once_started(
+        &["plugin", "act", "gl/open", "alpha/api"],
+        &directory,
+        "open",
     );
+
+    assert_eq!(
+        deferred,
+        Some(true),
+        "the program started, and the command held the interrupt while it ran"
+    );
+    assert!(f.stopped(&directory, "open"), "the program was stopped");
     assert!(
         matches!(
             ended.termination,
@@ -161,4 +166,29 @@ fn a_directory_that_is_not_a_listed_environment_is_refused_without_running() {
         );
     }
     assert_eq!(f.received(&directory, "open"), None, "nothing ran");
+}
+
+#[test]
+fn an_action_whose_selection_went_stale_reports_that_nothing_was_sent() {
+    let reply =
+        r#"{"items":[{"ref":"r0","spans":[{"text":"!1","tone":"accent"}],"target":{"mr":"1"}}]}"#;
+    let (f, directory) = plugin(reply);
+    let worktree = f.root.join("alpha/web");
+    f.tree
+        .executable(
+            &directory.join("observe"),
+            &format!(
+                "#!/bin/sh\ncat > observe.request\ngit -C '{}' -c user.name=t -c user.email=t@t.invalid \
+                 commit -q --allow-empty -m moved\nprintf '%s' '{reply}'\n",
+                worktree.display()
+            ),
+        )
+        .expect("an observer that moves the worktree");
+
+    let ended = f.run(&["plugin", "act", "gl/view", "alpha/web", "--json"]);
+
+    let document: Value = serde_json::from_str(&ended.stdout).expect("one document");
+    assert_eq!(document["outcome"], "stale", "{document}");
+    assert_eq!(document["sent"], false, "{document}");
+    assert_eq!(f.received(&directory, "view"), None, "the action never ran");
 }
