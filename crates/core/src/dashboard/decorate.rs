@@ -1,4 +1,5 @@
-//! How observation marks read on every screen: each observer's segment is its plugin's id, then what it said.
+//! How observation marks read on every screen: each observer's segment is what it said. A failed or unavailable mark,
+//! and every segment where detail names its plugin, opens with the plugin's id.
 
 use ratatui_core::style::{Color, Modifier, Style};
 use ratatui_core::text::{Line, Span};
@@ -29,8 +30,8 @@ fn tone(tone: Tone) -> Style {
     }
 }
 
-/// The segment of one observer, or `None` when it shows nothing.
-pub(super) fn segment(owner: &str, state: &State) -> Option<Vec<Span<'static>>> {
+/// The segment of one observer, or `None` when it shows nothing. `named` opens an answer with `owner` too.
+pub(super) fn segment(owner: &str, state: &State, named: bool) -> Option<Vec<Span<'static>>> {
     let content = match state {
         State::Spans { spans, .. } => spans
             .iter()
@@ -47,7 +48,12 @@ pub(super) fn segment(owner: &str, state: &State) -> Option<Vec<Span<'static>>> 
         State::Unavailable => vec![Span::styled(UNAVAILABLE, muted())],
         State::Empty | State::Waiting { prior: None } => return None,
     };
-    let mut segment = vec![Span::styled(format!("{}:", one_line(owner)), muted())];
+    let mark = matches!(state, State::Failed(_) | State::Unavailable);
+    let mut segment = if named || mark {
+        vec![Span::styled(format!("{}:", one_line(owner)), muted())]
+    } else {
+        Vec::new()
+    };
     // Form style runs before measuring or wrapping. A plugin may split a
     // single grapheme (for example a joined emoji) across adjacent spans.
     for span in content {
