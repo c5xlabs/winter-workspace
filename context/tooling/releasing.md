@@ -59,11 +59,13 @@ The maintainer tags the checked commit and pushes the tag. An agent stops here.
 
 ## Promote
 
-Only the official repository promotes. Start from the highest official candidate of the version. Change only the
-version, setting it to `0.2.0`, and refresh the lockfile with `cargo update --workspace --offline` as above; cut no
-notes, since the candidate's are reused. Then repeat the full gate and the pre-tag check on the new commit. The
-[release tag check](./development.md#release-tag-check) requires the stable tree to equal the candidate's apart from
-those two.
+Only the official repository promotes. Start from the highest official candidate of the version, once its release run
+has succeeded. Change only the version, setting it to `0.2.0`, and refresh the lockfile with `cargo update --workspace
+--offline` as above; cut no notes, since the candidate's are reused. Then repeat the full gate and the pre-tag check on
+the new commit. The [release tag check](./development.md#release-tag-check) requires the stable tree to equal the
+candidate's apart from those two. For the first stable release, and after a change to how releases are promoted,
+published or installed, what both releases must show is `workspace:manual-release-promotion` in the
+[verification matrix](../verification/matrix.md).
 
 ## Recover
 

@@ -125,10 +125,11 @@ what no test can reach: watching the binary run against real programs and a real
 
 ## Manual testing
 
-`workspace:manual-gates` and `workspace:manual-release-preparation` run in a scratch copy of the checkout, and
-`workspace:manual-release-rehearsal` on a public fork. Every other manual method drives the built or packaged binary by
-hand in a scratch workspace. The built-binary rule of [AGENTS.md](../../AGENTS.md) decides where it may run; the setup
-of `workspace:manual` is the baseline the others build on.
+`workspace:manual-gates` and `workspace:manual-release-preparation` run in a scratch copy of the checkout,
+`workspace:manual-release-rehearsal` on a public fork, and `workspace:manual-release-promotion` in the official
+repository. Every other manual method drives the built or packaged binary by hand in a scratch workspace. The
+built-binary rule of [AGENTS.md](../../AGENTS.md) decides where it may run; the setup of `workspace:manual` is the
+baseline the others build on.
 
 ### `workspace:manual`
 
@@ -381,6 +382,34 @@ launcher that `dev-tools.env` pins.
    The ordinary cache and the selections there are unchanged.
 5. With the fork's cache entry removed from the disposable homes, the documented run fails and fetches nothing.
 6. The release URL and the results are kept in the summary of the tagged run.
+
+### `workspace:manual-release-promotion`
+
+Publish an official candidate, then the stable release promoted from it. Use it for the first stable release, and when
+changing the promotion rules or how an official release publishes or installs, in a way their stand-in tests cannot
+show.
+
+**Setup.** The official non-fork repository, `c5xlabs/winter-workspace`, with its own package metadata and a fresh
+candidate. Prepare both commits by [releasing.md](../tooling/releasing.md), and start the stable one only once the
+candidate's own run has passed. The maintainer pushes both tags. A fork's release, tag or run is never evidence here.
+The installs are those of each tag's own run, which use the launcher that `dev-tools.env` pins and its default source;
+none is made by hand.
+
+**Success.**
+
+1. For each tag, the full gate passed on the commit the tag peels to, and the `dist` job of every `check.yml` push run
+   in the official repository had succeeded there before the tag was pushed.
+2. The candidate is published as a prerelease. The stable release follows, prepared from the highest official candidate
+   once its release run had succeeded, and the two trees differ only in the versions of the workspace's own packages in
+   `Cargo.toml` and `Cargo.lock`.
+3. Both release pages carry the notes of the candidate's changelog section for the stable version, naming every breaking
+   change with its upgrade steps.
+4. For each tag, `release-verify` passed, so the assets and attestations belong to that repository, tag, commit and run.
+5. For each tag, the run summary has one record per target. The ordinary cache received the exact verified build, the
+   direct and routed commands both report its version, the built-in context and provider declarations work, and no
+   selection changed.
+6. Each run's summary keeps its install records. The maintainer records the rest, the outcome of items 1 to 4 with links
+   to the check run, the release run and the release page, in the issue that tracks the release.
 
 ## Tools
 

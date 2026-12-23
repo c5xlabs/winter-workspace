@@ -493,6 +493,7 @@ fn the_matrix_declares_its_manual_methods_each_with_its_setup_its_success_and_wh
             "workspace:manual-gates",
             "workspace:manual-release-preparation",
             "workspace:manual-release-rehearsal",
+            "workspace:manual-release-promotion",
         ]
     );
     for (id, text) in &methods {
@@ -505,6 +506,7 @@ fn the_matrix_declares_its_manual_methods_each_with_its_setup_its_success_and_wh
                 "scratch copy of the checkout in a fresh directory under the system temporary directory"
             }
             "workspace:manual-release-rehearsal" => "public fork with Actions enabled",
+            "workspace:manual-release-promotion" => "official non-fork repository",
             _ => "scratch workspace of `workspace:manual`",
         };
         // The formatter wraps prose at any space, so the place is matched with its line breaks collapsed.
