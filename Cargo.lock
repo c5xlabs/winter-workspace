@@ -2659,7 +2659,7 @@ dependencies = [
 
 [[package]]
 name = "winter-workspace"
-version = "0.1.0-rc.2"
+version = "0.1.0-rc.3"
 dependencies = [
  "crossterm",
  "libc",
@@ -2678,7 +2678,7 @@ dependencies = [
 
 [[package]]
 name = "winter-workspace-core"
-version = "0.1.0-rc.2"
+version = "0.1.0-rc.3"
 dependencies = [
  "caseless",
  "clap",
@@ -2705,7 +2705,7 @@ dependencies = [
 
 [[package]]
 name = "winter-workspace-dev"
-version = "0.1.0-rc.2"
+version = "0.1.0-rc.3"
 dependencies = [
  "cargo_metadata",
  "libc",
@@ -2723,7 +2723,7 @@ dependencies = [
 
 [[package]]
 name = "winter-workspace-test-support"
-version = "0.1.0-rc.2"
+version = "0.1.0-rc.3"
 dependencies = [
  "libc",
  "serde_json",
