@@ -15,8 +15,9 @@ an exclusive lock on it for the rest of the run; that file is the one thing writ
 `setup` of the same workspace says once on stderr that it is waiting, then waits for the first to end and does its own
 work; Ctrl-C ends the wait. The lock goes with the process, however it ends, so a killed run leaves no wait behind. A
 nested workspace has a lock of its own, so its `setup` never waits on its parent. The dashboard's setup and setup-all
-actions take the same lock. Other commands take no lock. A configured `cmd` or hook that runs `setup` of its own
-workspace waits on the run that started it until that run is ended, with Ctrl-C for a command.
+actions take the same lock without this notice; `%program% context dashboard` says what they show. Other commands take
+no lock. A configured `cmd` or hook that runs `setup` of its own workspace waits on the run that started it until that
+run is ended, with Ctrl-C for a command.
 
 ## Order and effects
 

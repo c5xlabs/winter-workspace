@@ -27,7 +27,9 @@ environment, a legend, and the services of each environment.
 - `r`: refresh now.
 - `F`: fetch project source checkouts and declared standalone repositories. It can fast-forward source checkouts on
   their main branches without moving feature worktrees.
-- `I`: initialize or reconcile the workspace and its feature environments, including configured setup.
+- `I`: initialize or reconcile the workspace and its feature environments, including configured setup. It holds the
+  workspace's setup lock: while a `setup` elsewhere holds it, the operation waits and shows only as running, stops
+  waiting when the dashboard quits, and its waiting notice is printed to the terminal after the dashboard quits.
 - `P`: pull tracked upstreams. Pinned feature worktrees use `origin/<main_branch>`; branch-pinned standalones follow
   their pin, and tag- or commit-pinned standalones stay at the locked revision.
 - `M`: immediately merge each repository's configured main branch into feature worktrees, including pinned worktrees,
