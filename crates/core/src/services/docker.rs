@@ -104,6 +104,13 @@ pub(crate) struct ComposeScope {
 pub(crate) enum Precondition {
     #[error("the scope declares no service and has no compose file")]
     Empty,
+    /// Compose lowercases a project name, so the project would be another environment's, which the
+    /// ownership check, keyed on the name as written, would not have looked at.
+    #[error(
+        "environment {scope:?} has uppercase letters, and a docker compose project name cannot; compose would \
+         act on the project of the environment named in lowercase, so winter runs no docker command for it"
+    )]
+    UppercaseScope { scope: String },
     #[error("no compose project prefix: `project_prefix` is unset and the service prefix is empty")]
     NoPrefix,
     #[error("the scope declares services and has no compose file")]
@@ -124,6 +131,10 @@ pub(crate) fn compose_scope(
     let file = config.compose_file(kind);
     if config.services(kind).is_empty() && file.is_none() {
         return Err(Precondition::Empty);
+    }
+    if scope.chars().any(char::is_uppercase) {
+        let scope = scope.to_owned();
+        return Err(Precondition::UppercaseScope { scope });
     }
     let prefix = config.project_prefix.as_deref().unwrap_or(service_prefix);
     if prefix.is_empty() {
@@ -2473,6 +2484,9 @@ mod tests {
         let missing = "environment_compose_file = \"a/../gone.yml\"\n";
 
         assert_eq!(answer("", ""), Precondition::Empty);
+        let upper = compose_scope(&loaded(&declared), "", "Alpha", &host);
+        let scope = "Alpha".to_owned();
+        assert_eq!(upper, Err(Precondition::UppercaseScope { scope }));
         assert_eq!(answer(&declared, ""), Precondition::NoPrefix);
         assert_eq!(answer(missing, ""), Precondition::NoPrefix);
         assert_eq!(answer(&declared, "winter"), Precondition::NoComposeFile);
@@ -2649,6 +2663,38 @@ mod tests {
             .chain(tail)
             .map(|&word| word.to_owned())
             .collect()
+    }
+
+    #[test]
+    fn every_action_on_an_environment_with_uppercase_letters_refuses_with_no_docker_call() {
+        let config = two_services();
+        let env = || launch(&[("WINTER_PORT_BASE", "4020")]);
+        let acted = [
+            up(&config, "Alpha", None, Recording::exiting(0)),
+            down(&config, "Alpha", None, Recording::exiting(0)),
+            down(&config, "Alpha", Some("api"), Recording::exiting(0)),
+            act(
+                &config,
+                "Alpha",
+                None,
+                Recording::exiting(0),
+                |call, target| Docker::default().status(call, target, &env()).map(drop),
+            ),
+            act(&config, "Alpha", None, Recording::exiting(0), |call, _| {
+                Docker::default().restart(call, &["Alpha/api".to_owned()])
+            }),
+        ];
+        for (index, acted) in acted.into_iter().enumerate() {
+            let failed = acted.answer.expect_err("a refusal");
+            assert_eq!(failed.exit, 1, "{index}");
+            let said = format!("{} {}", failed.message, acted.err);
+            assert!(
+                said.contains("\"Alpha\" has uppercase letters"),
+                "{index}: {said}"
+            );
+            assert_eq!(acted.calls, [], "{index}");
+            assert_eq!(acted.checks, [], "{index}");
+        }
     }
 
     #[test]

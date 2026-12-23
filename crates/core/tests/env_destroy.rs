@@ -479,11 +479,11 @@ fn what_winter_did_not_create_is_kept_and_named_with_and_without_force() {
                 f.after_provision(vec![
                     f.removed("api"),
                     f.action("alpha", "alpha", Action::EnvKept, "notes, old, web"),
-                    f.stripped(),
                 ])
             ),
             "force {force}"
         );
+        assert!(f.exclude().contains("winter-dir/alpha"), "force {force}");
         assert_eq!(
             ran.stderr,
             format!(
@@ -869,7 +869,7 @@ fn a_directory_that_cannot_be_removed_fails_the_target_and_the_later_steps_run()
         [("alpha", "removing env directory — it stays")]
     );
     assert!(f.path("alpha").is_dir());
-    assert_eq!(f.exclude(), STRIPPED);
+    assert!(f.exclude().contains("winter-dir/alpha"));
     assert!(!f.recorded());
 }
 
@@ -1164,7 +1164,7 @@ fn a_directory_that_cannot_be_listed_after_the_removals_fails_the_target_and_the
         [("alpha", "removing env directory — no listing")]
     );
     assert!(f.path("alpha").is_dir());
-    assert_eq!(f.exclude(), STRIPPED);
+    assert!(f.exclude().contains("winter-dir/alpha"));
     assert!(!f.recorded());
 }
 
@@ -1276,7 +1276,6 @@ fn the_preview_of_an_environment_with_a_stray_file_names_what_would_keep_it() {
                 f.would_remove("api"),
                 f.would_remove("web"),
                 f.action("alpha", "alpha", Action::WouldKeepEnv, ".cache, notes"),
-                f.would_strip(),
             ])
         )
     );
@@ -1393,7 +1392,6 @@ fn the_preview_names_what_stands_at_a_project_location_and_is_no_worktree_as_kep
             f.after_provision(vec![
                 f.would_remove("api"),
                 f.action("alpha", "alpha", Action::WouldKeepEnv, "web"),
-                f.would_strip(),
             ])
         )
     );
@@ -1478,5 +1476,33 @@ fn an_env_directory_that_cannot_be_listed_for_the_leftovers_fails_the_preview() 
             .as_str()
         )]
     );
-    assert!(ran.events.contains(&f.would_strip()), "{:?}", ran.events);
+    assert!(!ran.events.contains(&f.would_strip()), "{:?}", ran.events);
+}
+
+#[test]
+fn a_kept_directory_keeps_its_block_until_a_rerun_finds_it_empty() {
+    let f = fixture();
+    fs::write(f.path("alpha/notes"), "mine\n").expect("a file");
+
+    let ran = f.destroy(false);
+
+    assert_ended(&ran, true);
+    assert!(!ran.events.contains(&f.stripped()), "{:?}", ran.events);
+    assert!(f.exclude().contains("winter-dir/alpha"));
+    let status = f.git(&f.root, &["status", "--short", "--untracked-files=all"]);
+    assert!(!status.contains("?? alpha"), "{status}");
+
+    fs::remove_file(f.path("alpha/notes")).expect("the leftover");
+    let preview = f.preview(false);
+    assert!(
+        preview.events.contains(&f.would_strip()),
+        "{:?}",
+        preview.events
+    );
+    let ran = f.destroy(false);
+
+    assert_ended(&ran, true);
+    assert!(ran.events.contains(&f.stripped()), "{:?}", ran.events);
+    assert!(!f.path("alpha").exists());
+    assert!(!f.exclude().contains("winter-dir/alpha"));
 }

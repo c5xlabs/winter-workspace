@@ -4,7 +4,7 @@ title: Create a workspace here
 ---
 
 Start in a fresh scratch directory outside a real workspace or checkout. Check that no ancestor contains
-`.winter/config.toml` before running the built binary by its absolute path.
+`.winter/config.toml` before you run the commands as printed.
 
 Run `%program% init` in that directory to make a workspace there. It writes `.winter/config.toml` with this
 binary's workspace version and places the safety rules in `AGENTS.md`, ending them with an `@AGENTS.winter.md` import

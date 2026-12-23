@@ -245,6 +245,11 @@ pub enum EnvNameError {
         name: String,
         location: ReservedLocation,
     },
+    /// Another environment has the name when case and normalisation are ignored.
+    #[error(
+        "environment name {name:?} matches the existing environment {existing:?} when case is ignored"
+    )]
+    CaseTwin { name: String, existing: String },
 }
 
 /// What git refuses in a branch name.

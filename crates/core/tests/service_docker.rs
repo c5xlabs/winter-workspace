@@ -757,6 +757,68 @@ fn a_down_of_two_services_stops_and_removes_each_and_takes_nothing_else_down() {
 }
 
 #[test]
+fn an_environment_with_uppercase_letters_beside_its_lowercase_twin_has_no_docker_call() {
+    let fixture = fixture(API_AND_DB, true);
+    fs::write(
+        fixture.root.join(".winter/state.toml"),
+        "[env_index]\nalpha = 1\nAlpha = 2\n",
+    )
+    .expect("the state");
+    fixture.runs("api", "alpha-api-1");
+
+    for args in [
+        &["service", "up", "Alpha"][..],
+        &["service", "down", "Alpha"],
+        &["service", "restart", "Alpha/api"],
+        &["service", "status", "--json", "Alpha"],
+    ] {
+        let ended = fixture.run(args);
+
+        assert_provider_failure(&ended, 1);
+        assert!(
+            ended
+                .stderr
+                .contains("environment \"Alpha\" has uppercase letters"),
+            "{args:?}: {}",
+            ended.stderr
+        );
+        assert!(
+            !ended.stdout.contains("alpha-api-1"),
+            "{args:?}: {}",
+            ended.stdout
+        );
+        assert_eq!(fixture.args(), Vec::<Vec<String>>::new(), "{args:?}");
+    }
+}
+
+#[test]
+fn destroying_an_environment_with_uppercase_letters_warns_of_the_refused_stop_and_calls_no_docker()
+{
+    let fixture = fixture(API_AND_DB, true);
+    fs::write(
+        fixture.root.join(".winter/state.toml"),
+        "[env_index]\nalpha = 1\nAlpha = 2\n",
+    )
+    .expect("the state");
+    fs::create_dir(fixture.root.join("Alpha")).expect("the environment directory");
+    fixture.runs("api", "alpha-api-1");
+
+    let destroyed = fixture.run(&["env", "destroy", "Alpha"]);
+
+    destroyed.assert_succeeded("destroy");
+    assert!(
+        destroyed.stderr.contains("stopping services —")
+            && destroyed
+                .stderr
+                .contains("environment \"Alpha\" has uppercase letters"),
+        "{}",
+        destroyed.stderr
+    );
+    assert!(!fixture.root.join("Alpha").exists());
+    assert_eq!(fixture.args(), Vec::<Vec<String>>::new());
+}
+
+#[test]
 fn a_project_of_another_workspaces_compose_file_is_neither_taken_down_nor_reported() {
     let fixture = fixture(API_AND_DB, true);
     fixture.answer("ps", "\"/elsewhere/compose.yaml\"\n", "", 0);
