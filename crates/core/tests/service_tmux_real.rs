@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use winter_workspace_core::Termination;
-use winter_workspace_test_support::{TempTree, WorkspaceBuilder, invoke};
+use winter_workspace_test_support::{Exit, TempTree, WorkspaceBuilder, invoke};
 
 #[path = "support/in_process.rs"]
 mod in_process;
@@ -29,8 +29,15 @@ struct Server {
 
 impl Drop for Server {
     fn drop(&mut self) {
+        // The workspace, the default working directory of an invocation, was moved away.
         let script = self.tree.root().join("bin/kill-server");
-        let _ = invoke(self.tree.invocation(&script));
+        let mut invocation = self.tree.invocation(&script);
+        invocation.cwd = self.tree.root().to_path_buf();
+        match invoke(invocation) {
+            Ok(ended) if ended.exit == Exit::Code(0) => {}
+            Ok(ended) => eprintln!("the tmux server may remain: {:?}", ended.exit),
+            Err(failure) => eprintln!("the tmux server may remain: {:?}", failure.kind),
+        }
     }
 }
 
