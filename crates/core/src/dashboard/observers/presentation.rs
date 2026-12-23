@@ -92,10 +92,11 @@ impl Observers {
         &'a self,
         environment: &'a str,
         repository: Option<&'a str>,
+        named: bool,
     ) -> impl Iterator<Item = (Vec<Span<'static>>, Option<&'a str>)> {
         self.at(environment, repository)
-            .filter_map(|(address, owner, entry)| {
-                let mut segment = decorate::segment(owner, &entry.state)?;
+            .filter_map(move |(address, owner, entry)| {
+                let mut segment = decorate::segment(owner, &entry.state, named)?;
                 if matches!(
                     entry.state,
                     State::Spans {

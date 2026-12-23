@@ -240,15 +240,17 @@ sends the program this [request](#the-request):
 An enabled plugin's observers run on the workspace overview: on each accepted refresh, and again when you return to it
 from another screen. A return during a refresh waits for that refresh. While the overview is stale, after a failed
 refresh, nothing is observed again until a refresh is accepted. Changing the layout or moving the cursor runs nothing.
-What an observer says follows the native status of each worktree cell and environment header, in every layout, labelled
-with the plugin's id. A long line is cut short at the column's width limit; the native status never is.
+What an observer says follows the native status of each worktree cell and environment header, in every layout, as the
+plugin's own text alone; several observers' text is separated by one space. A long line is cut short at the column's
+width limit; the native status never is.
 
 While plugins are observing, one spinner beside the refresh status counts them, as in `⠹ 2 plugins`; it clears once
 every batch has answered, failed or been cancelled, and never replaces the refresh countdown or the spinner of a
 running operation.
 
 An observer that has not answered yet shows nothing; dimmed text is its previous answer, while a new one is awaited.
-These marks stand in for an answer:
+These marks stand in for an answer; `!` and `?` follow the plugin's id, as in `github:!`, to say which plugin they are
+about:
 
 - `!`: the observer failed here, or what it would be asked about is too large to send.
 - `?`: the observer was not asked, because what it would be asked about cannot be read.
@@ -259,9 +261,10 @@ A failure changes only that plugin's marks. A run that fails as a whole is also 
 Environment detail observes its own environment, apart from the overview: on each refresh it accepts, and again when you
 return to it. Leaving or closing it cancels what it was asking. Its header carries the environment's marks and the
 same spinner for its own observations, and a Contributions column beside the native status carries each worktree's.
-Below, a Contributions section shows the selected worktree's observations and then the environment's in full, wrapped,
-with the reason an observer gave for a failure. Text that does not fit ends in `…`; on a terminal too short to leave
-Commit History its heading and a line, the section is left out. Moving the cursor or changing pane runs nothing.
+Below, a Contributions section shows the selected worktree's observations and then the environment's in full, each
+after its plugin's id, wrapped, with the reason an observer gave for a failure. Text that does not fit ends in `…`; on a
+terminal too short to leave Commit History its heading and a line, the section is left out. Moving the cursor or
+changing pane runs nothing.
 Observers are not shown in repository detail.
 
 To link an action to an observation, set `requires = "mr"` on the action, where `mr` is an observer in the same

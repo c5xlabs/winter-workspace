@@ -705,7 +705,7 @@ fn grid_data(
             badges.get(&e.name).span(),
             Span::raw(format!(" {}", env_title(e))),
         ]);
-        let mut header = Content::observed(title, observers.segments(&e.name, None));
+        let mut header = Content::observed(title, observers.segments(&e.name, None, false));
         header.lines.push(branch);
         header
     };
@@ -717,7 +717,7 @@ fn grid_data(
         } else {
             Content::observed(
                 native,
-                observers.segments(&e.name, Some(&o.projects[index].name)),
+                observers.segments(&e.name, Some(&o.projects[index].name), false),
             )
         }
     };
@@ -800,7 +800,7 @@ fn grid_data(
                     let name = if i == 0 {
                         Content::observed(
                             Line::from(env_title(e)),
-                            observers.segments(&e.name, None),
+                            observers.segments(&e.name, None, false),
                         )
                     } else {
                         Content::plain(Line::default())

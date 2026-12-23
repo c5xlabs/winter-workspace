@@ -864,7 +864,7 @@ impl WorktreeDetail {
         let available = usize::from(area.width).saturating_sub(6 + badge.width() + position.len());
         // The environment's marks take what the title can spare, up to half.
         let mut marks = Line::default();
-        decorate::append(&mut marks, self.observers.segments(&self.env, None));
+        decorate::append(&mut marks, self.observers.segments(&self.env, None, false));
         clip(&mut marks, available / 2);
         // The observing indicator is never clipped with the plugins' marks.
         let observing = decorate::observing(self.observers.observing(), now);

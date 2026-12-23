@@ -96,7 +96,7 @@ fn holds(line: &str, parts: &[&str]) {
 }
 
 fn marked(native: &str, subject: &str) -> String {
-    format!("{native} {FIRST}:#{subject} {SECOND}:#{subject}")
+    format!("{native} #{subject} #{subject}")
 }
 
 #[test]
@@ -188,7 +188,7 @@ fn a_wide_marked_line_is_clipped_at_the_cap_and_other_columns_keep_their_width()
         assert_eq!(web - api, 40);
         let row = locate(&b, "Alpha").1;
         let cell: String = (web - 1..web + 39).map(|x| b[(x, row)].symbol()).collect();
-        assert!(cell.starts_with(" 1 file alpha-p:xxx"), "{cell:?}");
+        assert!(cell.starts_with(" 1 file xxx"), "{cell:?}");
         assert!(cell.ends_with("x… "), "{cell:?}");
     });
 }
@@ -206,11 +206,7 @@ fn a_narrow_terminal_scrolls_to_the_focused_cells_native_status() {
 
         // The view starts at the environment names, then moves to a column wider than the narrow terminal.
         for width in [90, 36] {
-            for (column, native) in [
-                (0, "Alpha"),
-                (1, "· alpha-p:xxxxxxxxxx"),
-                (2, "1 file alpha-p:"),
-            ] {
+            for (column, native) in [(0, "Alpha"), (1, "· xxxxxxxxxx"), (2, "1 file xxx")] {
                 run.screen.grid_cursor = (0, column);
                 let b = draw(run, width, 30);
                 holds(&lines(&b).join("\n"), &[native]);
@@ -229,8 +225,8 @@ fn a_span_holding_an_escape_sequence_draws_as_text() {
 
         let b = draw(run, 200, 45);
 
-        let (x, y) = locate(&b, "alpha-p:^[[31mX");
-        let drawn = &b[(x + 14, y)];
+        let (x, y) = locate(&b, "^[[31mX");
+        let drawn = &b[(x + 6, y)];
         assert_eq!(drawn.symbol(), "X");
         assert_ne!(drawn.fg, Color::Red);
         assert!(
@@ -268,15 +264,12 @@ fn spans_empty_failed_unavailable_and_waiting_draw_distinctly_and_a_first_wait_d
         run.settle();
         let b = draw(run, 200, 45);
         let alpha = line(&b, "Alpha");
-        holds(
-            &alpha,
-            &[
-                "· alpha-p:! zeta-p:#aa",
-                "· zeta-p:#aw",
-                "· alpha-p:NMASWE zeta-p:#ad",
-            ],
+        holds(&alpha, &["· alpha-p:! #aa", "· #aw", "· NMASWE #ad"]);
+        assert_eq!(
+            alpha.matches("-p:").count(),
+            1,
+            "only the failed mark is labelled"
         );
-        assert_eq!(alpha.matches("alpha-p:").count(), 2, "empty has no label");
         let (x, y) = locate(&b, "alpha-p:!");
         assert!(b[(x, y)].modifier.contains(Modifier::DIM), "the owner");
         assert_eq!(b[(x + 8, y)].fg, Color::Red);
@@ -410,18 +403,16 @@ fn drilling_down_from_a_clipped_overview_shows_the_right_owners_full_text() {
         let asked = run.rig.programs.calls_of(FIRST).len();
 
         let b = draw_on(run, &mut detail, 100);
-        holds(
-            &line(&b, "Repositories  Alpha"),
-            &["Alpha", "alpha-p:#a-ENV"],
-        );
+        holds(&line(&b, "Repositories  Alpha"), &["Alpha", "#a-ENV"]);
         holds(&line(&b, "Status"), &["Status", "Contributions", "Latest"]);
         for (repository, native, subject) in [
             ("api", "·", "aa"),
             ("web", "1 file", "aw"),
             ("docs", "·", "ad"),
         ] {
-            let row = line(&b, &format!("alpha-p:#{subject}-BEGIN"));
-            holds(&row, &[repository, native, "alpha-p:#", "…"]);
+            let row = line(&b, &format!("#{subject}-BEGIN"));
+            holds(&row, &[repository, native, "#", "…"]);
+            assert!(!row.contains("-p:"), "the column is unlabelled: {row}");
         }
         let text = section_text(&b);
         holds(

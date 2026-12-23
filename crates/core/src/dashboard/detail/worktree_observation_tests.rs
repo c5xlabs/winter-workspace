@@ -388,12 +388,10 @@ fn a_long_environment_mark_is_clipped_to_half_of_the_header() {
 
         let header = &lines[row(&lines, "Repositories  Alpha")];
         assert!(header.contains("topic"), "{header}");
-        let (_, marks) = header.split_once("alpha-p:").expect("the mark");
+        assert!(!header.contains("-p:"), "an answer is unlabelled: {header}");
+        let marks = &header[header.find("mmmm").expect("the mark")..];
         assert!(marks.trim_end().ends_with('…'), "{header}");
-        assert!(
-            marks.trim_end().chars().count() <= 40 - "alpha-p:".len(),
-            "{header}"
-        );
+        assert!(marks.trim_end().chars().count() <= 40, "{header}");
     });
 }
 
