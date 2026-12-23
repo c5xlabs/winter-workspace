@@ -5,6 +5,7 @@ use crate::Vendor;
 use crate::agent_models::matrix;
 use crate::diagnostics::Diagnostics;
 use crate::harness::agents::serialize;
+use std::path::PathBuf;
 #[test]
 fn refresh_clamps_the_view_to_the_shorter_matrix() {
     let rig = Rig::over(
@@ -323,6 +324,12 @@ fn init_writes_copies_reloads_once_and_keeps_focus_across_a_session_wide_run() {
     assert_eq!(runs.len(), 1);
     assert!(runs[0].ended && runs[0].operations.contains(&"git rev-parse"));
     assert!(locked(&rig.roots.outside).is_empty());
+    let writes = rig.files.writes();
+    assert_eq!(
+        writes.first(),
+        Some(&("hold", PathBuf::from("/ws/.winter/setup.lock"))),
+        "the setup lock is taken before any write: {writes:?}"
+    );
 }
 
 #[test]

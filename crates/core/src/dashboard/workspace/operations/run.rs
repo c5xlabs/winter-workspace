@@ -1,5 +1,7 @@
 use super::{Operation, Report};
+use crate::bootstrap;
 use crate::bootstrap::InitEvent;
+use crate::dashboard::agents::init::SETUP_LOCK_POLL;
 use crate::dashboard::history::Cause;
 use crate::dashboard::programs::NonInteractive;
 use crate::dashboard::work::MutatingPorts;
@@ -47,18 +49,33 @@ pub(super) fn execute(
             },
         )
         .map_err(|error| error.to_string()),
-        Operation::Setup => env_create::init_all(
-            &ports,
-            read.env,
-            worker.homes,
-            diagnostics,
-            read.start,
-            &mut |event, _| {
-                report.init(event, &mut init_target);
-                Ok(())
-            },
-        )
-        .map_err(|error| error.to_string()),
+        Operation::Setup => {
+            match bootstrap::poll_setup_lock(
+                read.files,
+                ports.writer,
+                read.start,
+                &mut *diagnostics.err,
+                read.cancelled,
+                &|| read.host.sleep(SETUP_LOCK_POLL),
+            ) {
+                Err(bootstrap::PolledLockEnd::Cancelled) => {
+                    Err("stopped while waiting for another setup".to_owned())
+                }
+                Err(bootstrap::PolledLockEnd::Refused(error)) => Err(error.to_string()),
+                Ok(_held) => env_create::init_all(
+                    &ports,
+                    read.env,
+                    worker.homes,
+                    diagnostics,
+                    read.start,
+                    &mut |event, _| {
+                        report.init(event, &mut init_target);
+                        Ok(())
+                    },
+                )
+                .map_err(|error| error.to_string()),
+            }
+        }
         Operation::Pull => refresh::pull(
             &ports,
             read.env,
@@ -348,8 +365,167 @@ fn short_reason(message: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::io;
+    use std::path::{Path, PathBuf};
+    use std::sync::Mutex;
+
     use super::*;
+    use crate::dashboard::work::WorkerPorts;
+    use crate::files::{Edit, LockGuard, MemoryFiles, WriteFiles};
+    use crate::logging::Log;
+    use crate::process::{Homes, ProcessEnv};
+    use crate::programs::{Call, Finished, RunPrograms};
     use crate::refresh::{Label, SourceSync};
+    use crate::services::host::MemoryHost;
+    use crate::trace::NoTrace;
+
+    /// How a writer's setup lock answers each try, in order; once the script is spent the lock is free.
+    #[derive(Clone, Copy)]
+    enum Try {
+        Refused,
+        Busy,
+    }
+
+    /// A writer that answers tries of the setup lock from a script and refuses every other write.
+    #[derive(Default)]
+    struct LockRefused {
+        script: Mutex<Vec<Try>>,
+        tries: Mutex<Vec<PathBuf>>,
+    }
+
+    impl LockRefused {
+        fn scripted(script: &[Try]) -> Self {
+            Self {
+                script: Mutex::new(script.iter().rev().copied().collect()),
+                tries: Mutex::default(),
+            }
+        }
+    }
+
+    impl WriteFiles for LockRefused {
+        fn create_dir_all(&self, path: &Path) -> io::Result<()> {
+            panic!("wrote {}", path.display())
+        }
+        fn remove(&self, path: &Path) -> io::Result<()> {
+            panic!("wrote {}", path.display())
+        }
+        fn remove_empty_dir(&self, path: &Path) -> io::Result<()> {
+            panic!("wrote {}", path.display())
+        }
+        fn update(&self, path: &Path, _: &mut Edit<'_>) -> io::Result<bool> {
+            panic!("wrote {}", path.display())
+        }
+        fn symlink(&self, _: &Path, link: &Path) -> io::Result<()> {
+            panic!("wrote {}", link.display())
+        }
+        fn rename(&self, _: &Path, to: &Path) -> io::Result<()> {
+            panic!("wrote {}", to.display())
+        }
+        fn rename_new(&self, _: &Path, to: &Path) -> io::Result<()> {
+            panic!("wrote {}", to.display())
+        }
+        fn exchange(&self, first: &Path, _: &Path) -> io::Result<()> {
+            panic!("wrote {}", first.display())
+        }
+        fn copy_tree(&self, _: &Path, to: &Path) -> io::Result<()> {
+            panic!("wrote {}", to.display())
+        }
+        fn replace(&self, path: &Path, _: Option<u32>, _: &[u8]) -> io::Result<()> {
+            panic!("wrote {}", path.display())
+        }
+        fn writable_mode(&self, path: &Path) -> io::Result<u32> {
+            panic!("asked {}", path.display())
+        }
+        fn try_hold(&self, path: &Path) -> io::Result<Option<LockGuard>> {
+            self.tries.lock().unwrap().push(path.to_path_buf());
+            match self.script.lock().unwrap().pop() {
+                Some(Try::Refused) => Err(io::ErrorKind::PermissionDenied.into()),
+                Some(Try::Busy) => Ok(None),
+                None => Ok(Some(LockGuard::empty())),
+            }
+        }
+    }
+
+    struct NoPrograms;
+
+    impl RunPrograms for NoPrograms {
+        fn run(&self, _: &Call<'_>) -> io::Result<Finished> {
+            panic!("started a program")
+        }
+    }
+
+    /// Runs "Setup all" over a workspace with an empty configuration, `writer`, and `cancelled`, and returns the
+    /// report and what the run wrote to its diagnostics. No program may start.
+    fn setup_all(writer: &LockRefused, cancelled: &(dyn Fn() -> bool + Sync)) -> (Report, String) {
+        let files = MemoryFiles::default().with("/ws/.winter/config.toml", b"");
+        let host = MemoryHost::default();
+        let env = ProcessEnv::from_vars([]);
+        let homes = Homes {
+            own: None,
+            user: |_| None,
+        };
+        let worker = MutatingPorts {
+            read: WorkerPorts {
+                files: &files,
+                programs: &NoPrograms,
+                tracer: &NoTrace,
+                host: &host,
+                cancelled,
+                start: Path::new("/ws"),
+                env: &env,
+                log: Log::DEFAULT,
+                program: "winter-workspace",
+            },
+            writer,
+            homes: &homes,
+        };
+        let mut err = Vec::new();
+        let mut diagnostics = Diagnostics {
+            err: &mut err,
+            log: Log::DEFAULT,
+            program: "winter-workspace",
+        };
+        let report = execute(Operation::Setup, &worker, &mut diagnostics);
+        (report, String::from_utf8(err).unwrap())
+    }
+
+    #[test]
+    fn setup_all_takes_the_workspace_setup_lock_before_reconciling_anything() {
+        let writer = LockRefused::scripted(&[Try::Refused]);
+        let (report, _) = setup_all(&writer, &|| false);
+        assert!(!report.success);
+        assert_eq!(
+            *writer.tries.lock().unwrap(),
+            [PathBuf::from("/ws/.winter/setup.lock")]
+        );
+    }
+
+    #[test]
+    fn setup_all_waiting_on_a_held_lock_says_so_once_and_stops_when_cancelled() {
+        let writer = LockRefused::scripted(&[Try::Busy; 8]);
+        let asked = std::sync::atomic::AtomicUsize::new(0);
+        let cancelled = || asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst) >= 2;
+        let (report, err) = setup_all(&writer, &cancelled);
+        assert!(!report.success);
+        assert_eq!(
+            writer.tries.lock().unwrap().len(),
+            3,
+            "tried until cancelled"
+        );
+        assert_eq!(
+            err.matches("waiting for another setup of /ws").count(),
+            1,
+            "{err}"
+        );
+        assert!(
+            report
+                .failures
+                .iter()
+                .any(|failure| format!("{failure:?}").contains("stopped while waiting")),
+            "{:?}",
+            report.failures
+        );
+    }
 
     fn report() -> Report {
         Report {
