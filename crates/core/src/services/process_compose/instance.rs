@@ -348,7 +348,7 @@ pub struct Supervisor<'a, 'd> {
 }
 
 impl Supervisor<'_, '_> {
-    /// `up -D`: starts the daemon of `socket` detached, over `config`, logging to `daemon_log`.
+    /// `up -D --keep-project`: starts the daemon of `socket` detached, over `config`, logging to `daemon_log`.
     pub fn launch(
         &mut self,
         socket: &Path,
@@ -359,6 +359,9 @@ impl Supervisor<'_, '_> {
             "up".as_ref(),
             "-D".as_ref(),
             "-t=false".as_ref(),
+            // Without it the daemon exits once every process has ended, and with it the exit code of a
+            // finished setup job that status reads.
+            "--keep-project".as_ref(),
             "-U".as_ref(),
             "-u".as_ref(),
             socket.as_os_str(),
@@ -1139,6 +1142,7 @@ mod tests {
                 "up",
                 "-D",
                 "-t=false",
+                "--keep-project",
                 "-U",
                 "-u",
                 SOCKET,
@@ -1454,7 +1458,7 @@ mod tests {
         assert_eq!(made.len(), 4);
         assert_eq!(words(&made[0])[1], "up");
         assert_eq!(
-            words(&made[0])[7..],
+            words(&made[0])[8..],
             [
                 "-f",
                 "/ws/alpha/.winter/process-compose/config.json",

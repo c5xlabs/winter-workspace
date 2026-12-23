@@ -14,8 +14,8 @@ use fancy_regex::Regex;
 use super::client::{Ownership, Pane, SessionName, TmuxClient, session_name};
 use super::declarations::{self, LogMode, ServiceDecl};
 use super::launch::{
-    LaunchAction, resolve_mapping, runtime_environment, scope_environment, scope_root,
-    service_directory, sources,
+    LaunchAction, launch_marker, resolve_mapping, runtime_environment, scope_environment,
+    scope_root, service_directory, sources,
 };
 use super::processes::{OsProcessTable, ProcessTable};
 use super::selection::{Selected, declared_in, select_target};
@@ -127,6 +127,8 @@ fn observe(
                     })?;
                     if children.is_empty() {
                         State::Stopped
+                    } else if in_prelude(call, &root, service, pane) {
+                        State::Unknown
                     } else {
                         State::Running
                     }
@@ -1045,6 +1047,18 @@ fn unknown_group(group: &str) -> LogPatternError {
     }
 }
 
+/// Whether the pane of `service` still runs the prelude of its launch line: its marker exists and does not hold
+/// the pane shell's pid. With no marker, as for a line sent by an earlier version, a busy pane counts as running.
+fn in_prelude(call: &Invocation<'_, '_>, root: &Path, service: &ServiceDecl, pane: &Pane) -> bool {
+    if service.cmd.is_empty() {
+        return false;
+    }
+    match call.host.read(&launch_marker(root, &service.name)) {
+        Ok(held) => String::from_utf8_lossy(&held).trim() != pane.pid.to_string(),
+        Err(_) => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{LogPatternError, log_pattern};
@@ -1738,6 +1752,28 @@ mod flow {
 
     fn api(extra: &str) -> Case {
         Case::new(&service("api", "0.0", &format!("cmd = \"run\"\n{extra}")))
+    }
+
+    #[test]
+    fn a_busy_pane_whose_launch_has_not_reached_its_command_is_unknown() {
+        let marker = Path::new("/ws/alpha/.winter/logs/api.launched");
+        for (held, state) in [
+            ("", State::Unknown),
+            ("999\n", State::Unknown),
+            ("101\n", State::Running),
+        ] {
+            let case = api("");
+            case.host.replace(marker, held.as_bytes()).expect("marker");
+            let seen = case.run();
+            assert_eq!(seen.service("api").state, state, "{held:?}");
+            assert!(!seen.service("api").ends_by_design);
+        }
+    }
+
+    #[test]
+    fn a_pane_with_no_command_ends_by_design() {
+        let seen = Case::new(&service("api", "0.0", "")).run();
+        assert!(seen.service("api").ends_by_design);
     }
 
     #[test]

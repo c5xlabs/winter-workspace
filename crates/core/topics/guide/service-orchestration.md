@@ -135,6 +135,8 @@ failure, up to `retries` times, `retry_delay` seconds apart, for the whole life 
 
 A repeated `up` updates the running daemon: a process whose declaration is unchanged keeps running with its pid, a
 changed one restarts, and one no longer declared is stopped and removed. A process that has ended is launched again.
+The daemon keeps running when every process has ended, so that status still reads how each ended, until
+`service down`.
 
 Plain `service up` only launches the processes. `service up --wait` passes once every selected process is running and
 none is unhealthy; a process that ended with exit code 0, such as a setup job, passes while stopped, and one that ended
@@ -227,7 +229,8 @@ idle and leaves the running ones alone. It sends nothing to a service with an em
 use by hand, names the selected services with no pane, and says the session is already running only when there was
 nothing to launch. Plain `up` only launches: a service that dies at once still leaves it at exit 0, and its notice says
 the services were launched, not started. `service up --wait` passes once every selected service is running and none is
-unhealthy; a service with an empty `cmd` passes while its pane is idle.
+unhealthy; a service with an empty `cmd` passes while its pane is idle. A pane whose launch line has not yet reached the
+service's `cmd`, as while it sources the scope or the env file, reads `unknown`, not `running`, so the wait goes on.
 
 A service's launch line runs in its pane's shell. For a feature scope, and for a workspace service with a
 `[service.env]`, it first runs `env export <scope> --resolve` of the `winter-workspace` executable that ran `service up`,

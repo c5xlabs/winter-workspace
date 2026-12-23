@@ -1592,7 +1592,7 @@ mod tests {
 
         const FRESH: [&str; 6] = [
             "version",
-            "up -D -t=false -f /ws/alpha/.winter/process-compose/config.json -L /ws/alpha/.winter/process-compose/daemon.log",
+            "up -D -t=false --keep-project -f /ws/alpha/.winter/process-compose/config.json -L /ws/alpha/.winter/process-compose/daemon.log",
             LIST,
             "project update -f /ws/alpha/.winter/process-compose/config.json",
             "project update -f /ws/alpha/.winter/process-compose/config.json",

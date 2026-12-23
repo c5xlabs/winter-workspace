@@ -1,5 +1,6 @@
 //! The scope and runtime environments of a service, the preflight of a launch, and the launch line.
 
+use crate::services::host::ProviderHost;
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -48,6 +49,18 @@ pub enum LaunchAction<'a> {
 pub struct LaunchLine {
     pub service: String,
     pub line: String,
+    /// The marker the line writes the pane shell's pid to, `None` for a service with no `cmd`.
+    pub marker: Option<PathBuf>,
+}
+
+impl LaunchLine {
+    /// Empties the marker before the line is sent, so that no child the pane shell already has, such as one of
+    /// its start-up files, reads as the service running. A marker that cannot be written reads as no marker.
+    pub fn arm(&self, host: &dyn ProviderHost) {
+        if let Some(marker) = &self.marker {
+            let _ = host.replace(marker, b"");
+        }
+    }
 }
 
 /// The scope environment `S` of `action` for the `services` selected in `scope`.
@@ -182,6 +195,8 @@ pub fn preflight(
             resolve_mapping(scope, service, &runtime)?;
         }
         lines.push(LaunchLine {
+            marker: (!service.cmd.is_empty())
+                .then(|| launch_marker(&scope_root(call.root, scope), &service.name)),
             service: service.name.clone(),
             line: launch_line(call.host.executable(), call.root, scope, decls, service),
         });
@@ -200,7 +215,17 @@ pub fn launch_line(
 ) -> String {
     let scope_root = scope_root(root, scope);
     let directory = service_directory(root, scope, service);
-    let mut line = format!("cd {}", quote_path(&directory));
+    let marker = quote_path(&launch_marker(&scope_root, &service.name));
+    // The marker is emptied before the prelude and holds the pane shell's pid once `cmd` is reached, so that
+    // status can tell a running `cmd` from a prelude still running. Neither write can hold the launch back.
+    let mut line = if service.cmd.is_empty() {
+        format!("cd {}", quote_path(&directory))
+    } else {
+        format!(
+            "{{ : > {marker} || :; }} 2>/dev/null; cd {}",
+            quote_path(&directory)
+        )
+    };
     if sources(scope, service) {
         line.push_str(&format!(
             " && __winter_env=\"$({} env export {} --resolve)\" && eval \"$__winter_env\"",
@@ -226,6 +251,7 @@ pub fn launch_line(
     if service.cmd.is_empty() {
         return line;
     }
+    line.push_str(&format!(" && {{ echo $$ > {marker} || :; }} 2>/dev/null"));
     if service.captured() {
         let log = scope_root
             .join(".winter")
@@ -243,6 +269,14 @@ pub fn launch_line(
         line.push_str(&format!(" && {}", service.cmd));
     }
     line
+}
+
+/// The file the launch line of `service` writes the pane shell's pid to once it reaches `cmd`.
+pub(super) fn launch_marker(scope_root: &Path, service: &str) -> PathBuf {
+    scope_root
+        .join(".winter")
+        .join("logs")
+        .join(format!("{service}.launched"))
 }
 
 /// Whether the line of `service` sources the scope and the env file: a feature scope always, the workspace
@@ -1001,13 +1035,14 @@ mod tests {
         .expect("launches");
 
         let expected = concat!(
-            "cd /ws/alpha/api",
+            "{ : > /ws/alpha/.winter/logs/api.launched || :; } 2>/dev/null; cd /ws/alpha/api",
             " && __winter_env=\"$(/opt/winter/bin/winter-workspace env export alpha --resolve)\" && eval \"$__winter_env\"",
             " && set -a && . /ws/alpha/.env && set +a",
             " && export URL=http://\"${HOST}\":80",
             " && export EMPTY=''",
             " && export PLAIN='it'\"'\"'s'",
             " && echo '=== api ==='",
+            " && { echo $$ > /ws/alpha/.winter/logs/api.launched || :; } 2>/dev/null",
             " && { run --serve ; } 2>&1 | OTEL_SDK_DISABLED=true /opt/winter/bin/winter-workspace",
             " service tmux-log-writer /ws/alpha/.winter/logs/api.log --rotate-size 1000 --max-rotations 3",
         );
@@ -1055,6 +1090,28 @@ mod tests {
     }
 
     #[test]
+    fn arming_a_line_empties_its_marker_and_a_line_with_no_command_has_none() {
+        let host = host();
+        let programs = Recording::default();
+        let run = service("api", "run");
+        let shell = service("shell", "");
+        host.create_dir_all(Path::new("/ws/alpha/.winter/logs"), 0o755)
+            .expect("directory");
+        let marker = Path::new("/ws/alpha/.winter/logs/api.launched");
+        host.replace(marker, b"4242\n").expect("marker");
+
+        let lines = calling(&host, &programs, |call| {
+            preflight(call, &declarations(None), "alpha", &[&run, &shell], &[])
+        })
+        .expect("launches");
+
+        assert_eq!(lines[0].marker.as_deref(), Some(marker));
+        assert_eq!(lines[1].marker, None);
+        lines[0].arm(&host);
+        assert_eq!(host.read(marker).expect("marker"), b"");
+    }
+
+    #[test]
     fn a_pane_mode_service_line_ends_with_its_command() {
         let host = host();
         let programs = Recording::default();
@@ -1069,7 +1126,10 @@ mod tests {
         assert!(
             lines[0]
                 .line
-                .ends_with(" && echo '=== watch ===' && tail -f x | cat"),
+                .ends_with(
+                    " && echo '=== watch ===' && { echo $$ > /ws/alpha/.winter/logs/watch.launched || :; } \
+                     2>/dev/null && tail -f x | cat"
+                ),
             "{}",
             lines[0].line
         );
@@ -1087,7 +1147,12 @@ mod tests {
         .expect("launches");
 
         let line = &lines[0].line;
-        assert!(line.starts_with("cd /ws && echo '=== api ==='"), "{line}");
+        assert!(
+            line.starts_with(
+                "{ : > /ws/.winter/logs/api.launched || :; } 2>/dev/null; cd /ws && echo '=== api ==='"
+            ),
+            "{line}"
+        );
         assert!(
             !line.contains("env export") && !line.contains(".env"),
             "{line}"
