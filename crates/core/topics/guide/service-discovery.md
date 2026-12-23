@@ -18,8 +18,10 @@ Each service is declared in the configuration of one provider, with:
   any action.
 - **Scope:** the workspace, for a service that all feature environments share, or the feature environment, for one
   that each environment runs for itself.
-- **Provider:** which backend runs it. `%program% context guide/service-orchestration` says how a provider is
-  chosen and activated, and which backends this version holds.
+- **Provider:** which backend runs it. `process-compose` and `tmux` are supported on Linux only for now, so ask whether
+  anyone uses the workspace on macOS; `%program% context service` says what fails there.
+  `%program% context guide/service-orchestration` says how a provider is chosen and activated, and which backends this
+  version holds.
 
 When this version does not hold the chosen backend, give the user the list of services with their scopes and providers,
 and say that none of them is declared yet.

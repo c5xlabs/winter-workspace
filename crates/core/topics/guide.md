@@ -10,3 +10,4 @@ Use these topics in an isolated scratch workspace. Before repeating a step, chec
 - Read `%program% context guide/project-setup` to write the workspace's project setup guide.
 - Read `%program% context guide/service-discovery` to record an application's services.
 - Read `%program% context guide/service-orchestration` to choose and activate a service provider.
+  `process-compose` and `tmux` are supported on Linux only for now.
