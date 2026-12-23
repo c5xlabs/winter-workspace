@@ -96,7 +96,6 @@ impl Fixture {
         name: &str,
     ) -> (Ended, Option<bool>) {
         let ready = directory.join(format!("{name}.ready"));
-        let _contained = Contained(ready.clone());
         InProcess::new(args)
             .cwd(&self.root)
             .pinned(&self.tree.env())
@@ -106,7 +105,7 @@ impl Fixture {
 
     /// Writes the program `name` of `directory`: a script that copies its request to `<name>.request`, writes the
     /// number of its process group to `<name>.ready`, and waits on a bounded sleep; a SIGTERM makes it write
-    /// `<name>.stopped` and exit.
+    /// `<name>.stopped` and exit. A test that starts it runs as a contained case, whose runner bounds it.
     pub fn stoppable_program(&self, directory: &Path, name: &str) {
         self.tree
             .executable(
@@ -127,21 +126,6 @@ cat > {name}.request
     /// Whether the program `name` of `directory` wrote that a SIGTERM stopped it.
     pub fn stopped(&self, directory: &Path, name: &str) -> bool {
         directory.join(format!("{name}.stopped")).exists()
-    }
-}
-
-/// Kills the process group a [`Fixture::stoppable_program`] recorded in the ready file at `.0`, if any, when
-/// dropped, so the stand-in never outlives its test.
-struct Contained(PathBuf);
-
-impl Drop for Contained {
-    fn drop(&mut self) {
-        if let Ok(group) = fs::read_to_string(&self.0) {
-            let _ = std::process::Command::new("kill")
-                .args(["-KILL", "--", &format!("-{}", group.trim())])
-                .stderr(std::process::Stdio::null())
-                .status();
-        }
     }
 }
 

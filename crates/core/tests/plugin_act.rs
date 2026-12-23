@@ -1,6 +1,9 @@
 //! `plugin act`: the request it prints and sends, the observer → target flow of `requires`, the outcome as the
 //! dashboard's notice words it, and the refusals that run nothing.
 
+#[macro_use]
+#[path = "support/contained.rs"]
+mod contained;
 #[path = "support/in_process.rs"]
 mod in_process;
 #[path = "support/plugins.rs"]
@@ -124,35 +127,38 @@ fn a_subject_outside_the_scopes_and_an_invalid_plugin_are_refused_without_runnin
     assert_eq!(f.received(&directory, "open"), None);
 }
 
-#[test]
-fn an_interrupt_stops_a_background_action_program_and_ends_the_invocation_as_interrupted() {
-    let f = Fixture::new();
-    let directory = f.personal("gl");
-    f.declare(&directory, ACTION);
-    f.program(&directory, "observe", "{}");
-    f.stoppable_program(&directory, "open");
+case!(
+    an_interrupt_stops_a_background_action_program_and_ends_the_invocation_as_interrupted,
+    fixture_an_interrupt_stops_the_background_action,
+    {
+        let f = Fixture::new();
+        let directory = f.personal("gl");
+        f.declare(&directory, ACTION);
+        f.program(&directory, "observe", "{}");
+        f.stoppable_program(&directory, "open");
 
-    let (ended, deferred) = f.run_interrupted_once_started(
-        &["plugin", "act", "gl/open", "alpha/api"],
-        &directory,
-        "open",
-    );
+        let (ended, deferred) = f.run_interrupted_once_started(
+            &["plugin", "act", "gl/open", "alpha/api"],
+            &directory,
+            "open",
+        );
 
-    assert_eq!(
-        deferred,
-        Some(true),
-        "the program started, and the command held the interrupt while it ran"
-    );
-    assert!(f.stopped(&directory, "open"), "the program was stopped");
-    assert!(
-        matches!(
-            ended.termination,
-            winter_workspace_core::Termination::Interrupted
-        ),
-        "{:?}",
-        ended.termination
-    );
-}
+        assert_eq!(
+            deferred,
+            Some(true),
+            "the program started, and the command held the interrupt while it ran"
+        );
+        assert!(f.stopped(&directory, "open"), "the program was stopped");
+        assert!(
+            matches!(
+                ended.termination,
+                winter_workspace_core::Termination::Interrupted
+            ),
+            "{:?}",
+            ended.termination
+        );
+    }
+);
 
 #[test]
 fn a_directory_that_is_not_a_listed_environment_is_refused_without_running() {

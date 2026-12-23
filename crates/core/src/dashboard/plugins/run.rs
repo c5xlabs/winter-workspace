@@ -575,14 +575,10 @@ fn redacted(raw: &str) -> Option<String> {
     if !reply.is_object() {
         return None;
     }
-    let hid = hide_targets(&mut reply);
-    // The raw bytes are kept only when nothing in them can name a target; a repeated key, say, decodes to its
-    // last value and could hide an earlier one.
-    Some(if hid || raw.contains("target") {
-        reply.to_string()
-    } else {
-        raw.to_owned()
-    })
+    hide_targets(&mut reply);
+    // The decoded reply is always re-encoded: raw bytes could name a target through an escaped key, or in a
+    // repeated key that decoding drops.
+    Some(reply.to_string())
 }
 
 /// Replaces the value of each `target` key under `value` by `true`, and answers whether there was one.
@@ -781,7 +777,7 @@ impl Act<'_> {
                 match self.action.mode {
                     Mode::Background => {
                         if ports.interrupts.pending() {
-                            return Ended::Failed(crate::programs::Outcome::Cancelled);
+                            return Ended::Cancelled;
                         }
                         let cancelled = || ports.interrupts.pending();
                         ports.interrupts.defer();
@@ -879,7 +875,7 @@ impl Act<'_> {
             .map(OsString::from)
             .collect();
         if ports.interrupts.pending() {
-            return (Ended::Failed(crate::programs::Outcome::Cancelled), false);
+            return (Ended::Cancelled, false);
         }
         let outcome = programs::terminal(
             ports.programs,
