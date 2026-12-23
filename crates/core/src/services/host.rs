@@ -2,7 +2,7 @@
 
 use std::ffi::OsString;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use time::OffsetDateTime;
@@ -90,6 +90,8 @@ pub trait ProviderHost: Sync {
     fn read_from(&self, path: &Path, offset: u64, max: usize) -> io::Result<Vec<u8>>;
     /// Opens for append and takes an exclusive advisory lock, waiting until available.
     fn lock(&self, path: &Path) -> io::Result<LockGuard>;
+    /// [`lock`](Self::lock) without the wait: `None` while another holder has it.
+    fn try_lock(&self, path: &Path) -> io::Result<Option<LockGuard>>;
     fn uid(&self) -> u32;
     /// Numeric process-table entries; an unreadable table answers an empty list.
     fn pids(&self) -> Vec<u32>;
@@ -97,6 +99,8 @@ pub trait ProviderHost: Sync {
     fn cmdline(&self, pid: u32) -> Option<Vec<Vec<u8>>>;
     /// Process fields parsed after the last closing parenthesis of the process name.
     fn stat(&self, pid: u32) -> Option<ProcStat>;
+    /// What the descriptors of a process are open on, as `/proc` names it: none for a process that cannot be read.
+    fn open_files(&self, pid: u32) -> Vec<PathBuf>;
     fn signal(&self, pid: u32, signal: Signal) -> Result<(), SignalError>;
     fn now(&self) -> OffsetDateTime;
     fn monotonic(&self) -> Duration;
@@ -214,6 +218,10 @@ pub(crate) struct MemoryState {
     pub(crate) pids: Vec<u32>,
     pub(crate) cmdlines: std::collections::BTreeMap<u32, Vec<Vec<u8>>>,
     pub(crate) stats: std::collections::BTreeMap<u32, ProcStat>,
+    /// What each process has open; none unless scripted.
+    pub(crate) open_files: std::collections::BTreeMap<u32, Vec<PathBuf>>,
+    /// The locks another holder has, which `try_lock` finds taken.
+    pub(crate) held_locks: std::collections::BTreeSet<PathBuf>,
     pub(crate) signals: Vec<(u32, Signal)>,
     /// Repeatable result factories; returned errors are moved intact to the caller.
     pub(crate) signal_results:
@@ -244,6 +252,8 @@ impl Default for MemoryState {
             pids: Vec::new(),
             cmdlines: Default::default(),
             stats: Default::default(),
+            open_files: Default::default(),
+            held_locks: Default::default(),
             signals: Vec::new(),
             signal_results: Default::default(),
             uid: 1000,
@@ -476,6 +486,13 @@ impl ProviderHost for MemoryHost {
         Ok(LockGuard::empty())
     }
 
+    fn try_lock(&self, path: &Path) -> io::Result<Option<LockGuard>> {
+        let mut state = self.state.lock().expect("host state");
+        state.mutations.push(("try_lock", path.to_path_buf()));
+        state.check("try_lock", path)?;
+        Ok((!state.held_locks.contains(path)).then(LockGuard::empty))
+    }
+
     fn uid(&self) -> u32 {
         self.state.lock().expect("host state").uid
     }
@@ -500,6 +517,11 @@ impl ProviderHost for MemoryHost {
             .stats
             .get(&pid)
             .cloned()
+    }
+
+    fn open_files(&self, pid: u32) -> Vec<PathBuf> {
+        let state = self.state.lock().expect("host state");
+        state.open_files.get(&pid).cloned().unwrap_or_default()
     }
 
     fn signal(&self, pid: u32, signal: Signal) -> Result<(), SignalError> {

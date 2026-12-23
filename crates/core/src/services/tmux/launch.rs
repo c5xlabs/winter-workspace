@@ -5,7 +5,9 @@ use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
+use super::client::Pane;
 use super::declarations::{Declarations, ServiceDecl, Violation, launch_violations};
+use super::occupancy::sent;
 use super::processes::base_environment;
 use crate::process::Interrupts;
 use crate::programs::{Call, Exit, Group, find_program};
@@ -51,15 +53,33 @@ pub struct LaunchLine {
     pub line: String,
     /// The marker the line writes a pid to on reaching `cmd`, `None` for a service with no `cmd`.
     pub marker: Option<PathBuf>,
+    /// Whether the output of `cmd` goes through the log writer, which leaves `cmd` in braces of its own.
+    captured: bool,
 }
 
 impl LaunchLine {
-    /// Empties the marker before the line is sent, so that no child the pane shell already has, such as one of
-    /// its start-up files, reads as the service running. A marker that cannot be written reads as no marker.
-    pub fn arm(&self, host: &dyn ProviderHost) {
-        if let Some(marker) = &self.marker {
-            let _ = host.replace(marker, b"");
-        }
+    /// Records in the marker that the line is about to be sent to `pane`, and answers the text to send: the line,
+    /// which does nothing when the marker names a later launch by the time the shell reads it. So of the lines a
+    /// shell has not read yet only the last runs. Recalled from the shell's history, the line runs again.
+    ///
+    /// `None` when there is no marker or it cannot be written, which holds no launch back: `line` is then sent as
+    /// it is.
+    pub fn arm(&self, host: &dyn ProviderHost, pane: &Pane) -> Option<String> {
+        let marker = self.marker.as_ref()?;
+        let launch = sent(pane.pid, host.now().unix_timestamp_nanos());
+        host.replace(marker, format!("{launch}\n").as_bytes())
+            .ok()?;
+        let marker = quote_path(marker);
+        // The redirection of the group keeps the marker open in the shell itself until the line ends, also when it
+        // fails or is interrupted. The marker is read by its path, since `replace` puts another file there. A
+        // `cmd` that is not in braces may end in `&` or a comment, which only a new line closes.
+        let end = if self.captured { " ;" } else { "\n" };
+        Some(format!(
+            "{{ {{ read -r __winter_sent < {marker}; }} 2>/dev/null; case $__winter_sent in {}) ;; 'sent '*) false ;; esac \
+             && {{ {}{end} }} ; }} 9>>{marker}",
+            quote(&launch),
+            self.line
+        ))
     }
 }
 
@@ -199,12 +219,13 @@ pub fn preflight(
                 .then(|| launch_marker(&scope_root(call.root, scope), &service.name)),
             service: service.name.clone(),
             line: launch_line(call.host.executable(), call.root, scope, decls, service),
+            captured: service.captured(),
         });
     }
     Ok(lines)
 }
 
-/// The text sent to the pane of `service` of `scope`, whose shell runs it.
+/// The commands the shell of the pane of `service` of `scope` runs to launch it.
 #[must_use]
 pub fn launch_line(
     executable: &Path,
@@ -1094,7 +1115,7 @@ mod tests {
     }
 
     #[test]
-    fn arming_a_line_empties_its_marker_and_a_line_with_no_command_has_none() {
+    fn arming_a_line_records_it_as_sent_and_a_line_with_no_command_has_no_marker() {
         let host = host();
         let programs = Recording::default();
         let run = service("api", "run");
@@ -1111,8 +1132,14 @@ mod tests {
 
         assert_eq!(lines[0].marker.as_deref(), Some(marker));
         assert_eq!(lines[1].marker, None);
-        lines[0].arm(&host);
-        assert_eq!(host.read(marker).expect("marker"), b"");
+        let pane = Pane {
+            target: "0.0".to_owned(),
+            pid: 101,
+        };
+        let armed = lines[0].arm(&host, &pane).expect("a guarded line");
+        assert_eq!(host.read(marker).expect("marker"), b"sent 101.0\n");
+        assert!(armed.contains("'sent 101.0') ;;") && armed.contains(&lines[0].line));
+        assert_eq!(lines[1].arm(&host, &pane), None);
     }
 
     #[test]

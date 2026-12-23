@@ -134,6 +134,29 @@ fn lock_waits_for_the_other_guards_drop() {
 }
 
 #[test]
+fn a_taken_lock_is_tried_without_a_wait_and_its_open_file_is_seen_while_it_is_held() {
+    let tree = TempTree::new().expect("isolated tree");
+    let host = OsProviderHost::new(
+        tree.root().to_path_buf(),
+        "/opt/winter/bin/winter-workspace".into(),
+        &RefusingHttp,
+    );
+    let path = tree.root().join("workspace/provider.lock");
+    let named = std::fs::canonicalize(tree.root().join("workspace"))
+        .expect("the directory")
+        .join("provider.lock");
+    let own = std::process::id();
+
+    let guard = host.try_lock(&path).expect("a lock").expect("free");
+    assert!(host.try_lock(&path).expect("a try").is_none());
+    assert!(host.open_files(own).contains(&named));
+
+    drop(guard);
+    assert!(!host.open_files(own).contains(&named));
+    assert!(host.open_files(u32::MAX).is_empty());
+}
+
+#[test]
 fn process_observation_and_signals_are_confined_to_an_owned_child() {
     let tree = TempTree::new().expect("isolated tree");
     let host = OsProviderHost::new(

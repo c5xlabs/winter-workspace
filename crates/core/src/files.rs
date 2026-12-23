@@ -137,6 +137,10 @@ impl ProviderHost for OsProviderHost<'_> {
         Ok(LockGuard { _file: Some(file) })
     }
 
+    fn try_lock(&self, path: &Path) -> io::Result<Option<LockGuard>> {
+        OsFiles.try_hold(path)
+    }
+
     fn uid(&self) -> u32 {
         self.system.uid()
     }
@@ -172,6 +176,15 @@ impl ProviderHost for OsProviderHost<'_> {
             session: fields.get(3)?.parse().ok()?,
             start_ticks: fields.get(19)?.parse().ok()?,
         })
+    }
+
+    fn open_files(&self, pid: u32) -> Vec<PathBuf> {
+        let Ok(entries) = std::fs::read_dir(format!("/proc/{pid}/fd")) else {
+            return Vec::new();
+        };
+        entries
+            .filter_map(|entry| std::fs::read_link(entry.ok()?.path()).ok())
+            .collect()
     }
 
     fn signal(&self, pid: u32, signal: Signal) -> Result<(), SignalError> {

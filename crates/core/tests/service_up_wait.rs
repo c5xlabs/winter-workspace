@@ -278,6 +278,9 @@ exit 0
             ended.stderr
         );
 
+        // The stand-in tmux runs no launch line, so the pane shell's write on reaching `cmd` is made here.
+        let marker = fixture.root.join("alpha/.winter/logs/web.launched");
+        fs::write(marker, "102\n").expect("the launch marker");
         fixture.answer("pgrep-102", "202\n", "", 0);
         let again = fixture.run(&["service", "up", "alpha"]);
 

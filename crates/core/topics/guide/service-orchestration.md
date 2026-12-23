@@ -235,6 +235,11 @@ the services were launched, not started. `service up --wait` passes once every s
 unhealthy; a service with an empty `cmd` passes while its pane is idle. A pane whose launch line has not yet reached the
 service's `cmd`, as while it sources the scope or the env file, reads `unknown`, not `running`, so the wait goes on.
 
+One `up` of a scope runs at a time. Another waits for it, saying so once, and fails when `--timeout` seconds are over;
+what the wait took is taken off the time a `depends_on` is waited for. A pane whose shell has been sent a launch line and
+has not read it yet is not idle: `up` gives the shell 5 seconds, or `--timeout` when that is less, and then sends a line
+that replaces the unread one, so a service is not launched twice.
+
 A service's launch line runs in its pane's shell. For a feature scope, and for a workspace service with a
 `[service.env]`, it first runs `env export <scope> --resolve` of the `winter-workspace` executable that ran `service up`,
 named by its absolute path, so the pane's login shell must be able to run that executable.

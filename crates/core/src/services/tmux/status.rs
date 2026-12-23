@@ -17,6 +17,7 @@ use super::launch::{
     LaunchAction, launch_marker, resolve_mapping, runtime_environment, scope_environment,
     scope_root, service_directory, sources,
 };
+use super::occupancy::before_cmd;
 use super::processes::{OsProcessTable, ProcessTable};
 use super::selection::{Selected, declared_in, select_target};
 use crate::diagnostics;
@@ -1060,7 +1061,7 @@ fn in_prelude(call: &Invocation<'_, '_>, root: &Path, service: &ServiceDecl) -> 
     }
     call.host
         .read(&launch_marker(root, &service.name))
-        .is_ok_and(|held| held.trim_ascii().is_empty())
+        .is_ok_and(|held| before_cmd(&held))
 }
 
 #[cfg(test)]
@@ -1764,6 +1765,7 @@ mod flow {
         for (held, state) in [
             ("", State::Unknown),
             ("\n", State::Unknown),
+            ("sent 101.7\n", State::Unknown),
             ("999\n", State::Running),
             ("101\n", State::Running),
         ] {
