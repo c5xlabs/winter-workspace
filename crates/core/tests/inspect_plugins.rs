@@ -141,3 +141,30 @@ fn doctor_fails_an_invalid_or_duplicate_declaration_and_warns_of_the_rest() {
     );
     assert!(!ran(&f));
 }
+
+#[test]
+fn names_from_the_workspace_reach_the_terminal_as_one_escaped_line() {
+    let f = Fixture::new();
+    let forged = "e\u{1b}[2J\nplug [personal] enabled";
+    f.declare(
+        &f.root.join(".winter/plugins").join(forged),
+        &declaration("x"),
+    );
+    let config = f.root.join(".winter/config.toml");
+    let mut text = fs::read_to_string(&config).expect("config");
+    text.push_str("\n[keybindings.bindings]\n\"plugin.a\\u001b]0;pwn\\u0007.b\" = \"g\"\n");
+    fs::write(&config, text).expect("config");
+
+    for args in [&["inspect", "plugins"][..], &["doctor"][..]] {
+        let ended = f.run(args);
+        let all = format!("{}{}", ended.stdout, ended.stderr);
+        assert!(!all.contains('\u{1b}'), "{args:?}: {all}");
+        assert!(!all.contains('\u{7}'), "{args:?}: {all}");
+        assert!(
+            !all.lines()
+                .any(|line| line.starts_with("plug [personal] enabled")),
+            "{args:?}: {all}"
+        );
+        assert!(all.contains("e^[[2J^Jplug"), "{args:?}: {all}");
+    }
+}

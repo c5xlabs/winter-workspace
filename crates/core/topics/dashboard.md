@@ -240,10 +240,12 @@ refresh, nothing is observed again until a refresh is accepted. Changing the lay
 What an observer says follows the native status of each worktree cell and environment header, in every layout, labelled
 with the plugin's id. A long line is cut short at the column's width limit; the native status never is.
 
-An observer that has not answered yet shows nothing; dimmed text is its previous answer, while a new one is awaited.
 While plugins are observing, one spinner beside the refresh status counts them, as in `⠹ 2 plugins`; it clears once
 every batch has answered, failed or been cancelled, and never replaces the refresh countdown or the spinner of a
 running operation.
+
+An observer that has not answered yet shows nothing; dimmed text is its previous answer, while a new one is awaited.
+These marks stand in for an answer:
 
 - `!`: the observer failed here, or what it would be asked about is too large to send.
 - `?`: the observer was not asked, because what it would be asked about cannot be read.

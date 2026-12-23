@@ -23,7 +23,7 @@ Options:
 - `--request-only` prints the request and runs nothing, not even a required observation; stderr notes that a run adds
   the observation's `target`.
 - `--show-target` prints the target's value; otherwise only whether one was returned is shown, and in the observer's
-  `reply` each item's `target` reads `true`; an observer reply that is not one `{"items": [...]}` object is null.
+  `reply` every `target` key reads `true`; an observer reply that is not one JSON object is null.
   The action program's own `reply` is always raw.
 - `--json` prints one document with `action`, `subject`, `mode`, `observation` (the observer's batch, or null),
   `target`, `request` (without its target), `sent`, the raw `reply` of a background program, `outcome`, `reason`,

@@ -143,15 +143,20 @@ fn an_interrupt_stops_the_program_and_ends_the_invocation_as_interrupted() {
     let f = Fixture::new();
     let directory = f.personal("gl");
     f.declare(&directory, OBSERVER);
-    f.slow_program(&directory, "observe");
-    let started = std::time::Instant::now();
+    f.stoppable_program(&directory, "observe");
 
-    let ended = f.run_interrupted(&["plugin", "observe", "gl/mr", "alpha/api"]);
-
-    assert!(
-        started.elapsed() < std::time::Duration::from_secs(10),
-        "the program was stopped, not waited for"
+    let (ended, deferred) = f.run_interrupted_once_started(
+        &["plugin", "observe", "gl/mr", "alpha/api"],
+        &directory,
+        "observe",
     );
+
+    assert_eq!(
+        deferred,
+        Some(true),
+        "the program started, and the command held the interrupt while it ran"
+    );
+    assert!(f.stopped(&directory, "observe"), "the program was stopped");
     assert!(
         matches!(
             ended.termination,

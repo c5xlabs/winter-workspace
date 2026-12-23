@@ -535,7 +535,12 @@ pub(crate) fn item_text(subject: &Subject, outcome: &ItemOutcome, show_target: b
             let target = match (target, show_target) {
                 (None, _) => "no target".to_owned(),
                 (Some(target), true) => {
-                    format!("target {}", Value::Object(target.object().clone()))
+                    format!(
+                        "target {}",
+                        crate::dashboard::text::one_line(
+                            &Value::Object(target.object().clone()).to_string()
+                        )
+                    )
                 }
                 (Some(_), false) => "target returned".to_owned(),
             };
@@ -562,22 +567,15 @@ pub(crate) fn reply_json(exchanged: Option<&Exchanged>, show_target: bool) -> Va
     })
 }
 
-/// An observer reply with the value of each item's `target` replaced by `true`, or `None` when the reply is not
-/// one `{"items": [...]}` object, so that a target it may hold cannot be found and hidden. A target is private to
-/// the plugin, so its value is printed only when asked.
+/// An observer reply with the value of every `target` key, wherever it sits, replaced by `true`, or `None` when
+/// the reply is not one JSON object, so that a target it may hold cannot be found and hidden. A target is private
+/// to the plugin, so its value is printed only when asked.
 fn redacted(raw: &str) -> Option<String> {
     let mut reply: Value = serde_json::from_str(raw).ok()?;
-    if !reply.is_object() || reply.as_object()?.len() != 1 {
+    if !reply.is_object() {
         return None;
     }
-    let items = reply.get_mut("items")?.as_array_mut()?;
-    let mut hid = false;
-    for item in items.iter_mut() {
-        if let Some(target) = item.get_mut("target") {
-            *target = Value::Bool(true);
-            hid = true;
-        }
-    }
+    let hid = hide_targets(&mut reply);
     // The raw bytes are kept only when nothing in them can name a target; a repeated key, say, decodes to its
     // last value and could hide an earlier one.
     Some(if hid || raw.contains("target") {
@@ -585,6 +583,28 @@ fn redacted(raw: &str) -> Option<String> {
     } else {
         raw.to_owned()
     })
+}
+
+/// Replaces the value of each `target` key under `value` by `true`, and answers whether there was one.
+fn hide_targets(value: &mut Value) -> bool {
+    match value {
+        Value::Object(object) => {
+            let mut hid = false;
+            for (key, inner) in object.iter_mut() {
+                if key == "target" {
+                    *inner = Value::Bool(true);
+                    hid = true;
+                } else {
+                    hid |= hide_targets(inner);
+                }
+            }
+            hid
+        }
+        Value::Array(items) => items
+            .iter_mut()
+            .fold(false, |hid, item| hide_targets(item) | hid),
+        _ => false,
+    }
 }
 
 /// The request bytes as a JSON value; a request is always JSON this program encoded.
@@ -672,7 +692,9 @@ pub(crate) fn prepare_act<'r>(
 pub(crate) struct ActRun {
     /// The observer's run for an action with `requires`.
     pub observed: Option<BatchRun>,
-    /// The request sent, target included; `None` when nothing was sent.
+    /// The request built for the program, target included; `None` when the run stopped before building it.
+    pub prepared: Option<Vec<u8>>,
+    /// The request as sent: the same bytes, once the program was started; `None` when nothing was started.
     pub sent: Option<Vec<u8>>,
     /// The target the request carried.
     pub target: Option<Map<String, Value>>,
@@ -704,6 +726,7 @@ impl Act<'_> {
     pub(crate) fn run(&self, ports: &RunPorts<'_>, terminal: &dyn OpenTerminal) -> ActRun {
         let mut run = ActRun {
             observed: None,
+            prepared: None,
             sent: None,
             target: None,
             exchanged: None,
@@ -735,7 +758,7 @@ impl Act<'_> {
             run.target = Some(target);
         }
         let request = request.to_string().into_bytes();
-        run.sent = Some(request.clone());
+        run.prepared = Some(request.clone());
         let ended = action::traced(
             ports.tracer,
             &self.plugin,
@@ -757,6 +780,9 @@ impl Act<'_> {
                 }
                 match self.action.mode {
                     Mode::Background => {
+                        if ports.interrupts.pending() {
+                            return Ended::Failed(crate::programs::Outcome::Cancelled);
+                        }
                         let cancelled = || ports.interrupts.pending();
                         ports.interrupts.defer();
                         let exchanged = programs::background(
@@ -768,11 +794,20 @@ impl Act<'_> {
                             &cancelled,
                         );
                         ports.interrupts.release();
+                        if started(&exchanged.outcome) {
+                            run.sent = Some(request.clone());
+                        }
                         let ended = background_ended(exchanged.outcome);
                         run.exchanged = Some(exchanged);
                         ended
                     }
-                    Mode::Terminal => self.lend(ports, terminal, &request, context),
+                    Mode::Terminal => {
+                        let (ended, launched) = self.lend(ports, terminal, &request, context);
+                        if launched {
+                            run.sent = Some(request.clone());
+                        }
+                        ended
+                    }
                 }
             },
         );
@@ -788,7 +823,7 @@ impl Act<'_> {
         terminal: &dyn OpenTerminal,
         request: &[u8],
         context: Option<(String, Option<String>)>,
-    ) -> Ended {
+    ) -> (Ended, bool) {
         ports.interrupts.defer();
         let ended = self.lend_held(ports, terminal, request, context);
         ports.interrupts.release();
@@ -801,22 +836,31 @@ impl Act<'_> {
         terminal: &dyn OpenTerminal,
         request: &[u8],
         context: Option<(String, Option<String>)>,
-    ) -> Ended {
+    ) -> (Ended, bool) {
         let mut opened = match terminal.open() {
             Ok(opened) => opened,
             Err(OpenError::NoTerminal) => {
-                return Ended::Failed(crate::programs::Outcome::LaunchError(
-                    std::io::ErrorKind::NotConnected,
-                ));
+                return (
+                    Ended::Failed(crate::programs::Outcome::LaunchError(
+                        std::io::ErrorKind::NotConnected,
+                    )),
+                    false,
+                );
             }
             Err(OpenError::Io(error)) => {
-                return Ended::Failed(crate::programs::Outcome::LaunchError(error.kind()));
+                return (
+                    Ended::Failed(crate::programs::Outcome::LaunchError(error.kind())),
+                    false,
+                );
             }
         };
         let loan = match opened.lend(request) {
             Ok(loan) => loan,
             Err(error) => {
-                return Ended::Failed(crate::programs::Outcome::LaunchError(error.kind()));
+                return (
+                    Ended::Failed(crate::programs::Outcome::LaunchError(error.kind())),
+                    false,
+                );
             }
         };
         let mut env: Vec<(OsString, OsString)> = Vec::new();
@@ -834,6 +878,9 @@ impl Act<'_> {
             .iter()
             .map(OsString::from)
             .collect();
+        if ports.interrupts.pending() {
+            return (Ended::Failed(crate::programs::Outcome::Cancelled), false);
+        }
         let outcome = programs::terminal(
             ports.programs,
             &argv,
@@ -846,7 +893,8 @@ impl Act<'_> {
         drop(loan);
         // Dropping the terminal restores it as it was before it was opened.
         drop(opened);
-        terminal_ended(Some(outcome))
+        let launched = started(&outcome);
+        (terminal_ended(Some(outcome)), launched)
     }
 }
 
@@ -859,3 +907,12 @@ pub(crate) mod render;
 
 #[cfg(test)]
 mod tests;
+
+/// Whether an exchange that ended with `outcome` started the program: it was neither refused nor unable to start.
+/// A cancel noted before the launch is caught by the caller, so a cancelled exchange had started it.
+fn started(outcome: &crate::programs::Outcome) -> bool {
+    !matches!(
+        outcome,
+        crate::programs::Outcome::Refused(_) | crate::programs::Outcome::LaunchError(_)
+    )
+}

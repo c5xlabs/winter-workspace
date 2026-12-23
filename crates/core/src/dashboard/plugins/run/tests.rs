@@ -208,3 +208,21 @@ fn a_reply_that_cannot_be_redacted_is_withheld_unless_the_target_is_asked_for() 
         Value::String(plain.to_owned())
     );
 }
+
+#[test]
+fn every_target_is_hidden_wherever_it_sits_and_extra_keys_keep_the_reply() {
+    use crate::programs::Exchanged;
+    let reply = |text: &str| Exchanged {
+        reply: text.as_bytes().to_vec(),
+        ..Exchanged::ended(crate::programs::Outcome::Success)
+    };
+    let extra = r#"{"version":1,"items":[{"ref":"r0","empty":true}]}"#;
+    assert_eq!(
+        reply_json(Some(&reply(extra)), false),
+        Value::String(extra.to_owned())
+    );
+    let nested = r#"{"items":[{"ref":"r0","spans":[{"text":"x","tone":"accent","target":{"t":"SECRET"}}]}],"more":[[{"target":"SECRET"}]]}"#;
+    let shown = reply_json(Some(&reply(nested)), false);
+    assert!(!shown.to_string().contains("SECRET"), "{shown}");
+    assert!(shown.is_string());
+}

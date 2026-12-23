@@ -2,6 +2,7 @@
 //! registry the dashboard resolves at launch and worded as its inventory words it. Nothing here starts a program,
 //! and no command is ever shown.
 
+use crate::dashboard::text::one_line;
 use serde_json::{Value, json};
 
 use super::{
@@ -123,39 +124,39 @@ pub(crate) fn text(registry: &PluginRegistry) -> String {
     for source in registry.sources() {
         out.push_str(&format!(
             "\n{} [{}] {}\n",
-            id(source),
+            one_line(id(source)),
             kind(source),
             source.state.label()
         ));
-        out.push_str(&format!("  Path    {}\n", source.declared.display()));
+        out.push_str(&format!("  Path    {}\n", shown(&source.declared)));
         if source.directory != source.declared {
-            out.push_str(&format!("  Links   {}\n", source.directory.display()));
+            out.push_str(&format!("  Links   {}\n", shown(&source.directory)));
         }
         if let Some(reason) = source.state.reason() {
-            out.push_str(&format!("  Why     {reason}\n"));
+            out.push_str(&format!("  Why     {}\n", one_line(&reason)));
         }
         if let SourceState::Duplicate { others } = &source.state {
             for other in others {
-                out.push_str(&format!("  Also    {}\n", other.display()));
+                out.push_str(&format!("  Also    {}\n", shown(other)));
             }
         }
         for action in &source.actions {
             out.push_str(&format!(
                 "  Action  {}  key {}  scopes {}  mode {}",
-                action.id,
-                action.key,
+                one_line(&action.id),
+                one_line(&action.key.to_string()),
                 scopes(&action.scopes).join(", "),
                 mode(action.mode)
             ));
             if let Some(requires) = &action.requires {
-                out.push_str(&format!("  requires {requires}"));
+                out.push_str(&format!("  requires {}", one_line(requires)));
             }
             out.push('\n');
         }
         for observation in &source.observations {
             out.push_str(&format!(
                 "  Observe {}  scopes {}\n",
-                observation.id,
+                one_line(&observation.id),
                 scopes(&observation.scopes).join(", ")
             ));
         }
@@ -167,14 +168,18 @@ pub(crate) fn text(registry: &PluginRegistry) -> String {
         out.push_str(&format!("\n{}\n", legacy.label()));
         match legacy {
             PluginLegacy::File { path, .. } => {
-                out.push_str(&format!("  Path    {}\n", path.display()));
+                out.push_str(&format!("  Path    {}\n", shown(path)));
             }
             PluginLegacy::UnresolvedBinding { id, key } => {
-                out.push_str(&format!("  Binding {id} = {key}\n"));
+                out.push_str(&format!(
+                    "  Binding {} = {}\n",
+                    one_line(id),
+                    one_line(&key.to_string())
+                ));
             }
         }
         if let Some(reason) = legacy.reason() {
-            out.push_str(&format!("  {reason}\n"));
+            out.push_str(&format!("  {}\n", one_line(reason)));
         }
     }
     out
@@ -185,11 +190,12 @@ pub(crate) fn text(registry: &PluginRegistry) -> String {
 /// binding. A declaration an extension's adoption does not take gives no row.
 pub(crate) fn doctor(registry: &PluginRegistry, program: &str) -> Vec<ProbeResult> {
     let mut results = Vec::new();
+    // Names, paths and reasons come from the workspace being judged, so each row is one safe line.
     let row = |status, name: String, message: String, remediation: Option<String>| ProbeResult {
         source: SOURCE.to_owned(),
-        name,
+        name: one_line(&name),
         status,
-        message,
+        message: one_line(&message),
         remediation,
     };
     let guide = format!(
@@ -260,4 +266,9 @@ pub(crate) fn doctor(registry: &PluginRegistry, program: &str) -> Vec<ProbeResul
         ));
     }
     results
+}
+
+/// A path as one safe line.
+fn shown(path: &std::path::Path) -> String {
+    one_line(&path.display().to_string())
 }
