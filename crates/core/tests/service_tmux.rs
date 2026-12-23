@@ -227,13 +227,25 @@ fn up_of_the_workspace_creates_the_marked_session_and_sends_one_line_per_service
     let (file_mode, pane_mode) = (&calls[3].args, &calls[4].args);
     assert_eq!(file_mode[4..6], ["-t", "=winter-workspace:0.0"]);
     assert_eq!(pane_mode[4..6], ["-t", "=winter-workspace:0.1"]);
-    assert!(file_mode[6].contains("run-api"), "{file_mode:?}");
+    let (api, web) = (launched(&fixture, "api"), launched(&fixture, "web"));
     assert!(
-        file_mode[6].contains("service tmux-log-writer"),
+        file_mode[6].contains(". ") && file_mode[6].contains("/api.launch ;"),
         "{file_mode:?}"
     );
-    assert!(pane_mode[6].contains("run-web"), "{pane_mode:?}");
-    assert!(!pane_mode[6].contains("tmux-log-writer"), "{pane_mode:?}");
+    assert!(
+        pane_mode[6].contains(". ") && pane_mode[6].contains("/web.launch ;"),
+        "{pane_mode:?}"
+    );
+    assert!(api.contains("run-api"), "{api}");
+    assert!(api.contains("service tmux-log-writer"), "{api}");
+    assert!(web.contains("run-web"), "{web}");
+    assert!(!web.contains("tmux-log-writer"), "{web}");
+}
+
+/// The launch line of the workspace service `service` that its typed line sources.
+fn launched(fixture: &Fixture, service: &str) -> String {
+    let file = fixture.root.join(format!(".winter/logs/{service}.launch"));
+    fs::read_to_string(file).expect("the launch file")
 }
 
 /// Runs `text` as `/bin/sh` runs it, in place of a pane's shell, which does so interactively.
@@ -302,10 +314,13 @@ fn up_of_an_environment_launches_in_its_scope_and_leaves_nothing_but_logs() {
         .filter(|c| c.key() == "tmux-send-keys")
         .collect();
     assert_eq!(sent.len(), 1);
+    let line = fs::read_to_string(fixture.root.join("alpha/.winter/logs/api.launch"))
+        .expect("the launch file");
     assert!(
-        sent[0].args[6].contains(" env export alpha --resolve")
-            && !sent[0].args[6].contains("winter env"),
-        "{:?}",
+        sent[0].args[6].contains("/alpha/.winter/logs/api.launch ;")
+            && line.contains(" env export alpha --resolve")
+            && !line.contains("winter env"),
+        "{:?} {line}",
         sent[0].args
     );
     for call in &calls {
