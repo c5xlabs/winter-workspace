@@ -5,6 +5,7 @@ pub(crate) mod declarations;
 mod doctor;
 mod launch;
 mod logs;
+mod occupancy;
 mod processes;
 mod restart;
 mod runtime;

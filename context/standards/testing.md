@@ -157,8 +157,8 @@ A test that wants the binary to trace switches tracing on as
 ## OS-host/program-port exception
 
 An OS-host or program-port component test may list `/proc` read-only, read `/proc/<pid>/cmdline` only for itself or a
-child it started in its tree, and `/proc/<pid>/stat` only for that owned child. Nothing else under `/proc` is read, and
-nothing is written. Listing PIDs does not authorize inspecting them.
+child it started in its tree, `/proc/<pid>/stat` only for that owned child, and the links of `/proc/<pid>/fd` only for
+itself. Nothing else under `/proc` is read, and nothing is written. Listing PIDs does not authorize inspecting them.
 
 It may signal only its owned child, including the host's `Term` and `Probe`. It keeps ownership through cleanup, kills
 and reaps the child on every way out including unwind, and never signals a reused PID. Since `invoke` exposes no live
@@ -184,6 +184,10 @@ The process-compose daemon-session scan widens the `/proc` limits for `crates/co
 alone. After its stand-in daemon launches, the library's scan lists `/proc` and reads `cmdline` and `stat` of any
 process, read-only. The tests send no signal, probe no process, and no assertion depends on what the scan finds; the
 identity record is unit-tested over the in-memory host.
+
+`service up` of the tmux provider reads the links of `/proc/<pid>/fd`, read-only, for the pane pids a stand-in `tmux`
+answers with, which are made up. No assertion depends on what it finds; what a shell holds open is unit-tested over the
+in-memory host.
 
 ## What a test never does
 

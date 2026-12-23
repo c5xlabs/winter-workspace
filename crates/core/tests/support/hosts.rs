@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -85,6 +85,9 @@ impl ProviderHost for ScriptedHost {
     fn lock(&self, _: &Path) -> io::Result<LockGuard> {
         unimplemented!()
     }
+    fn try_lock(&self, _: &Path) -> io::Result<Option<LockGuard>> {
+        unimplemented!()
+    }
     fn uid(&self) -> u32 {
         unimplemented!()
     }
@@ -95,6 +98,9 @@ impl ProviderHost for ScriptedHost {
         unimplemented!()
     }
     fn stat(&self, _: u32) -> Option<ProcStat> {
+        unimplemented!()
+    }
+    fn open_files(&self, _: u32) -> Vec<PathBuf> {
         unimplemented!()
     }
     fn signal(&self, _: u32, _: Signal) -> Result<(), SignalError> {

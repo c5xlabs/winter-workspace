@@ -13,7 +13,8 @@ use super::SOCKET;
 use super::client::{Ownership, Pane, SessionName, TmuxClient, session_name};
 use super::declarations::{self, Declarations, ServiceDecl};
 use super::launch::{LaunchAction, LaunchLine, preflight, scope_environment, scope_root};
-use super::processes::{OsProcessTable, ProcessTable, terminate};
+use super::occupancy::{LOOK, Occupancy, READING, holds, look, overtaken};
+use super::processes::{OsProcessTable, ProcessError, ProcessTable, terminate};
 use super::selection::{Selected, declared_in, select_target};
 use crate::diagnostics;
 use crate::files::LockGuard;
@@ -21,12 +22,15 @@ use crate::programs::{Exit, Group, Program};
 use crate::scope_env::{LaunchEnvironment, WORKSPACE_SCOPE};
 use crate::services::provider::{Invocation, ProviderFailure, Target, helper_call};
 
-/// The deadline of a dependency when the budget of `up` is zero.
-const DEFAULT_DEPENDENCY_WAIT: Duration = Duration::from_secs(120);
+/// The budget of an `up` that is given none.
+const DEFAULT_WAIT: Duration = Duration::from_secs(120);
+/// The pause between two tries for the turn of an `up`.
+const TURN_POLL: Duration = Duration::from_millis(100);
 /// The pause between two reads of a dependency's status.
 const DEPENDENCY_POLL: Duration = Duration::from_secs(1);
 
-/// What a start needs besides the declarations: the launch environment and the wait budget of a dependency.
+/// What a start needs besides the declarations: the launch environment and the wait budget of a dependency, which
+/// is what the wait for the turn left of the budget of `up`.
 #[derive(Clone, Copy)]
 struct Launching<'l> {
     env: &'l LaunchEnvironment,
@@ -47,9 +51,18 @@ pub(super) fn up(
     let selected = select_target(scope, declared, target.service.as_deref(), true)?;
     let name = session_name(&declarations, call, scope)?;
     let client = TmuxClient::new(call)?;
-    // Held to the end of `up`, so that an overlapping `up` of the scope reads which panes are idle only once
-    // this one has sent its lines, and launches no running service a second time.
-    let _turn = take_turn(call, scope)?;
+    let budget = if budget.is_zero() {
+        DEFAULT_WAIT
+    } else {
+        budget
+    };
+    let began = call.host.monotonic();
+    // Held to the end of `up`, so that an overlapping `up` of the scope looks at the panes only once this one has
+    // sent its lines. What the shells have not read of them by then, the launch markers tell.
+    let Some(_turn) = take_turn(call, scope, budget)? else {
+        return Ok(());
+    };
+    let budget = budget.saturating_sub(call.host.monotonic() - began);
     let services: Vec<&ServiceDecl> = match &selected {
         Selected::Whole => declared.iter().collect(),
         Selected::Names(names) => declared
@@ -97,24 +110,51 @@ pub(super) fn up(
     }
 }
 
-/// Waits for, then takes, the exclusive lock of `up` in `scope`, at `.winter/logs/tmux-up.lock` under its root.
-fn take_turn(call: &Invocation<'_, '_>, scope: &str) -> Result<LockGuard, ProviderFailure> {
+/// Takes the exclusive lock of `up` in `scope`, at `.winter/logs/tmux-up.lock` under its root. While another `up`
+/// has it, says so once and tries again for `budget`; `None` when an interrupt is pending, which ends `up`.
+fn take_turn(
+    call: &mut Invocation<'_, '_>,
+    scope: &str,
+    budget: Duration,
+) -> Result<Option<LockGuard>, ProviderFailure> {
     let logs = scope_root(call.root, scope).join(".winter").join("logs");
     let lock = logs.join("tmux-up.lock");
-    call.host
-        .create_dir_all(&logs, 0o777)
-        .and_then(|()| call.host.lock(&lock))
-        .map_err(|error| {
-            refusal(format!(
-                "{scope}: could not take the lock {}: {error}; nothing was started",
-                lock.display()
-            ))
-        })
+    let refused = |error: io::Error| {
+        refusal(format!(
+            "{scope}: could not take the lock {}: {error}; nothing was started",
+            lock.display()
+        ))
+    };
+    call.host.create_dir_all(&logs, 0o777).map_err(refused)?;
+    let deadline = call.host.monotonic() + budget;
+    let mut told = false;
+    loop {
+        if let Some(turn) = call.host.try_lock(&lock).map_err(refused)? {
+            return Ok(Some(turn));
+        }
+        if !told {
+            told = true;
+            let note = format!("waiting for another `service up` of {scope} to finish");
+            diagnostics::notice(call.diagnostics.err, &note);
+        }
+        if call.interrupts.pending() {
+            return Ok(None);
+        }
+        let left = deadline.saturating_sub(call.host.monotonic());
+        if left.is_zero() {
+            return Err(refusal(format!(
+                "{scope}: timed out after {}s waiting for another `service up` of {scope} to finish; nothing was \
+                 started",
+                budget.as_secs_f64()
+            )));
+        }
+        call.host.sleep(TURN_POLL.min(left));
+    }
 }
 
-/// `up` of the selected services into a session that is running: only a service with a command, its pane,
-/// and no child process there is launched. With nothing to launch, the one notice says the session is already
-/// running; either way it names the selected services with no pane.
+/// `up` of the selected services into a session that is running: only a service with a command and its pane, where
+/// nothing runs and no launch is under way, is launched. With nothing to launch, the one notice says the session is
+/// already running; either way it names the selected services with no pane.
 fn partial(
     call: &mut Invocation<'_, '_>,
     client: &TmuxClient<'_>,
@@ -126,27 +166,19 @@ fn partial(
 ) -> Result<(), ProviderFailure> {
     let panes = client.panes(name)?;
     let table = OsProcessTable::new(call.programs, call.root);
-    let mut launchable: Vec<&ServiceDecl> = Vec::new();
+    let mut commanded: Vec<(&ServiceDecl, &Pane)> = Vec::new();
     let mut missing: Vec<&str> = Vec::new();
     for service in services {
-        let Some(pane) = pane_of(&panes, service) else {
-            missing.push(service.name.as_str());
-            continue;
-        };
-        // A pane with no command is only declared for use by hand.
-        if service.cmd.is_empty() {
-            continue;
-        }
-        let children = table.children(pane.pid).map_err(|error| {
-            refusal(format!(
-                "{scope}: service '{}': could not tell whether its pane is busy: {error}",
-                service.name
-            ))
-        })?;
-        if children.is_empty() {
-            launchable.push(service);
+        match pane_of(&panes, service) {
+            None => missing.push(service.name.as_str()),
+            // A pane with no command is only declared for use by hand.
+            Some(_) if service.cmd.is_empty() => {}
+            Some(pane) => commanded.push((service, pane)),
         }
     }
+    let Some(launchable) = idle_among(call, &table, scope, &commanded, launch.budget)? else {
+        return Ok(());
+    };
     if launchable.is_empty() {
         let mut note = format!("session {} is already running", name.as_str());
         if !missing.is_empty() {
@@ -171,9 +203,74 @@ fn partial(
         scope,
         &launchable,
         &lines,
+        &panes,
         launch.budget,
     )?;
     retry_startups(call, client, name, scope, &launchable, &lines, &panes)
+}
+
+/// Those of `services` whose pane is free to launch in. A pane whose shell has not read the line it was sent, or
+/// may still run its start-up files, is looked at again until it has or [`READING`] is over, within `budget`. A
+/// line that was read by then has launched its service, whatever became of it; one that was not is dropped by the
+/// next launch. `None` when an interrupt is pending.
+fn idle_among<'d>(
+    call: &Invocation<'_, '_>,
+    table: &dyn ProcessTable,
+    scope: &str,
+    services: &[(&'d ServiceDecl, &Pane)],
+    budget: Duration,
+) -> Result<Option<Vec<&'d ServiceDecl>>, ProviderFailure> {
+    let root = scope_root(call.root, scope);
+    let unknown = |service: &ServiceDecl, error: ProcessError| {
+        refusal(format!(
+            "{scope}: service '{}': could not tell whether its pane is busy: {error}",
+            service.name
+        ))
+    };
+    let mut found: Vec<Occupancy> = Vec::new();
+    for (service, pane) in services {
+        found.push(
+            look(call.host, table, &root, service, pane)
+                .map_err(|error| unknown(service, error))?,
+        );
+    }
+    let deadline = call.host.monotonic() + READING.min(budget);
+    let unsettled = |held: Occupancy| matches!(held, Occupancy::Unread | Occupancy::Starting);
+    while found.iter().any(|held| unsettled(*held)) && call.host.monotonic() < deadline {
+        if call.interrupts.pending() {
+            return Ok(None);
+        }
+        call.host.sleep(LOOK);
+        for (held, (service, pane)) in found.iter_mut().zip(services) {
+            if !unsettled(*held) {
+                continue;
+            }
+            let now = look(call.host, table, &root, service, pane)
+                .map_err(|error| unknown(service, error))?;
+            *held = match (*held, now) {
+                (Occupancy::Unread, Occupancy::Idle) => Occupancy::Busy,
+                (_, now) => now,
+            };
+        }
+    }
+    for (held, (service, pane)) in found.iter_mut().zip(services) {
+        if *held == Occupancy::Unread {
+            let children = table
+                .children(pane.pid)
+                .map_err(|error| unknown(service, error))?;
+            if children.is_empty() && !holds(call.host, service, pane) {
+                *held = Occupancy::Idle;
+            }
+        }
+    }
+    Ok(Some(
+        services
+            .iter()
+            .zip(found)
+            .filter(|(_, held)| *held == Occupancy::Idle)
+            .map(|((service, _), _)| *service)
+            .collect(),
+    ))
 }
 
 /// `up` into a session that does not exist.
@@ -226,7 +323,16 @@ fn fresh(
         );
         return Err(teardown(client, name, message));
     }
-    send_all(call, client, name, scope, services, &lines, launch.budget)?;
+    send_all(
+        call,
+        client,
+        name,
+        scope,
+        services,
+        &lines,
+        &panes,
+        launch.budget,
+    )?;
     retry_startups(call, client, name, scope, services, &lines, &panes)
 }
 
@@ -242,7 +348,9 @@ fn lines_of(
     preflight(call, declarations, scope, services, &s)
 }
 
-/// Creates the log directory, sends each line to its pane in order, and notes the start.
+/// Creates the log directory, sends each line to its pane in order, and notes the start. A pane that took a launch
+/// since it was looked at is sent nothing.
+#[allow(clippy::too_many_arguments)]
 fn send_all(
     call: &mut Invocation<'_, '_>,
     client: &TmuxClient<'_>,
@@ -250,9 +358,11 @@ fn send_all(
     scope: &str,
     services: &[&ServiceDecl],
     lines: &[LaunchLine],
+    panes: &[Pane],
     budget: Duration,
 ) -> Result<(), ProviderFailure> {
-    let logs = scope_root(call.root, scope).join(".winter").join("logs");
+    let root = scope_root(call.root, scope);
+    let logs = root.join(".winter").join("logs");
     call.host.create_dir_all(&logs, 0o777).map_err(|error| {
         refusal(format!(
             "{scope}: could not create {}: {error}; nothing was started",
@@ -271,9 +381,17 @@ fn send_all(
         if !waited {
             return Ok(());
         }
-        let pane = format!("{}.{}", service.target.window, service.target.pane);
-        line.arm(call.host);
-        client.send(name, &pane, &line.line)?;
+        let Some(pane) = pane_of(panes, service) else {
+            continue;
+        };
+        if holds(call.host, service, pane) {
+            continue;
+        }
+        let armed = line.arm(call.host, pane);
+        if armed.is_some() && overtaken(call.host, &root, service, pane) {
+            continue;
+        }
+        client.send(name, &pane.target, armed.as_ref().unwrap_or(&line.line))?;
     }
     // A session made for a scope that declares no service launches nothing, and says so by saying nothing.
     if !services.is_empty() {
@@ -286,9 +404,9 @@ fn send_all(
 /// The settle before the first look for a child of a pane.
 const SETTLE: Duration = Duration::from_millis(500);
 
-/// Step 11 of `up`: a launched service with retries whose pane process has no child after the settle is
-/// terminated and sent its line again, up to `startup.retries` times. Every service never up fails the step
-/// by name with its failure; the others keep running.
+/// Step 11 of `up`: a launched service with retries whose pane process has no child after the settle, and runs no
+/// launch line, is terminated and sent its line again, up to `startup.retries` times. Every service never up fails
+/// the step by name with its failure; the others keep running.
 fn retry_startups(
     call: &mut Invocation<'_, '_>,
     client: &TmuxClient<'_>,
@@ -316,11 +434,12 @@ fn retry_startups(
         return Ok(());
     }
     call.host.sleep(SETTLE);
+    let root = scope_root(call.root, scope);
     let table = OsProcessTable::new(call.programs, call.root);
     let mut failed: Vec<String> = Vec::new();
     for (service, line, pane, retries, delay) in candidates {
         if let Err(reason) = settle_service(
-            call, client, name, &table, service, line, pane, retries, delay,
+            call, client, name, &root, &table, service, line, pane, retries, delay,
         ) {
             failed.push(format!("{}: {reason}", service.name));
         }
@@ -340,6 +459,7 @@ fn settle_service(
     call: &mut Invocation<'_, '_>,
     client: &TmuxClient<'_>,
     name: &SessionName,
+    root: &Path,
     table: &dyn ProcessTable,
     service: &ServiceDecl,
     line: &LaunchLine,
@@ -347,10 +467,11 @@ fn settle_service(
     retries: u32,
     delay: f64,
 ) -> Result<(), String> {
+    let host = call.host;
     let up = |table: &dyn ProcessTable| -> Result<bool, String> {
         table
             .children(pane.pid)
-            .map(|children| !children.is_empty())
+            .map(|children| !children.is_empty() || holds(host, service, pane))
             .map_err(|error| format!("could not tell whether its pane is busy: {error}"))
     };
     if up(table)? {
@@ -364,11 +485,12 @@ fn settle_service(
         }
         let note = format!("retrying {} (attempt {attempt}/{retries})", service.name);
         diagnostics::notice(call.diagnostics.err, &note);
-        let pane_at = format!("{}.{}", service.target.window, service.target.pane);
-        line.arm(call.host);
-        client
-            .send(name, &pane_at, &line.line)
-            .map_err(|failure| failure.message)?;
+        let armed = line.arm(call.host, pane);
+        if armed.is_none() || !overtaken(host, root, service, pane) {
+            client
+                .send(name, &pane.target, armed.as_ref().unwrap_or(&line.line))
+                .map_err(|failure| failure.message)?;
+        }
         call.host.sleep(Duration::from_secs_f64(delay));
         if up(table)? {
             return Ok(());
@@ -388,11 +510,6 @@ fn wait_for_dependencies(
     sent: &[&ServiceDecl],
     unsent: &[&ServiceDecl],
 ) -> Result<bool, ProviderFailure> {
-    let allowed = if budget.is_zero() {
-        DEFAULT_DEPENDENCY_WAIT
-    } else {
-        budget
-    };
     for dependency in &service.depends_on {
         let pattern = if dependency.contains('/') {
             dependency.clone()
@@ -403,7 +520,7 @@ fn wait_for_dependencies(
             call.diagnostics.err,
             &format!("waiting for dependency {pattern}"),
         );
-        let deadline = call.host.monotonic() + allowed;
+        let deadline = call.host.monotonic() + budget;
         loop {
             let ready = poll_ready(call, &pattern)?;
             if call.interrupts.pending() {
@@ -916,9 +1033,30 @@ mod tests {
         scope: &str,
         service: Option<&str>,
     ) -> Started {
+        let interrupts = Interrupts::new();
+        let (answer, err) = run_up(&host, programs, config, scope, service, &interrupts);
+        Started { answer, err, host }
+    }
+
+    /// `up` of the whole scope `alpha` on a host an earlier `up` left behind: its answer and its stderr.
+    fn again(
+        host: &MemoryHost,
+        programs: &Script,
+        config: &str,
+    ) -> (Result<(), ProviderFailure>, String) {
+        run_up(host, programs, config, "alpha", None, &Interrupts::new())
+    }
+
+    fn run_up(
+        host: &MemoryHost,
+        programs: &Script,
+        config: &str,
+        scope: &str,
+        service: Option<&str>,
+        interrupts: &Interrupts,
+    ) -> (Result<(), ProviderFailure>, String) {
         let files = MemoryFiles::default().with(CONFIG, config.as_bytes());
         let snapshot = ProcessEnv::from_vars([("PATH".into(), "/usr/bin".into())]);
-        let interrupts = Interrupts::new();
         let mut err = Vec::new();
         let mut diagnostics = Diagnostics {
             err: &mut err,
@@ -931,9 +1069,9 @@ mod tests {
             ports_per_env: 10,
             snapshot: &snapshot,
             files: &files,
-            host: &host,
+            host,
             programs,
-            interrupts: &interrupts,
+            interrupts,
             diagnostics: &mut diagnostics,
         };
         let target = Target {
@@ -949,11 +1087,7 @@ mod tests {
         };
         let provider: &dyn ServiceProvider = &Tmux;
         let answer = provider.up(&mut call, &target, &launch, Duration::from_secs(1));
-        Started {
-            answer,
-            err: String::from_utf8(err).expect("utf-8"),
-            host,
-        }
+        (answer, String::from_utf8(err).expect("utf-8"))
     }
 
     fn failure(started: &Started) -> &str {
@@ -1385,11 +1519,235 @@ mod tests {
                 state
                     .mutations
                     .iter()
-                    .any(|(what, path)| *what == "lock" && path == lock),
+                    .any(|(what, path)| *what == "try_lock" && path == lock),
                 "{session:?}: {:?}",
                 state.mutations
             );
         }
+    }
+
+    const WEB_MARKER: &str = "/ws/alpha/.winter/logs/web.launched";
+    const TURN: &str = "/ws/alpha/.winter/logs/tmux-up.lock";
+    const RUNNING: &str = "session winter-alpha is already running\n";
+    const LAUNCHED: &str = "launched in session winter-alpha\n";
+
+    fn web() -> String {
+        service("web", "0.2", "")
+    }
+
+    /// A host an `up` of `web` alone just ended on, the shell of the pane not having read the line it was sent.
+    fn launched_unread(programs: &Script) -> std::sync::Arc<MemoryHost> {
+        let started = start_with(host(), programs, &web(), "alpha", None);
+        assert_eq!(started.answer, Ok(()));
+        assert_eq!(programs.sent().len(), 1);
+        std::sync::Arc::new(started.host)
+    }
+
+    /// Runs `hook` on `host` during each of its sleeps.
+    fn on_sleep(
+        host: &std::sync::Arc<MemoryHost>,
+        hook: impl Fn(&MemoryHost) + Send + Sync + 'static,
+    ) {
+        let held = std::sync::Arc::downgrade(host);
+        host.set_on_sleep(move || hook(&held.upgrade().expect("host")));
+    }
+
+    /// The number the launch in `line` is known by.
+    fn number(line: &str) -> &str {
+        let from = line.find("'sent 103.").expect("a guarded line");
+        line[from..].split('\'').nth(1).expect("a quoted number")
+    }
+
+    fn idle_session() -> Script {
+        serving(OWNED).answering("pgrep", ended(1, ""))
+    }
+
+    #[test]
+    fn an_up_right_after_another_waits_for_the_shell_to_read_the_line_and_sends_nothing() {
+        // The shell reads the line while the second `up` looks, and is seen in the prelude, at `cmd`, or done.
+        for (text, held) in [("", true), ("103\n", true), ("103\n", false)] {
+            let programs = idle_session();
+            let host = launched_unread(&programs);
+            on_sleep(&host, move |host| {
+                host.rewrite(Path::new(WEB_MARKER), text.as_bytes());
+                if held {
+                    let mut state = host.state.lock().expect("state");
+                    state.open_files.insert(103, vec![WEB_MARKER.into()]);
+                }
+            });
+            let answered = again(&host, &programs, &web());
+
+            assert_eq!(answered, (Ok(()), RUNNING.to_owned()), "{text:?} {held}");
+            assert_eq!(programs.sent().len(), 1, "{text:?} {held}");
+            assert_eq!(host.monotonic(), LOOK);
+        }
+    }
+
+    #[test]
+    fn a_line_no_shell_reads_in_time_is_replaced_by_one_that_makes_it_do_nothing() {
+        // The first `up` was killed before it could send, or the shell is slow or lost the line.
+        let programs = idle_session();
+        let host = launched_unread(&programs);
+        on_sleep(&host, |_| {});
+        let started = host.monotonic();
+        let answered = again(&host, &programs, &web());
+
+        assert_eq!(answered, (Ok(()), LAUNCHED.to_owned()));
+        // The budget of these calls is one second, less than the shell is given otherwise.
+        assert_eq!(host.monotonic() - started, Duration::from_secs(1));
+        let sent = programs.sent();
+        assert_eq!(sent.len(), 2);
+        assert_ne!(number(&sent[0]), number(&sent[1]));
+        let marker = host.read(Path::new(WEB_MARKER)).expect("marker");
+        assert_eq!(
+            String::from_utf8(marker).expect("text").trim_end(),
+            number(&sent[1])
+        );
+    }
+
+    #[test]
+    fn a_launch_between_two_of_its_children_is_running() {
+        for open in [
+            WEB_MARKER.to_owned(),
+            format!("{WEB_MARKER} (deleted)"),
+            "/resolved/alpha/.winter/logs/web.launched".to_owned(),
+        ] {
+            let programs = idle_session();
+            let host = launched_unread(&programs);
+            host.rewrite(Path::new(WEB_MARKER), b"");
+            host.state
+                .lock()
+                .expect("state")
+                .open_files
+                .insert(103, vec!["/dev/pts/1".into(), open.clone().into()]);
+            let answered = again(&host, &programs, &web());
+
+            assert_eq!(answered, (Ok(()), RUNNING.to_owned()), "{open}");
+            assert_eq!(programs.sent().len(), 1, "{open}");
+        }
+    }
+
+    #[test]
+    fn a_launch_that_is_over_is_made_again_at_once() {
+        // Ended after reaching `cmd`, failed before it, left by an older session, or never made here.
+        for marker in [Some("103\n"), Some(""), Some("sent 77.5\n"), None] {
+            let programs = idle_session();
+            let host = launched_unread(&programs);
+            match marker {
+                Some(text) => host.rewrite(Path::new(WEB_MARKER), text.as_bytes()),
+                None => host.remove(Path::new(WEB_MARKER)).expect("removed"),
+            }
+            let answered = again(&host, &programs, &web());
+
+            assert_eq!(answered, (Ok(()), LAUNCHED.to_owned()), "{marker:?}");
+            assert_eq!(programs.sent().len(), 2, "{marker:?}");
+            assert_eq!(host.monotonic(), Duration::ZERO);
+        }
+    }
+
+    #[test]
+    fn the_children_of_a_new_shell_that_launched_nothing_are_waited_out() {
+        let starting = || serving(OWNED).answering("ps -o etimes= -p 103", done("1\n"));
+        let ends = starting().sequenced("pgrep -P 103", vec![done("201\n"), ended(1, "")]);
+        let started = start_with(host(), &ends, &web(), "alpha", None);
+        assert_eq!(started.err, LAUNCHED);
+        assert_eq!(started.host.monotonic(), LOOK);
+
+        let stays = starting().answering("pgrep -P 103", done("201\n"));
+        let started = start_with(host(), &stays, &web(), "alpha", None);
+        assert_eq!(started.err, RUNNING);
+        assert!(stays.sent().is_empty());
+
+        // An older shell, whose child is no start-up file's.
+        let older = serving(OWNED)
+            .answering("ps -o etimes= -p 103", done("4000\n"))
+            .answering("pgrep -P 103", done("201\n"));
+        let started = start_with(host(), &older, &web(), "alpha", None);
+        assert_eq!(started.err, RUNNING);
+        assert_eq!(started.host.monotonic(), Duration::ZERO);
+    }
+
+    fn turn_taken() -> std::sync::Arc<MemoryHost> {
+        let host = host();
+        host.state
+            .lock()
+            .expect("state")
+            .held_locks
+            .insert(TURN.into());
+        std::sync::Arc::new(host)
+    }
+
+    const WAITING: &str = "waiting for another `service up` of alpha to finish\n";
+
+    #[test]
+    fn an_up_that_waits_for_its_turn_says_so_once_and_gives_up_after_its_budget() {
+        let host = turn_taken();
+        let programs = serving("");
+        let (answer, err) = again(&host, &programs, &web());
+
+        assert_eq!(err, WAITING);
+        assert_eq!(
+            answer.expect_err("a timeout").message,
+            "alpha: timed out after 1s waiting for another `service up` of alpha to finish; nothing was started"
+        );
+        assert_eq!(host.monotonic(), Duration::from_secs(1));
+        assert_eq!(programs.lines(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn an_interrupt_ends_the_wait_for_a_turn_with_nothing_started() {
+        let host = turn_taken();
+        let interrupts = std::sync::Arc::new(Interrupts::new());
+        let noted = std::sync::Arc::clone(&interrupts);
+        on_sleep(&host, move |_| noted.note());
+        let programs = serving("");
+        let (answer, err) = run_up(&host, &programs, &web(), "alpha", None, &interrupts);
+
+        assert_eq!((answer, err.as_str()), (Ok(()), WAITING));
+        assert_eq!(host.monotonic(), TURN_POLL);
+        assert_eq!(programs.lines(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn the_wait_for_a_turn_is_taken_off_the_wait_for_a_dependency() {
+        let host = turn_taken();
+        on_sleep(&host, |host| {
+            let mut state = host.state.lock().expect("state");
+            state.held_locks.clear();
+        });
+        let programs = serving("").overriding(
+            "service status alpha/db",
+            status("alpha", "db", "running", "unhealthy"),
+        );
+        let config = [service("web", "0.2", "depends_on = [\"db\"]")].concat();
+        let (answer, err) = again(&host, &programs, &config);
+
+        assert!(err.starts_with(WAITING), "{err}");
+        assert!(answer.expect_err("a timeout").message.contains("alpha/db"));
+        // One second is the budget; the last poll of the dependency starts within it.
+        assert_eq!(host.monotonic(), TURN_POLL + DEPENDENCY_POLL);
+        assert!(programs.sent().is_empty());
+    }
+
+    #[test]
+    fn a_launch_that_starts_while_a_dependency_is_awaited_is_not_repeated() {
+        let host = std::sync::Arc::new(host());
+        on_sleep(&host, |host| {
+            let mut state = host.state.lock().expect("state");
+            state.open_files.insert(103, vec![WEB_MARKER.into()]);
+        });
+        let programs = idle_session().sequenced(
+            "service status alpha/db",
+            vec![
+                status("alpha", "db", "running", "unhealthy"),
+                status("alpha", "db", "running", "healthy"),
+            ],
+        );
+        let config = service("web", "0.2", "depends_on = [\"db\"]");
+        let (answer, _) = again(&host, &programs, &config);
+
+        assert_eq!(answer, Ok(()));
+        assert!(programs.sent().is_empty());
     }
 
     #[test]

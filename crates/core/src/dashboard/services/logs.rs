@@ -3,7 +3,7 @@
 use std::collections::VecDeque;
 use std::ffi::OsString;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
@@ -387,6 +387,9 @@ impl ProviderHost for FollowHost<'_> {
     fn stat(&self, pid: u32) -> Option<ProcStat> {
         self.reader.ports.host.stat(pid)
     }
+    fn open_files(&self, pid: u32) -> Vec<PathBuf> {
+        self.reader.ports.host.open_files(pid)
+    }
     fn now(&self) -> time::OffsetDateTime {
         self.reader.ports.host.now()
     }
@@ -415,6 +418,9 @@ impl ProviderHost for FollowHost<'_> {
         Err(io::ErrorKind::PermissionDenied.into())
     }
     fn lock(&self, _: &Path) -> io::Result<LockGuard> {
+        Err(io::ErrorKind::PermissionDenied.into())
+    }
+    fn try_lock(&self, _: &Path) -> io::Result<Option<LockGuard>> {
         Err(io::ErrorKind::PermissionDenied.into())
     }
     fn signal(&self, _: u32, _: Signal) -> Result<(), SignalError> {

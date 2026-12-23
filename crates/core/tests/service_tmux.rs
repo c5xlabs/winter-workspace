@@ -7,7 +7,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use winter_workspace_core::Termination;
-use winter_workspace_test_support::{PinnedEnv, TempTree, WorkspaceBuilder};
+use winter_workspace_test_support::{PinnedEnv, TempTree, WorkspaceBuilder, invoke};
 
 #[path = "support/in_process.rs"]
 mod in_process;
@@ -234,6 +234,54 @@ fn up_of_the_workspace_creates_the_marked_session_and_sends_one_line_per_service
     );
     assert!(pane_mode[6].contains("run-web"), "{pane_mode:?}");
     assert!(!pane_mode[6].contains("tmux-log-writer"), "{pane_mode:?}");
+}
+
+/// Runs `text` as `/bin/sh` runs it, in place of a pane's shell, which does so interactively.
+fn typed(fixture: &Fixture, text: &str) {
+    let script = fixture.tree.root().join("bin/typed");
+    fixture
+        .tree
+        .executable(&script, &format!("#!/bin/sh\n{text}\n"))
+        .expect("the script");
+    let mut invocation = fixture.tree.invocation(&script);
+    invocation.cwd.clone_from(&fixture.root);
+    let ended = invoke(invocation).expect("the line ends");
+    assert_eq!(ended.stderr, b"", "{text}");
+}
+
+#[test]
+fn of_two_launch_lines_a_shell_reads_late_only_the_last_runs_and_it_can_be_recalled() {
+    // A `cmd` in no braces of its own may end in a comment. What it writes to descriptor 9 lands in the marker,
+    // which the shell therefore has open.
+    let fixture = fixture(
+        "[[service]]\nname = 'web'\ntarget = '0.1'\nscope = 'workspace'\nlog = 'pane'\n\
+         cmd = 'echo ran >>runs; echo open >&9 # a comment'\n",
+    );
+    fixture.panes();
+    fixture.childless();
+    let mut sent = Vec::new();
+    // The shell reads neither line, so the second `up` makes a launch of its own once its time is over.
+    for sessions in [&[][..], &[("winter-workspace", "workspace")]] {
+        fixture.sessions(sessions);
+        let ended = fixture.run(&["service", "up", "workspace", "--timeout", "0.01"]);
+        assert_exit(&ended, 0);
+        let calls = fixture.calls();
+        let last = calls.last().expect("a call");
+        assert_eq!(last.key(), "tmux-send-keys");
+        sent.push(last.args[6].clone());
+    }
+    let runs = || fs::read_to_string(fixture.root.join("runs")).unwrap_or_default();
+
+    typed(&fixture, &sent[0]);
+    assert_eq!(runs(), "");
+    typed(&fixture, &sent[1]);
+    assert_eq!(runs(), "ran\n");
+    let marker = fs::read_to_string(fixture.root.join(".winter/logs/web.launched"));
+    let marker = marker.expect("the marker");
+    let (pid, open) = marker.split_once('\n').expect("two lines");
+    assert!(pid.parse::<u32>().is_ok() && open == "open\n", "{marker}");
+    typed(&fixture, &sent[1]);
+    assert_eq!(runs(), "ran\nran\n");
 }
 
 #[test]

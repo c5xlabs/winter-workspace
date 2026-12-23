@@ -25,8 +25,8 @@ Calls are made one at a time, and the first that fails ends the start it belongs
 failure, and one more names the calls not attempted, when there are any; an interrupted start writes no such line.
 What had started stays started. With tmux, `up` of a scope whose session runs launches the selected services that are
 stopped and leaves the running ones alone; it says the session is already running only when there was nothing to
-launch. No provision
-state is read: `up` does not require an earlier `provision`.
+launch. Two of them for one scope take turns: the later one waits, saying so once, for at most `--timeout` seconds, and
+launches nothing the first did. No provision state is read: `up` does not require an earlier `provision`.
 
 ## Waiting
 
