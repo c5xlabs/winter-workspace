@@ -61,16 +61,17 @@ points that descriptor at `/dev/tty` for the length of the query; nothing reache
 paste, a mouse event, a key release, and a key held with Super, Hyper, or Meta produce nothing, and the wait continues
 for the rest of its timeout. No test opens `/dev/tty`.
 
-The terminal is lent to a program the dashboard starts. Lend undoes the entered modes and saves the cooked settings and
-the foreground group of the terminal, which is the dashboard's. It answers the descriptors the program gets: the
-terminal as 0, 1, and 2, and 3, an unlinked private file in the temporary directory that holds the request, read-only
-and rewound. `main.rs` resolves that directory from the environment snapshot (`TMPDIR`, else `/tmp`) and hands it to
-`TtyTerminal`; `terminal.rs` reads no environment. The lend also answers the claim the program port runs in the
-program's new group before it executes, which makes that group the foreground. Reclaim puts the dashboard's group back
-in the foreground before it restores the saved settings or writes anything to the terminal, since a background process
-that does either is stopped by SIGTTOU; SIGTTOU is blocked in the calling thread for the group transfer alone, in the
-child as in the dashboard. It then drops what was typed during the loan, enters the modes again, and undoes the ones
-entered if a later one fails. Dropping a terminal that is still lent restores the foreground first, then the settings.
+The terminal is lent to a program the dashboard starts, or that `plugin act` starts for a `terminal` action. Lend undoes
+the entered modes and saves the cooked settings and the foreground group of the terminal, which is the dashboard's. It
+answers the descriptors the program gets: the terminal as 0, 1, and 2, and 3, an unlinked private file in the temporary
+directory that holds the request, read-only and rewound. `main.rs` resolves that directory from the environment snapshot
+(`TMPDIR`, else `/tmp`) and hands it to `TtyTerminal`; `terminal.rs` reads no environment. The lend also answers the
+claim the program port runs in the program's new group before it executes, which makes that group the foreground.
+Reclaim puts the dashboard's group back in the foreground before it restores the saved settings or writes anything to
+the terminal, since a background process that does either is stopped by SIGTTOU; SIGTTOU is blocked in the calling
+thread for the group transfer alone, in the child as in the dashboard. It then drops what was typed during the loan,
+enters the modes again, and undoes the ones entered if a later one fails. Dropping a terminal that is still lent
+restores the foreground first, then the settings.
 
 ## Tracing
 
