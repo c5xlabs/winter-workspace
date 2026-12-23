@@ -743,6 +743,7 @@ impl Act<'_> {
             .iter()
             .map(OsString::from)
             .collect();
+        ports.interrupts.defer();
         let outcome = programs::terminal(
             ports.programs,
             &argv,
@@ -752,6 +753,7 @@ impl Act<'_> {
             &loan,
             ports.interrupts,
         );
+        ports.interrupts.release();
         drop(loan);
         // Dropping the terminal restores it as it was before it was opened.
         drop(opened);

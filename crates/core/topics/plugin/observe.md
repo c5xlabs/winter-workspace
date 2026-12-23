@@ -31,5 +31,5 @@ Options:
   `error`, and `items` with `subject`, `result` of `spans`, `empty`, `error`, or `invalid`, and `spans`, `target`, or
   `reason`), and `oversized`. With `--request-only` it holds `requests` instead of `batches`.
 
-The command exits 0 when every item has spans or is empty, and 1 when any item or batch failed or a refusal ran
-nothing.
+The command exits 0 when every item has spans or is empty, 1 when any item or batch failed or a refusal ran
+nothing, and 130 when an interrupt stopped the program; no later batch starts.

@@ -27,4 +27,5 @@ Options:
   `target`, `request` (without its target), `sent`, the raw `reply` of a background program, `outcome`, `reason`,
   and `summary`.
 
-The command exits 0 when the action succeeded, and 1 otherwise.
+The command exits 0 when the action succeeded, 130 when an interrupt stopped it, and 1 otherwise. An interrupt sent to the
+command alone stops the program, whatever its mode.
