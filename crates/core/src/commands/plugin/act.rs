@@ -1,15 +1,12 @@
 //! Run one action of an enabled dashboard plugin for a subject named on the command line.
 
 use clap::{Arg, ArgAction, ArgMatches};
-use serde_json::{Value, json};
 
 use crate::arguments;
 use crate::context::Context;
 use crate::dashboard::plugins::load_plugins;
-use crate::dashboard::plugins::report::mode;
-use crate::dashboard::plugins::run::{
-    self, RunPorts, item_json, needs_target, reply_json, request_value,
-};
+use crate::dashboard::plugins::run::{self, RunPorts, render};
+use crate::diagnostics;
 use crate::output;
 use crate::registry::Registration;
 use crate::termination::{CommandError, Termination};
@@ -75,112 +72,24 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
         Ok(act) => act,
         Err(refusal) => return Termination::Command(Box::new(CommandError::Plugin(refusal))),
     };
-    let requires = act.action.requires.clone();
     if matches.get_flag("request-only") {
-        if let Some(observer) = &requires {
-            let _ = output::line(
-                cx.err,
-                &format!(
-                    "a run adds the `target` that observation {observer} returns for {}",
-                    act.subject
-                ),
-            );
+        if let Some(notice) = render::act_request_notice(&act) {
+            diagnostics::notice(cx.err, &notice);
         }
         if json {
-            return output::document(
-                cx.out,
-                &json!({"action": name, "subject": act.subject.to_string(), "request": act.request, "requires": requires}),
-            );
+            return output::document(cx.out, &render::act_request_document(&name, &act));
         }
-        let mut bytes = act.request.to_string().into_bytes();
-        bytes.push(b'\n');
-        return output::bytes(cx.out, &bytes);
+        return output::bytes(cx.out, &render::act_request_bytes(&act));
     }
     let ran = act.run(&ports, cx.terminal);
-    let observation = ran.observed.as_ref().map(|observed| {
-        let (items, error) = match &observed.result {
-            Ok(items) => (
-                items
-                    .iter()
-                    .map(|(subject, outcome)| item_json(subject, outcome, show))
-                    .collect::<Vec<_>>(),
-                None,
-            ),
-            Err(error) => (Vec::new(), Some(error.to_string())),
-        };
-        json!({
-            "request": request_value(&observed.request),
-            "reply": reply_json(observed.exchanged.as_ref()),
-            "error": error,
-            "items": items,
-        })
-    });
-    let target = match (&ran.target, show) {
-        (None, _) => Value::Bool(false),
-        (Some(target), true) => Value::Object(target.clone()),
-        (Some(_), false) => Value::Bool(true),
-    };
-    let title = act.action.title.clone();
-    let (summary, succeeded, kind, reason) = match &ran.ended {
-        None => (
-            format!("{title} did not run: {}", needs_target()),
-            false,
-            "no_target",
-            Some(needs_target().to_owned()),
-        ),
-        Some(ended) => (
-            ended.summary(&title),
-            matches!(ended, run::Ended::Succeeded),
-            ended.kind(),
-            (!matches!(ended, run::Ended::Succeeded)).then(|| ended.reason()),
-        ),
-    };
     let written = if json {
-        let mut request = ran
-            .sent
-            .as_deref()
-            .map_or(act.request.clone(), request_value);
-        if let Value::Object(object) = &mut request {
-            object.remove("target");
-        }
-        output::document(
-            cx.out,
-            &json!({
-                "action": name,
-                "subject": act.subject.to_string(),
-                "mode": mode(act.action.mode),
-                "observation": observation,
-                "target": target,
-                "request": request,
-                "sent": ran.sent.is_some(),
-                "reply": reply_json(ran.exchanged.as_ref()),
-                "outcome": kind,
-                "reason": reason,
-                "summary": summary,
-            }),
-        )
+        output::document(cx.out, &render::act_document(&name, &act, &ran, show))
     } else {
-        let mut text = String::new();
-        if let Some(observed) = &ran.observed {
-            match &observed.result {
-                Ok(items) => {
-                    for (subject, outcome) in items {
-                        text.push_str(&format!(
-                            "observation: {}\n",
-                            run::item_text(subject, outcome, show)
-                        ));
-                    }
-                }
-                Err(error) => text.push_str(&format!("observation failed: {error}\n")),
-            }
-        }
-        text.push_str(&summary);
-        text.push('\n');
-        output::text(cx.out, &text)
+        output::text(cx.out, &render::act_text(&act, &ran, show))
     };
     match written {
         Termination::Success if cx.interrupts.pending() => Termination::Interrupted,
-        Termination::Success if !succeeded => Termination::Reported,
+        Termination::Success if !render::act_succeeded(&ran) => Termination::Reported,
         written => written,
     }
 }

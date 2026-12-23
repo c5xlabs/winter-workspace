@@ -81,6 +81,17 @@ fn each_item_is_decoded_as_the_dashboard_decodes_it_and_a_target_is_shown_only_w
         ]
     );
 
+    let mut hidden = args.clone();
+    hidden.push("--json");
+    let ended = f.run(&hidden);
+    ended.assert_reported("json without the target");
+    assert!(!ended.stdout.contains("secret"), "{}", ended.stdout);
+    let document: Value = serde_json::from_str(&ended.stdout).expect("one document");
+    let reply_seen: Value =
+        serde_json::from_str(document["batches"][0]["reply"].as_str().expect("the reply"))
+            .expect("JSON");
+    assert_eq!(reply_seen["items"][0]["target"], true);
+
     args.extend(["--json", "--show-target"]);
     let ended = f.run(&args);
     ended.assert_reported("json");
@@ -149,4 +160,18 @@ fn an_interrupt_stops_the_program_and_ends_the_invocation_as_interrupted() {
         "{:?}",
         ended.termination
     );
+}
+
+#[test]
+fn a_directory_that_is_not_a_listed_environment_is_refused_without_running() {
+    let (f, directory) = observed(r#"{"items":[]}"#);
+    std::fs::create_dir_all(f.root.join("docs")).expect("a plain directory");
+    for subject in ["docs", ".", "..", "projects", "projects/api", ".winter"] {
+        let refused = plugins::refusal(f.run(&["plugin", "observe", "gl/mr", subject]));
+        assert!(
+            refused.contains("is not an environment the dashboard lists"),
+            "{subject}: {refused}"
+        );
+    }
+    assert_eq!(f.received(&directory, "observe"), None, "nothing ran");
 }
