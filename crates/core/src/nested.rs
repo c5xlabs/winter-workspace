@@ -161,7 +161,7 @@ impl<'p> Nesting<'p> {
         let resolved = self.preflight(root)?;
         let document = self.read_status(root, resolved)?;
         let present = self.present_standalones(root)?;
-        state::parse(&document, &present).map_err(|fault| shape(root, fault))
+        state::parse(&document, &present).map_err(|fault| shape(self.program, root, fault))
     }
 
     /// Verifies the nested workspace at `root`: its status is read unless a read of this value has already
@@ -274,12 +274,14 @@ impl<'p> Nesting<'p> {
             refusal(
                 root,
                 RepoMessage::NestedStatusNotJson {
+                    program: self.program.to_owned(),
                     root: root.to_owned(),
                     cause: error.to_string(),
                 },
             )
         })?;
-        let reported = state::reported_root(&document).map_err(|fault| shape(root, fault))?;
+        let reported =
+            state::reported_root(&document).map_err(|fault| shape(self.program, root, fault))?;
         // A relative path names no root: resolving it would read it from `/`.
         let matches = reported.is_some_and(|reported| {
             let reported = Path::new(reported);
@@ -289,13 +291,14 @@ impl<'p> Nesting<'p> {
             return Err(refusal(
                 root,
                 RepoMessage::NestedRootMismatch {
+                    program: self.program.to_owned(),
                     root: root.to_owned(),
                     reported: reported.map(str::to_owned),
                 },
             ));
         }
         // A child whose document cannot be read whole is not verified.
-        state::parse(&document, &[]).map_err(|fault| shape(root, fault))?;
+        state::parse(&document, &[]).map_err(|fault| shape(self.program, root, fault))?;
         self.verified().insert(resolved);
         Ok(document)
     }
@@ -414,10 +417,12 @@ fn refusal(root: &Path, message: RepoMessage) -> Box<RepoError> {
     })
 }
 
-fn shape(root: &Path, fault: ShapeFault) -> Box<RepoError> {
+/// The refusal of a status document of an unexpected shape, naming the program as it was invoked, `program`.
+fn shape(program: &str, root: &Path, fault: ShapeFault) -> Box<RepoError> {
     refusal(
         root,
         RepoMessage::NestedStatusShape {
+            program: program.to_owned(),
             root: root.to_owned(),
             detail: fault.0,
         },
@@ -432,6 +437,7 @@ fn status_failed(program: &str, root: &Path, finished: &Finished) -> Box<RepoErr
     let mut args = STATUS_ARGS.iter().map(|&arg| arg.to_owned());
     Box::new(RepoError {
         message: RepoMessage::NestedStatusFailed {
+            program: program.to_owned(),
             root: root.to_owned(),
         },
         program: Some(program.to_owned()),

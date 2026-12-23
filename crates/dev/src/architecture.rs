@@ -789,46 +789,9 @@ const EXECUTABLE_NAME: &str = "winter-workspace";
 /// The token guidance and messages name the program by, replaced with the invoked name when printed.
 const PROGRAM_TOKEN: &str = "%program%";
 
-/// The lines that may name a command by the executable's name: each describes a child the program starts as
-/// `winter-workspace`, found on the child's `PATH`, not a command for the reader to type. A file and a text its
-/// line holds.
-const EXECUTABLE_COMMANDS: [(&str, &str); 17] = [
-    (
-        "crates/core/src/nested/teardown.rs",
-        "format!(\"winter-workspace {}\", SERVICE_DOWN.join(\" \"))",
-    ),
-    (
-        "crates/core/topics/status.md",
-        "For each such row, `winter-workspace",
-    ),
-    (
-        "crates/core/topics/env/create.md",
-        "`winter-workspace status --json`, run there",
-    ),
-    (
-        "crates/core/topics/env/create.md",
-        "Run `winter-workspace setup` there",
-    ),
-    (
-        "crates/core/topics/env/destroy.md",
-        "`winter-workspace status --json` in it",
-    ),
-    (
-        "crates/core/topics/env/destroy.md",
-        "its own `winter-workspace env destroy <env>`",
-    ),
-    (
-        "crates/core/topics/env/destroy.md",
-        "`winter-workspace service down workspace` runs",
-    ),
-    (
-        "crates/core/src/nested/delegate.rs",
-        "const CHILD_INIT: &str = \"winter-workspace setup\";",
-    ),
-    (
-        "crates/core/src/nested/teardown.rs",
-        "&format!(\"winter-workspace env destroy {env}\"),",
-    ),
+/// The lines that may name the program by the executable's name: each describes a program the library starts
+/// or refuses to start, not a command for the reader to type. A file and a text its line holds.
+const EXECUTABLE_COMMANDS: [(&str, &str); 4] = [
     (
         "crates/core/src/services/tmux/up.rs",
         "\"could not start `winter-workspace service status {pattern} --json`",
@@ -844,22 +807,6 @@ const EXECUTABLE_COMMANDS: [(&str, &str); 17] = [
     (
         "crates/core/src/termination.rs",
         "refusing to run winter-workspace there\"",
-    ),
-    (
-        "crates/core/src/termination.rs",
-        "#[error(\"`winter-workspace status --json` failed in the nested workspace",
-    ),
-    (
-        "crates/core/src/termination.rs",
-        "\"`winter-workspace status --json` in the nested workspace at {} did not write JSON",
-    ),
-    (
-        "crates/core/src/termination.rs",
-        "\"`winter-workspace status --json` in the nested workspace at {} wrote an unexpected",
-    ),
-    (
-        "crates/core/src/termination.rs",
-        "\"winter-workspace in {} resolved {}, not the nested workspace",
     ),
 ];
 
@@ -3659,8 +3606,8 @@ const T: &str = \"run `winter-workspace setup`\";
         );
         assert_eq!(
             program_name_lines(
-                "crates/core/src/nested/delegate.rs",
-                "const CHILD_INIT: &str = \"winter-workspace setup\";\n"
+                "crates/core/src/services/tmux/up.rs",
+                "\"could not start `winter-workspace service status {pattern} --json`\"\n"
             ),
             [0_usize; 0]
         );

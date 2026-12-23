@@ -195,6 +195,7 @@ fn a_status_that_ends_otherwise_fails_with_the_call_and_the_childs_stderr() {
             error,
             RepoError {
                 message: RepoMessage::NestedStatusFailed {
+                    program: "winter-workspace".to_owned(),
                     root: fixture.child.clone()
                 },
                 program: Some("winter-workspace".to_owned()),
@@ -241,6 +242,7 @@ fn a_document_that_is_not_of_schema_version_1_is_refused_for_its_shape() {
         assert_eq!(
             error.message,
             RepoMessage::NestedStatusShape {
+                program: "winter-workspace".to_owned(),
                 root: fixture.child.clone(),
                 detail: expected.to_owned(),
             }
@@ -269,6 +271,7 @@ fn a_document_that_does_not_report_the_childs_root_is_a_mismatch() {
         assert_eq!(
             error.message,
             RepoMessage::NestedRootMismatch {
+                program: "winter-workspace".to_owned(),
                 root: fixture.child.clone(),
                 reported,
             }
@@ -738,6 +741,7 @@ fn a_run_of_a_root_that_does_not_verify_starts_the_status_read_alone() {
     assert_eq!(
         error.message,
         RepoMessage::NestedRootMismatch {
+            program: "winter-workspace".to_owned(),
             root: fixture.child.clone(),
             reported: Some(fixture.own.display().to_string()),
         }
@@ -773,4 +777,30 @@ fn a_run_whose_child_cannot_be_started_names_the_command() {
         "{error:?}"
     );
     assert_eq!(error.cwd.as_deref(), Some(fixture.child.as_path()));
+}
+
+#[test]
+fn a_status_read_failure_names_the_command_as_the_program_was_invoked() {
+    let fixture = fixture();
+    fixture.writes_text("ready");
+    let stand_in = fixture.tree.root().join("bin/winter-workspace");
+    let env = fixture.env(&[]);
+
+    let error = *fixture
+        .nested_by(
+            &stand_in,
+            "winter workspace",
+            &fixture.own,
+            &env,
+            |nesting| nesting.ensure_verified(&fixture.child),
+        )
+        .expect_err("a refusal");
+
+    assert!(
+        error
+            .message
+            .to_string()
+            .starts_with("`winter workspace status --json` in the nested workspace at "),
+        "{error:?}"
+    );
 }
