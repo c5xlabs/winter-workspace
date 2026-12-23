@@ -23,6 +23,9 @@ use more than one in the same workspace. `winter workspace service` is a small c
 restart, status, and logs. For anything beyond that, you or your agent can go straight to the underlying tool, whether
 that means running `docker exec` in a container or attaching to a tmux session.
 
+process-compose and tmux services are supported on Linux only for now; [Installation](../../README.md#-installation)
+says what does not work on macOS.
+
 This also keeps services separate from the coding harness. A dev server started as a background task in an agent's
 session is usually tied to that session, and can go away when the conversation ends. Services started through Winter
 keep running until something stops them. One conversation can bring an environment up, a second can debug against it,

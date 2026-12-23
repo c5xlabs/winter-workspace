@@ -36,7 +36,7 @@ workspace at once.
 - **Provisioning**: `provision` brings an environment to a working state in three re-runnable stages, `dependency`,
   `resource`, and `data`, and `provision clean` takes it back down.
 - **Services**: `service up`, `down`, `restart`, `status`, and `logs` drive Docker, process-compose, or tmux through one
-  interface, per environment or for the whole workspace.
+  interface, per environment or for the whole workspace. process-compose and tmux are supported on Linux only for now.
 - **Extensions and agents**: standalone repositories contribute skills, agents, context, and hooks, projected into
   Claude Code, Codex, and OpenCode without touching your application repositories.
 - **Diagnostics**: `doctor` and `lint` check the workspace against itself, and `inspect` finds paths, dependencies, and
@@ -74,8 +74,12 @@ binary in the version cache is the same version and runs directly.
 | `x86_64-unknown-linux-musl`  | Statically linked |
 
 It needs Git at run time, and 2.45 or newer for `env reset`. Service providers need their own programs, as
-`winter-workspace context guide/service-orchestration` explains; which provider and platform combinations are supported
-is not settled, and a release target does not imply one.
+`winter-workspace context guide/service-orchestration` explains.
+
+**Services run through tmux or process-compose are supported on Linux only for now.** On macOS, Workspace cannot stop or
+restart tmux services, and it does not recover from a crashed process-compose daemon. The Docker provider and the rest
+of Workspace have no such known limit, but the automated tests run on Linux only, and no release check starts a service
+on macOS. `winter workspace context service` has the details.
 
 `winter` installs released packages only. It never installs or runs a local build.
 
