@@ -14,6 +14,9 @@ use crate::trace::roots;
 
 pub(crate) const SLOW_RUN: Duration = Duration::from_secs(60);
 
+/// How long a dashboard setup waits between tries of a setup lock another run holds.
+pub(crate) const SETUP_LOCK_POLL: Duration = Duration::from_millis(100);
+
 #[derive(Default)]
 pub(crate) struct InitRun {
     running: Option<Running>,
@@ -88,6 +91,26 @@ fn run(ports: &MutatingPorts<'_>, diagnostics: &mut Diagnostics<'_>) -> Outcome 
         writer: ports.writer,
         programs: &NonInteractive(read.programs),
         tracer: read.tracer,
+    };
+    let _held = match bootstrap::poll_setup_lock(
+        read.files,
+        ports.writer,
+        read.start,
+        &mut *diagnostics.err,
+        read.cancelled,
+        &|| read.host.sleep(SETUP_LOCK_POLL),
+    ) {
+        Ok(held) => held,
+        Err(bootstrap::PolledLockEnd::Cancelled) => {
+            return Outcome::Init(InitEnd::Failed {
+                message: "workspace setup stopped while waiting for another setup".to_owned(),
+            });
+        }
+        Err(bootstrap::PolledLockEnd::Refused(error)) => {
+            return Outcome::Init(InitEnd::Failed {
+                message: error.to_string(),
+            });
+        }
     };
     let mut errors = Vec::new();
     let end = bootstrap::reconcile(

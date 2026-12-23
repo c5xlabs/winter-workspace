@@ -32,6 +32,83 @@ const ARTIFACT_EXCLUDES: [&str; 5] = [
     "/AGENTS.winter.md",
 ];
 
+/// The file under the workspace root that every setup run locks for its whole reconciliation, so two runs in
+/// one workspace take turns rather than race.
+pub(crate) const SETUP_LOCK: &str = ".winter/setup.lock";
+
+/// The setup lock file of the workspace found from `start` and that workspace's root, or `None` when no
+/// configuration loads there: the lock is taken only once it does, so such a start changes nothing and the
+/// reconciliation reports the failure itself.
+fn setup_lock(files: &dyn crate::files::ReadFiles, start: &Path) -> Option<(PathBuf, PathBuf)> {
+    let root = config_load::load(files, start).ok()?.root;
+    Some((root.join(SETUP_LOCK), root))
+}
+
+fn waiting_notice(root: &Path) -> String {
+    format!("waiting for another setup of {} to finish", root.display())
+}
+
+/// Takes the setup lock of the workspace found from `start` and holds it until the guard drops. A run that must
+/// wait says so once on `err` first, then blocks until the holder ends.
+pub(crate) fn hold_setup_lock(
+    files: &dyn crate::files::ReadFiles,
+    writer: &dyn crate::files::WriteFiles,
+    start: &Path,
+    err: &mut dyn std::io::Write,
+) -> Result<Option<crate::files::LockGuard>, BootstrapError> {
+    let Some((path, root)) = setup_lock(files, start) else {
+        return Ok(None);
+    };
+    let mut waiting = || crate::diagnostics::notice(err, &waiting_notice(&root));
+    writer
+        .hold(&path, &mut waiting)
+        .map(Some)
+        .map_err(|source| BootstrapError::SetupLock { path, source })
+}
+
+/// Why a polled wait for the setup lock gave up.
+pub(crate) enum PolledLockEnd {
+    /// `cancelled` answered true before the lock was free.
+    Cancelled,
+    Refused(BootstrapError),
+}
+
+/// [`hold_setup_lock`] for a caller that must stay stoppable: the lock is tried, and while another holder has it
+/// the notice is written once to `err`, then `cancelled` is asked and `pause` called between tries.
+pub(crate) fn poll_setup_lock(
+    files: &dyn crate::files::ReadFiles,
+    writer: &dyn crate::files::WriteFiles,
+    start: &Path,
+    err: &mut dyn std::io::Write,
+    cancelled: &dyn Fn() -> bool,
+    pause: &dyn Fn(),
+) -> Result<Option<crate::files::LockGuard>, PolledLockEnd> {
+    let Some((path, root)) = setup_lock(files, start) else {
+        return Ok(None);
+    };
+    let mut told = false;
+    loop {
+        match writer.try_hold(&path) {
+            Ok(Some(held)) => return Ok(Some(held)),
+            Ok(None) => {}
+            Err(source) => {
+                return Err(PolledLockEnd::Refused(BootstrapError::SetupLock {
+                    path,
+                    source,
+                }));
+            }
+        }
+        if !told {
+            told = true;
+            crate::diagnostics::notice(err, &waiting_notice(&root));
+        }
+        if cancelled() {
+            return Err(PolledLockEnd::Cancelled);
+        }
+        pause();
+    }
+}
+
 pub(crate) mod checkout;
 pub(crate) mod create;
 pub(crate) use create::{CreateError, create};

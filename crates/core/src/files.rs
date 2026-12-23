@@ -385,6 +385,12 @@ pub trait WriteFiles: Sync {
         let _ = (path, waiting);
         Ok(LockGuard::empty())
     }
+
+    /// The lock [`hold`](Self::hold) takes, without waiting: `None` while another holder has it.
+    fn try_hold(&self, path: &Path) -> io::Result<Option<LockGuard>> {
+        let _ = path;
+        Ok(Some(LockGuard::empty()))
+    }
 }
 
 /// Makes scratch files: a file in a directory of its own, which is removed with its handle.
@@ -685,6 +691,18 @@ impl WriteFiles for OsFiles {
             Err(std::fs::TryLockError::Error(error)) => return Err(error),
         }
         Ok(LockGuard { _file: Some(file) })
+    }
+
+    fn try_hold(&self, path: &Path) -> io::Result<Option<LockGuard>> {
+        let file = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)?;
+        match file.try_lock() {
+            Ok(()) => Ok(Some(LockGuard { _file: Some(file) })),
+            Err(std::fs::TryLockError::WouldBlock) => Ok(None),
+            Err(std::fs::TryLockError::Error(error)) => Err(error),
+        }
     }
 }
 
@@ -1439,6 +1457,16 @@ impl WriteFiles for SessionFiles {
     fn remove_empty_dir(&self, path: &Path) -> io::Result<()> {
         self.note_write("remove_empty_dir", path);
         self.tree.remove_empty_dir(path)
+    }
+
+    fn hold(&self, path: &Path, _waiting: &mut dyn FnMut()) -> io::Result<LockGuard> {
+        self.note_write("hold", path);
+        Ok(LockGuard::empty())
+    }
+
+    fn try_hold(&self, path: &Path) -> io::Result<Option<LockGuard>> {
+        self.note_write("hold", path);
+        Ok(Some(LockGuard::empty()))
     }
 
     fn update(&self, path: &Path, edit: &mut Edit<'_>) -> io::Result<bool> {

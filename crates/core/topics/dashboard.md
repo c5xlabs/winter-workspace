@@ -100,10 +100,11 @@ installed agent, and the legend. Opening the view and `r` reread the configurati
 A load error appears in the view
 and is kept in Diagnostics; a refresh keeps the viewport where possible.
 
-`I` runs `%program% setup` with no arguments against the configuration on disk. This can change the workspace
-and run setup commands. Only one run at a time is allowed per session. The run is non-interactive: the dashboard hides
-its output and gives every child empty stdin and `GIT_TERMINAL_PROMPT=0`. This does not prevent a program such as
-`ssh` from opening the terminal itself.
+`I` runs `%program% setup` with no arguments against the configuration on disk. This can change the workspace and run
+setup commands. Only one run at a time is allowed per session, and like `setup` it holds the workspace's setup lock:
+while a `setup` elsewhere holds it, the run waits, notes the wait in Diagnostics, and stops waiting when the dashboard
+quits. The run is non-interactive: the dashboard hides its output and gives every child
+empty stdin and `GIT_TERMINAL_PROMPT=0`. This does not prevent a program such as `ssh` from opening the terminal itself.
 
 You can keep navigating. After 60 seconds the dashboard warns if the run is still going. It reports the outcome once,
 keeps failures in Diagnostics, and reloads the agent view. Switching tabs leaves the run active. Quitting restores
