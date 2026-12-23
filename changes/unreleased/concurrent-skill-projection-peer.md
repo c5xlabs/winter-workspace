@@ -2,5 +2,5 @@
 kind: fixed
 ---
 
-Two `winter workspace setup` runs projecting workspace or extension skills at once no longer refuse a skill link or copy
-that the other run published between two checks with `path exists and is not a symlink` or `is not a directory`.
+Two `winter workspace setup` runs at the same time no longer fail with `path exists and is not a symlink` or `is not a
+directory` when one installs a skill just before the other does.
