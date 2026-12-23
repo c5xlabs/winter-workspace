@@ -16,6 +16,7 @@ use super::launch::{LaunchAction, LaunchLine, preflight, scope_environment, scop
 use super::processes::{OsProcessTable, ProcessTable, terminate};
 use super::selection::{Selected, declared_in, select_target};
 use crate::diagnostics;
+use crate::files::LockGuard;
 use crate::programs::{Exit, Group, Program};
 use crate::scope_env::{LaunchEnvironment, WORKSPACE_SCOPE};
 use crate::services::provider::{Invocation, ProviderFailure, Target, helper_call};
@@ -46,6 +47,9 @@ pub(super) fn up(
     let selected = select_target(scope, declared, target.service.as_deref(), true)?;
     let name = session_name(&declarations, call, scope)?;
     let client = TmuxClient::new(call)?;
+    // Held to the end of `up`, so that an overlapping `up` of the scope reads which panes are idle only once
+    // this one has sent its lines, and launches no running service a second time.
+    let _turn = take_turn(call, scope)?;
     let services: Vec<&ServiceDecl> = match &selected {
         Selected::Whole => declared.iter().collect(),
         Selected::Names(names) => declared
@@ -91,6 +95,21 @@ pub(super) fn up(
             },
         ),
     }
+}
+
+/// Waits for, then takes, the exclusive lock of `up` in `scope`, at `.winter/logs/tmux-up.lock` under its root.
+fn take_turn(call: &Invocation<'_, '_>, scope: &str) -> Result<LockGuard, ProviderFailure> {
+    let logs = scope_root(call.root, scope).join(".winter").join("logs");
+    let lock = logs.join("tmux-up.lock");
+    call.host
+        .create_dir_all(&logs, 0o777)
+        .and_then(|()| call.host.lock(&lock))
+        .map_err(|error| {
+            refusal(format!(
+                "{scope}: could not take the lock {}: {error}; nothing was started",
+                lock.display()
+            ))
+        })
 }
 
 /// `up` of the selected services into a session that is running: only a service with a command, its pane,
@@ -1355,6 +1374,25 @@ mod tests {
     }
 
     #[test]
+    fn every_up_takes_the_lock_of_its_scope_before_it_reads_or_sends_anything() {
+        for session in ["", OWNED] {
+            let programs = serving(session);
+            let started = start_with(host(), &programs, &declared(), "alpha", None);
+
+            let state = started.host.state.lock().expect("state");
+            let lock = Path::new("/ws/alpha/.winter/logs/tmux-up.lock");
+            assert!(
+                state
+                    .mutations
+                    .iter()
+                    .any(|(what, path)| *what == "lock" && path == lock),
+                "{session:?}: {:?}",
+                state.mutations
+            );
+        }
+    }
+
+    #[test]
     fn a_partial_up_launches_only_the_selected_pane_that_is_idle() {
         let programs = serving(OWNED)
             .answering("pgrep -P 101", done("201\n"))
@@ -1792,7 +1830,7 @@ mod tests {
         let mut left: Vec<_> = left
             .iter()
             .map(|f| f.to_string_lossy().into_owned())
-            .filter(|name| !name.ends_with(".launched"))
+            .filter(|name| !name.ends_with(".launched") && !name.ends_with(".lock"))
             .collect();
         left.sort();
         assert_eq!(
