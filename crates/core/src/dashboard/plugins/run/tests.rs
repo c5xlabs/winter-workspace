@@ -203,10 +203,10 @@ fn a_reply_that_cannot_be_redacted_is_withheld_unless_the_target_is_asked_for() 
     let shown = reply_json(Some(&exchanged), false);
     assert!(!shown.as_str().expect("a reply").contains("SECRET"));
     let plain = r#"{"items":[{"ref":"r0","empty":true}]}"#;
-    assert_eq!(
-        reply_json(Some(&reply(plain)), false),
-        Value::String(plain.to_owned())
-    );
+    same_json(&reply_json(Some(&reply(plain)), false), plain);
+    let escaped = r#"{"items":[{"t\u0061rget":"SECRET"}],"items":[]}"#;
+    let shown = reply_json(Some(&reply(escaped)), false);
+    assert!(!shown.to_string().contains("SECRET"), "{shown}");
 }
 
 #[test]
@@ -217,12 +217,16 @@ fn every_target_is_hidden_wherever_it_sits_and_extra_keys_keep_the_reply() {
         ..Exchanged::ended(crate::programs::Outcome::Success)
     };
     let extra = r#"{"version":1,"items":[{"ref":"r0","empty":true}]}"#;
-    assert_eq!(
-        reply_json(Some(&reply(extra)), false),
-        Value::String(extra.to_owned())
-    );
+    same_json(&reply_json(Some(&reply(extra)), false), extra);
     let nested = r#"{"items":[{"ref":"r0","spans":[{"text":"x","tone":"accent","target":{"t":"SECRET"}}]}],"more":[[{"target":"SECRET"}]]}"#;
     let shown = reply_json(Some(&reply(nested)), false);
     assert!(!shown.to_string().contains("SECRET"), "{shown}");
     assert!(shown.is_string());
+}
+
+/// Asserts that the shown reply decodes to the same value as `raw`.
+#[track_caller]
+fn same_json(shown: &Value, raw: &str) {
+    let decoded: Value = serde_json::from_str(shown.as_str().expect("a reply")).expect("JSON");
+    assert_eq!(decoded, serde_json::from_str::<Value>(raw).expect("JSON"));
 }
