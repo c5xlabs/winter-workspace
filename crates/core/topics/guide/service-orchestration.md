@@ -7,6 +7,9 @@ A service provider starts, stops, and reports the services of a workspace. There
 `process-compose`, and `tmux`. Ask the user which of them runs each part of the application, going by how it already
 runs: containers under `docker`, host processes under `process-compose` or `tmux`. A workspace can use more than one.
 
+The `process-compose` and `tmux` providers are supported on Linux only for now, so choose neither for a workspace that is
+used on macOS; `%program% context service` says what fails there.
+
 ## Activation
 
 Creating `.winter/config/service-<backend>/config.toml` under the workspace root activates that backend's provider, when
