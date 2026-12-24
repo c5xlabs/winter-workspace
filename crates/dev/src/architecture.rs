@@ -212,7 +212,7 @@ const WORKFLOW_RUNS: [&str; 24] = [
     "brew install tmux",
     "rustup toolchain install",
     "cargo fetch --locked",
-    "cargo test --locked -p winter-workspace-core --lib -- libproc:: services::tmux::",
+    "cargo test --locked -p winter-workspace-core --lib -- libproc services::tmux",
 ];
 
 /// The values of the workflow's `uses:` lines, in order: the checkout action of each job, at a full commit id.
@@ -1904,7 +1904,7 @@ jobs:
       - run: brew install tmux
       - run: rustup toolchain install
       - run: cargo fetch --locked
-      - run: cargo test --locked -p winter-workspace-core --lib -- libproc:: services::tmux::
+      - run: cargo test --locked -p winter-workspace-core --lib -- libproc services::tmux
 ";
 
     #[test]
@@ -2794,7 +2794,7 @@ fn run(cx: &mut Context<'_>) -> Termination {
         let text = WORKFLOW
             .replace("cargo dev gate full", "cargo dev gate slice")
             .replace(
-                "      - run: cargo test --locked -p winter-workspace-core --lib -- libproc:: services::tmux::\n",
+                "      - run: cargo test --locked -p winter-workspace-core --lib -- libproc services::tmux\n",
                 "",
             );
 
@@ -2809,7 +2809,7 @@ fn run(cx: &mut Context<'_>) -> Termination {
                 },
                 Violation::MissingWorkflowLine {
                     key: "run:",
-                    expected: "cargo test --locked -p winter-workspace-core --lib -- libproc:: services::tmux::",
+                    expected: "cargo test --locked -p winter-workspace-core --lib -- libproc services::tmux",
                 },
             ]
         );

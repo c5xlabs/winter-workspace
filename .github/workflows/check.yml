@@ -88,4 +88,4 @@ jobs:
       - run: brew install tmux
       - run: rustup toolchain install          # reads rust-toolchain.toml
       - run: cargo fetch --locked
-      - run: cargo test --locked -p winter-workspace-core --lib -- libproc:: services::tmux::
+      - run: cargo test --locked -p winter-workspace-core --lib -- libproc services::tmux
