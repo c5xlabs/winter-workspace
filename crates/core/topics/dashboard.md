@@ -28,6 +28,7 @@ there is nowhere to go.
 | `[f`, `]f` | Services | the previous or next failed service |
 | `gs` | Workspace, Environment | the services of the environment under the cursor |
 | `ge` | Services | the environment of the selected service |
+| `gg`, `G` | every screen but Winter | the first or last row of the list, log, or text that has the focus |
 
 A service has failed when it cannot be observed, when it runs and its health check fails, or when its pane, process, or
 container is still there but its program has ended, unless it is declared to end. A service that was stopped or never
@@ -442,6 +443,8 @@ The footer shows a label when the screen exposes that action as a native binding
 | `copy.service_address` | Services | `yu` | none |
 | `copy.log` | Services | `yl` | none |
 | `services.start_all` | Services | `U` | none |
+| `jump.top` | Workspace, Environment, Repository, Services, Agent view, Diagnostics | `gg` | none |
+| `jump.bottom` | Workspace, Environment, Repository, Services, Agent view, Diagnostics | `G` | none |
 
 `agent_matrix.setup` runs `%program% setup`, which can change the workspace.
 Keybindings whose ids start with `plugin.` bind plugin actions; see [Plugin action keys](#plugin-action-keys).
