@@ -114,7 +114,11 @@ annotation says that the job was not acquired by a runner. Rerun it with the sam
 release, from the run's page on GitHub:
 
 - **While GitHub has no release of the tag:** rerun the failed jobs, if every one of them never started.
-- **Once the release exists:** rerun only a `release-install` job, which only reads what is published.
+- **Once the release exists:** rerun only a `release-install` job, which only reads what is published, or the
+  `release-body` job, which only edits the text of the release page.
+
+The `release-body` job may also be rerun when its [`read` or `write` step](./development.md#release-page) failed: it
+writes nothing when the text is already right.
 
 Once every job passes, the release run is a success and counts for promotion. Any other failure, one in a step of a
 rerun job included, is a failed release: a candidate then needs a higher `rc.N`, and a stable release a new version,
