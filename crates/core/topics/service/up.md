@@ -26,7 +26,9 @@ failure, and one more names the calls not attempted, when there are any; an inte
 What had started stays started. With tmux, `up` of a scope whose session runs launches the selected services that are
 stopped and leaves the running ones alone; it says the session is already running only when there was nothing to
 launch. Two of them for one scope take turns: the later one waits, saying so once, for at most `--timeout` seconds, and
-launches nothing the first did. No provision state is read: `up` does not require an earlier `provision`.
+launches nothing the first did. A `service down` of the scope ends an `up` that is waiting for a `depends_on`
+service to become ready: it launches nothing more, says the scope was stopped while it waited, and exits 1, so the
+next `up` starts at once. No provision state is read: `up` does not require an earlier `provision`.
 
 With tmux, the command of a service is not typed into its pane: `up` writes the service's launch line to
 `.winter/logs/<service>.launch` of its scope, where it stays, and types a short line that runs it, so `cmd` has no

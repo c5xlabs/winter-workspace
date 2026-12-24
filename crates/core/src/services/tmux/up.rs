@@ -28,6 +28,9 @@ const DEFAULT_WAIT: Duration = Duration::from_secs(120);
 const TURN_POLL: Duration = Duration::from_millis(100);
 /// The pause between two reads of a dependency's status.
 const DEPENDENCY_POLL: Duration = Duration::from_secs(1);
+/// The pause between two looks at the session while a dependency is awaited, so that a `down` of the scope ends
+/// the wait at once.
+const STOP_POLL: Duration = Duration::from_millis(100);
 
 /// What a start needs besides the declarations: the launch environment and the wait budget of a dependency, which
 /// is what the wait for the turn left of the budget of `up`.
@@ -372,6 +375,8 @@ fn send_all(
     for (at, (service, line)) in services.iter().zip(lines).enumerate() {
         let waited = wait_for_dependencies(
             call,
+            client,
+            name,
             scope,
             service,
             budget,
@@ -503,15 +508,30 @@ fn settle_service(
 
 /// The readiness wait of each `depends_on` entry of `service`, in declared order, before its line is sent.
 /// `sent` and `unsent` are the services of this `up` before and from `service`, for the failure of a missed
-/// deadline. Answers `false` when an interrupt is pending, which ends `up` without another send.
+/// deadline or of a stop. Answers `false` when an interrupt is pending, which ends `up` without another send.
+///
+/// The session is looked at every [`STOP_POLL`]: once it is no longer this workspace's, a `down` of the scope
+/// stopped it, and `up` fails without another send. Only this `up` holds the turn of the scope, so no later `up`
+/// can have made a session of that name in the meantime.
+#[allow(clippy::too_many_arguments)]
 fn wait_for_dependencies(
     call: &mut Invocation<'_, '_>,
+    client: &TmuxClient<'_>,
+    name: &SessionName,
     scope: &str,
     service: &ServiceDecl,
     budget: Duration,
     sent: &[&ServiceDecl],
     unsent: &[&ServiceDecl],
 ) -> Result<bool, ProviderFailure> {
+    let names = |held: &[&ServiceDecl]| -> String {
+        let names: Vec<&str> = held.iter().map(|held| held.name.as_str()).collect();
+        if names.is_empty() {
+            "none".to_owned()
+        } else {
+            names.join(", ")
+        }
+    };
     for dependency in &service.depends_on {
         let pattern = if dependency.contains('/') {
             dependency.clone()
@@ -522,24 +542,29 @@ fn wait_for_dependencies(
             call.diagnostics.err,
             &format!("waiting for dependency {pattern}"),
         );
+        let stopped = || -> Result<(), ProviderFailure> {
+            if client.ownership(name, scope)? == Ownership::Owned {
+                return Ok(());
+            }
+            Err(refusal(format!(
+                "{scope}: was stopped while service '{}' waited for dependency {pattern}; nothing more was \
+                 launched; sent: {}; not sent: {}",
+                service.name,
+                names(sent),
+                names(unsent)
+            )))
+        };
         let deadline = call.host.monotonic() + budget;
         loop {
             let ready = poll_ready(call, &pattern)?;
             if call.interrupts.pending() {
                 return Ok(false);
             }
+            stopped()?;
             if ready {
                 break;
             }
             if call.host.monotonic() >= deadline {
-                let names = |held: &[&ServiceDecl]| -> String {
-                    let names: Vec<&str> = held.iter().map(|held| held.name.as_str()).collect();
-                    if names.is_empty() {
-                        "none".to_owned()
-                    } else {
-                        names.join(", ")
-                    }
-                };
                 return Err(refusal(format!(
                     "{scope}: service '{}' timed out waiting for dependency {pattern}; sent: {}; not sent: {}",
                     service.name,
@@ -547,7 +572,18 @@ fn wait_for_dependencies(
                     names(unsent)
                 )));
             }
-            call.host.sleep(DEPENDENCY_POLL);
+            let next = call.host.monotonic() + DEPENDENCY_POLL;
+            loop {
+                let left = next.saturating_sub(call.host.monotonic());
+                if left.is_zero() {
+                    break;
+                }
+                call.host.sleep(STOP_POLL.min(left));
+                if call.interrupts.pending() {
+                    return Ok(false);
+                }
+                stopped()?;
+            }
         }
     }
     Ok(true)
@@ -960,6 +996,16 @@ mod tests {
                     return Ok(next);
                 }
             }
+            // A session this `up` made is listed as this workspace's from then on.
+            let made = self
+                .calls
+                .lock()
+                .expect("calls")
+                .iter()
+                .any(|held| held.line.contains("new-session"));
+            if made && line.contains("list-sessions") {
+                return Ok(done(OWNED));
+            }
             for (pattern, answer) in &self.answers {
                 if line.contains(pattern) {
                     return match answer {
@@ -1262,6 +1308,62 @@ mod tests {
         assert_eq!(poll.line, "service status alpha/db --json");
         assert_eq!(poll.cwd, "/ws");
         assert!(poll.shared && poll.interruptible && poll.null_stdin);
+    }
+
+    #[test]
+    fn a_session_stopped_while_a_dependency_is_awaited_fails_saying_so_and_sends_nothing_more() {
+        let programs = serving("")
+            .sequenced(
+                "list-sessions",
+                vec![done(""), done(OWNED), done(OWNED), done("")],
+            )
+            .overriding(
+                "service status alpha/db",
+                status("alpha", "db", "running", "unhealthy"),
+            );
+        let started = start_budget(host(), &programs, &declared(), Duration::from_secs(30));
+
+        assert_eq!(
+            started.answer,
+            Err(refusal(
+                "alpha: was stopped while service 'api' waited for dependency alpha/db; nothing more was launched; \
+                 sent: db, web; not sent: api"
+                    .to_owned()
+            ))
+        );
+        assert!(
+            programs
+                .sent()
+                .iter()
+                .all(|line| !line.contains("/api.launch"))
+        );
+        assert!(!programs.ran("kill-session"));
+        // The stop is seen within the pause between two polls of the dependency, not at its end.
+        assert!(started.host.monotonic() < DEPENDENCY_POLL);
+    }
+
+    #[test]
+    fn a_session_that_stays_this_workspaces_keeps_the_wait_for_a_dependency_going() {
+        let programs = serving("")
+            .sequenced("list-sessions", vec![done(""), done(OWNED)])
+            .sequenced(
+                "service status alpha/db",
+                vec![
+                    status("alpha", "db", "running", "unhealthy"),
+                    status("alpha", "db", "running", "unhealthy"),
+                    status("alpha", "db", "running", "healthy"),
+                ],
+            );
+        let started = start_budget(host(), &programs, &declared(), Duration::from_secs(30));
+
+        assert_eq!(started.answer, Ok(()));
+        assert_eq!(started.host.monotonic(), Duration::from_secs(2));
+        assert!(
+            programs
+                .sent()
+                .iter()
+                .any(|line| line.contains("/api.launch"))
+        );
     }
 
     fn readiness(state: &str, health: &str) -> bool {
