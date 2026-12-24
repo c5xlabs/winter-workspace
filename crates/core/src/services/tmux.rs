@@ -225,6 +225,10 @@ mod tests {
                 self.started.lock().unwrap().insert(name);
                 self.words.lock().unwrap().extend(words.clone());
                 let line = words.join(" ");
+                // A session `up` made is this workspace's from then on.
+                if line.contains("new-session") {
+                    *self.sessions.lock().unwrap() = OWNED;
+                }
                 Ok(if line.contains("list-sessions") {
                     finished(*self.sessions.lock().unwrap())
                 } else if line.contains("list-panes") {
