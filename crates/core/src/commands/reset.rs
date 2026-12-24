@@ -37,7 +37,8 @@ fn args(command: clap::Command) -> clap::Command {
     command
         .about("Reset worktrees to a ref without changing upstream tracking")
         .override_usage(format!("{path} [OPTIONS] <TARGET>... <REF>"))
-        .after_help(format!("Preview: {path} beta 'origin/{{main}}' --hard --dry-run\nTo also disconnect an entire environment, see 'help env reset'."))
+        .before_help("To also disconnect an entire environment, see 'help env reset'.")
+        .after_help(format!("Examples:\n  {path} beta 'origin/{{main}}' --hard --dry-run"))
         .arg(
             Arg::new("tokens")
                 .value_name("TARGET")
@@ -61,7 +62,7 @@ fn args(command: clap::Command) -> clap::Command {
         ))
         .arg(flag(
             "dry-run",
-            "Report what would be reset, and move nothing",
+            "Report what would change, and change nothing",
         ))
         .arg(flag("json", "Print each event as one line of JSON"))
 }

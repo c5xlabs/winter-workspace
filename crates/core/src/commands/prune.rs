@@ -23,11 +23,12 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
 fn args(command: clap::Command) -> clap::Command {
     command
         .about("Remove obsolete managed checkouts, links and agent files")
+        .before_help("--json needs --force or --dry-run.")
         .arg(
             Arg::new("dry-run")
                 .long("dry-run")
                 .action(ArgAction::SetTrue)
-                .help("List what would be removed and what would stay, and remove nothing"),
+                .help("Report what would change, and change nothing"),
         )
         .arg(
             Arg::new("force")
@@ -39,7 +40,7 @@ fn args(command: clap::Command) -> clap::Command {
             Arg::new("json")
                 .long("json")
                 .action(ArgAction::SetTrue)
-                .help("Print one JSON document; needs --force or --dry-run"),
+                .help("Print the result as one JSON document"),
         )
 }
 

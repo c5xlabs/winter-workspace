@@ -207,35 +207,22 @@ fn help_is_the_same_bytes_at_every_terminal_width_and_no_line_is_longer_than_100
 }
 
 #[test]
-fn the_root_help_alone_ends_with_the_line_that_names_the_tracing_variable_and_its_topic() {
-    let names_both = |line: &str| {
-        line.contains("WINTER_OTEL_EXPORTER_OTLP_ENDPOINT") && line.contains("context tracing")
-    };
-
+fn no_help_names_the_variables_the_guides_cover() {
     let (help, _, _) = run(&["--help"]);
     let (_, bare_root, bare_root_exit) = run(&[]);
 
-    let notices: Vec<&str> = help.lines().filter(|line| names_both(line)).collect();
-    let [notice] = notices.as_slice() else {
-        panic!("expected one line that names both: {help}");
-    };
-    assert_eq!(help.lines().last(), Some(*notice), "{help}");
-    let options = help
-        .lines()
-        .position(|line| line == "Options:")
-        .expect("the options of the root");
-    let noticed = help.lines().position(|line| line == *notice);
-    assert!(noticed > Some(options), "{help}");
     assert_eq!(bare_root_exit, Exit::Code(2));
-    assert!(bare_root.lines().any(|line| line == *notice), "{bare_root}");
-
-    for args in [&["env", "--help"][..], &["env", "index", "--help"]] {
+    assert_eq!(bare_root, help);
+    for args in [
+        &["--help"][..],
+        &["env", "--help"],
+        &["env", "index", "--help"],
+    ] {
         let (stdout, stderr, exit) = run(args);
 
         assert_eq!(exit, Exit::Code(0), "{args:?}");
         assert_eq!(stderr, "", "{args:?}");
-        assert!(stdout.contains("env"), "{args:?}: {stdout}");
-        for word in ["WINTER_OTEL_EXPORTER_OTLP_ENDPOINT", "context tracing"] {
+        for word in ["WINTER_OTEL_EXPORTER_OTLP_ENDPOINT", "WINTER_LOG_LEVEL"] {
             assert!(!stdout.contains(word), "{args:?}: {word}: {stdout}");
         }
     }

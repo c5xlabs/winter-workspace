@@ -9,7 +9,7 @@ Commands:
   export   Print a scope's environment as shell export lines
   index    Print the port-offset index for a feature env name
   list     List all feature envs
-  reset    Reset unpinned worktrees to their origin main branches and disconnect them
+  reset    Reset unpinned worktrees to origin's main branches
   show     Show a scope's layout, tracking, and service state
 
 Options:

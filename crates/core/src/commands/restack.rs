@@ -29,7 +29,7 @@ fn args(command: clap::Command) -> clap::Command {
                 .required(true)
                 .num_args(1..)
                 .action(ArgAction::Append)
-                .help("List environment names from the top down, then the base ref. Replay starts at the bottom."),
+                .help("Environment names from the top down, then the base ref; replay starts at the bottom"),
         )
         .arg(
             Arg::new("cut")
@@ -42,13 +42,13 @@ fn args(command: clap::Command) -> clap::Command {
             Arg::new("dry-run")
                 .long("dry-run")
                 .action(ArgAction::SetTrue)
-                .help("Show the plan without changing anything"),
+                .help("Report what would change, and change nothing"),
         )
         .arg(
             Arg::new("json")
                 .long("json")
                 .action(ArgAction::SetTrue)
-                .help("Print one JSON document"),
+                .help("Print the result as one JSON document"),
         )
 }
 

@@ -18,9 +18,12 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
 };
 
 fn args(command: clap::Command) -> clap::Command {
-    command
-        .about("Print an artifact kind's directory")
-        .arg(Arg::new("kind").value_name("KIND").required(true))
+    command.about("Print an artifact kind's directory").arg(
+        Arg::new("kind")
+            .value_name("KIND")
+            .required(true)
+            .help("The artifact kind whose directory to print"),
+    )
 }
 
 fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {

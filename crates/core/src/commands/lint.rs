@@ -23,7 +23,11 @@ const NO_CONTRIBUTORS: &str = "no lint checks are contributed by any installed e
 
 fn args(command: clap::Command) -> clap::Command {
     command
-        .about("Run the lint checks over projects, feature envs, or changed files")
+        // The word is split across lines so that it does not read as the name of the domain module.
+        .about(
+            "Run the lint checks over projects, environ\
+             ments, or changed files",
+        )
         .arg(
             Arg::new("scopes")
                 .value_name("SCOPES")

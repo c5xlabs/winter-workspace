@@ -36,9 +36,10 @@ fn args(command: clap::Command) -> clap::Command {
     let path = arguments::invocation(&command);
     command
         .about("Install dependencies, create resources and load data")
-        .after_help(format!(
-            "Use '{path} -- clean' to provision an environment named 'clean'."
-        ))
+        .before_help(
+            "A first argument after '--' names an environment, even one named like a command.",
+        )
+        .after_help(format!("Examples:\n  {path} -- clean"))
         .arg(
             Arg::new("patterns")
                 .value_name(PATTERNS)
@@ -52,7 +53,7 @@ fn args(command: clap::Command) -> clap::Command {
                 .value_name("STAGE")
                 .allow_hyphen_values(true)
                 .value_parser(["dependency", "resource", "data"])
-                .help("Run one stage in place of the chain"),
+                .help("Run one stage alone"),
         )
         .arg(flag("destroy", "Run each handler's destroy command"))
         .arg(flag(
@@ -74,7 +75,10 @@ fn args(command: clap::Command) -> clap::Command {
             "no-service-check",
             "Do not check the services a stage requires",
         ))
-        .arg(flag("dry-run", "Report what would run, and run nothing"))
+        .arg(flag(
+            "dry-run",
+            "Report what would change, and change nothing",
+        ))
         .arg(flag("json", "Print each event as one line of JSON"))
 }
 

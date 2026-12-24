@@ -33,6 +33,7 @@ fn args(command: clap::Command) -> clap::Command {
     };
     command
         .about("Remove untracked files and directories from matched worktrees")
+        .before_help("--json needs --force or --dry-run.")
         .arg(
             Arg::new("patterns")
                 .value_name("PATTERNS")
@@ -44,12 +45,9 @@ fn args(command: clap::Command) -> clap::Command {
         .arg(flag("force", "Remove without asking"))
         .arg(flag(
             "dry-run",
-            "Report what would be removed, and remove nothing",
+            "Report what would change, and change nothing",
         ))
-        .arg(flag(
-            "json",
-            "Print each event as one line of JSON; needs --force or --dry-run",
-        ))
+        .arg(flag("json", "Print each event as one line of JSON"))
 }
 
 #[derive(Debug)]

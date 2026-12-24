@@ -28,7 +28,7 @@ struct Params {
 
 fn args(command: clap::Command) -> clap::Command {
     command
-        .about("Read built-in guidance or list topics with 'context topics'")
+        .about("Read built-in guides by topic")
         .arg(
             Arg::new(TOPIC)
                 .value_name(TOPIC)
@@ -38,7 +38,7 @@ fn args(command: clap::Command) -> clap::Command {
             Arg::new("json")
                 .long("json")
                 .action(ArgAction::SetTrue)
-                .help("Print the topic as one JSON document"),
+                .help("Print the result as one JSON document"),
         )
 }
 

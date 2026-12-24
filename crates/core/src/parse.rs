@@ -15,6 +15,7 @@ use crate::logging::Log;
 use crate::process::{Identity, ProcessEnv};
 use crate::registry::{Entry, Registration};
 use crate::termination::{InternalError, ParseFault, Termination, Usage, UsageError};
+use crate::topics;
 
 mod help;
 
@@ -213,8 +214,15 @@ impl Parser {
                     values: vec!["--".to_owned()],
                 });
             }
-            Some(Refused::HelpTarget { name }) => {
-                return self.ended_at(resolved, |_, _| ParseFault::UnknownCommand { name });
+            Some(Refused::HelpTarget { name, topic }) => {
+                let found = topic.filter(|id| topics::find(id, self.invoked).is_ok());
+                return match found {
+                    Some(topic) => {
+                        let command = format!("{} context {topic}", self.invoked);
+                        self.ended_at(resolved, |_, _| ParseFault::GuideTopic { name, command })
+                    }
+                    None => self.ended_at(resolved, |_, _| ParseFault::UnknownCommand { name }),
+                };
             }
             None => {}
         }
@@ -421,18 +429,22 @@ fn root(identity: &Identity) -> clap::Command {
             clap::Command::new(identity.invoked)
                 .about("Manage a Winter workspace")
                 .bin_name(identity.invoked)
+                // A bare root ends as a bare group, not a usage error, though its usage names a command.
+                .override_usage(format!("{} [OPTIONS] <COMMAND>", identity.invoked))
                 .version(identity.version)
                 .no_binary_name(true)
                 .disable_version_flag(true),
         )
         .arg(
             Arg::new("version")
+                .short('V')
                 .long("version")
                 .action(ArgAction::Version)
-                .help("Print the version"),
+                .display_order(LAST_ORDER + 1)
+                .help("Print version"),
         ),
     )
-    .subcommand(clap::Command::new(help::NAME).hide(true))
+    .subcommand(clap::Command::new(help::NAME).about(help::ABOUT).hide(true))
 }
 
 /// Gives a node the root's own options. They belong to the root alone, so they are read only before the first
@@ -443,7 +455,7 @@ fn root_options(node: clap::Command) -> clap::Command {
             .short('v')
             .long("verbose")
             .action(ArgAction::SetTrue)
-            .help("Log at debug level on stderr; wins over WINTER_LOG_LEVEL"),
+            .help("Log at debug level on stderr"),
     )
     .arg(
         Arg::new(SOURCE_OVERRIDE)
@@ -454,17 +466,42 @@ fn root_options(node: clap::Command) -> clap::Command {
     )
 }
 
-/// Gives a node its help flags. The root's `help` command is handled by the command-path walk.
+/// The display order of `-h, --help`, after every other option; only the root's `-V, --version` follows it.
+const LAST_ORDER: usize = 10_000;
+
+/// The options every command shares, by long name, in the order they follow a command's own options.
+const COMMON_OPTIONS: &[&str] = &["dry-run", "yes", "json"];
+
+/// Gives a node its help flags and the shared help layout. The root's `help` command is handled by the
+/// command-path walk.
 fn with_help(node: clap::Command) -> clap::Command {
     node.disable_help_flag(true)
         .disable_help_subcommand(true)
+        .help_template(help::TEMPLATE)
         .arg(
             Arg::new("help")
                 .short('h')
                 .long("help")
                 .action(ArgAction::HelpLong)
+                .display_order(LAST_ORDER)
                 .help("Print help"),
         )
+}
+
+/// Lists the shared options of `node` after its own.
+fn common_last(node: clap::Command) -> clap::Command {
+    let common: Vec<(clap::Id, usize)> = node
+        .get_arguments()
+        .filter_map(|arg| {
+            let at = COMMON_OPTIONS
+                .iter()
+                .position(|name| arg.get_long() == Some(name))?;
+            Some((arg.get_id().clone(), LAST_ORDER - COMMON_OPTIONS.len() + at))
+        })
+        .collect();
+    common.into_iter().fold(node, |node, (id, order)| {
+        node.mut_arg(id, |arg| arg.display_order(order))
+    })
 }
 
 /// The run function and the parser node of `entry`; for an alias, those of the sibling it names, under the
@@ -501,7 +538,7 @@ fn leaf(
     };
     // Make the discovered path available to adapters that supply usage lines or examples.
     let path = format!("{program} {}", entry.path.join(" "));
-    let node = with_help(args(clap::Command::new(*name).bin_name(path)));
+    let node = common_last(with_help(args(clap::Command::new(*name).bin_name(path))));
     let node = match entry.registration {
         Registration::Alias { .. } => node.hide(true),
         Registration::Command { .. } => {
@@ -537,8 +574,9 @@ enum Refused {
     /// A `--` with a token after it: a node that takes commands has no positional argument, so nothing may
     /// follow the `--` there.
     DoubleDash,
-    /// A word in `help` that doesn't name a child of the target reached so far.
-    HelpTarget { name: String },
+    /// A word in `help` that doesn't name a child of the target reached so far. `topic` is the id of the
+    /// guide the words after `help` would name: they joined by `/`.
+    HelpTarget { name: String, topic: Option<String> },
 }
 
 /// Reads the command path of a command line, up to the token that decides it.
@@ -637,6 +675,11 @@ fn help_target<'a>(
     let mut rest = args;
     let mut refused = None;
     while let Some((word, tail)) = rest.split_first() {
+        // A help flag after the target asks for the help the target already names.
+        if matches!(word.to_str(), Some("-h" | "--help")) {
+            rest = tail;
+            break;
+        }
         match node
             .find_subcommand(word)
             .filter(|below| !path.is_empty() || below.get_name() != help::NAME)
@@ -647,8 +690,14 @@ fn help_target<'a>(
                 rest = tail;
             }
             None => {
+                let words: Option<Vec<&str>> = path
+                    .iter()
+                    .map(|name| Some(name.as_str()))
+                    .chain(rest.iter().map(|word| word.to_str()))
+                    .collect();
                 refused = Some(Refused::HelpTarget {
                     name: word.to_string_lossy().into_owned(),
+                    topic: words.map(|words| words.join("/")),
                 });
                 break;
             }
@@ -1395,6 +1444,7 @@ mod tests {
                 ) || entry.path.len() > 1
             })
             .filter_map(|entry| entry.path.first().copied())
+            .chain([help::NAME])
             .collect();
         held.sort_unstable();
         held.dedup();

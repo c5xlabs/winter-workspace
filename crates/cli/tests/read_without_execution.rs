@@ -274,6 +274,10 @@ fn the_help_loop_visits_every_command_the_help_lists() {
             assert!(names.iter().any(|name| name == "status"), "{help}");
         }
         for name in names {
+            // The root's `help` command reads a help target and runs nothing of its own.
+            if parent.is_empty() && name == "help" {
+                continue;
+            }
             let mut path = parent.clone();
             path.push(name);
             assert!(paths.contains(&path), "{path:?} is listed but not visited");

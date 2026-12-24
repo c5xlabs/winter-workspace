@@ -23,7 +23,7 @@ fn args(command: clap::Command) -> clap::Command {
             Arg::new("json")
                 .long("json")
                 .action(ArgAction::SetTrue)
-                .help("Print one JSON document"),
+                .help("Print the result as one JSON document"),
         )
 }
 

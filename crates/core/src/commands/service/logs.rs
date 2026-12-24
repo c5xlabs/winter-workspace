@@ -41,15 +41,15 @@ fn args(command: clap::Command) -> clap::Command {
                 .default_value("200")
                 .allow_hyphen_values(true)
                 .value_parser(tail)
-                .help("How many of the last lines to print, a positive integer or all"),
+                .help("How many of the last lines to print, a number or all"),
         )
         .arg(bound_arg(
             "since",
-            "Leave out records before this: a duration ago, as 5m, or an RFC 3339 timestamp",
+            "Leave out records before this: a duration ago, as 5m, or an RFC 3339 time",
         ))
         .arg(bound_arg(
             "until",
-            "Leave out records after this: a duration ago, as 5m, or an RFC 3339 timestamp",
+            "Leave out records after this: a duration ago, as 5m, or an RFC 3339 time",
         ))
         .arg(
             Arg::new("timestamps")
