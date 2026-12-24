@@ -189,3 +189,20 @@ fn a_service_page_copies_its_folder_and_says_what_it_lacks() {
     ran.success();
     assert_eq!(ran.seen.copied, ["/ws/alpha"]);
 }
+
+#[test]
+fn the_ends_of_what_has_the_focus_are_reached_on_each_screen() {
+    let rig = served();
+    let mut steps = vec![Step::Wait(WORKSPACE), press('2'), Step::Wait("beta/api")];
+    // The last service is beta's, the first alpha's.
+    for (keys, wanted) in [("Gyy", "/ws/beta"), ("ggyy", "/ws/alpha")] {
+        steps.extend(typed(keys));
+        steps.push(Step::Wait(wanted));
+    }
+    // An action that names no row does nothing on a screen without one.
+    steps.extend(typed("3Ggg4Ggg"));
+    steps.extend([Step::Wait("tmux not found"), Step::Key(ctrl('q'))]);
+    let ran = rig.run(steps);
+    ran.success();
+    assert_eq!(ran.seen.copied, ["/ws/beta", "/ws/alpha"]);
+}

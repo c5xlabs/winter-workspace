@@ -66,7 +66,7 @@ const fn jump(id: &'static str, default: &'static str) -> Action {
     }
 }
 
-use ScreenKind::{Agents, Services, Standalone, Workspace, Worktree};
+use ScreenKind::{Agents, History, Services, Standalone, Workspace, Worktree};
 pub(crate) const ACTIONS: &[Action] = &[
     action("workspace.refresh", Workspace, "r", Some("Refresh")),
     action("workspace.fetch_all", Workspace, "F", Some("Fetch all")),
@@ -115,7 +115,12 @@ pub(crate) const ACTIONS: &[Action] = &[
     shared("copy.service_address", &[Services], "yu"),
     shared("copy.log", &[Services], "yl"),
     shared("services.start_all", &[Services], "U"),
+    shared("jump.top", EVERYWHERE, "gg"),
+    shared("jump.bottom", EVERYWHERE, "G"),
 ];
+
+/// Every screen but Winter, which shows no notices.
+const EVERYWHERE: &[ScreenKind] = &[Workspace, Worktree, Standalone, Services, Agents, History];
 
 /// The screens that show a checkout.
 const CHECKOUTS: &[ScreenKind] = &[Workspace, Worktree, Standalone];
@@ -174,6 +179,8 @@ mod tests {
             ("copy.service_address", Services, "yu", None),
             ("copy.log", Services, "yl", None),
             ("services.start_all", Services, "U", None),
+            ("jump.top", Workspace, "gg", None),
+            ("jump.bottom", Workspace, "G", None),
         ];
         let actual: Vec<_> = ACTIONS
             .iter()
@@ -193,7 +200,7 @@ mod tests {
     #[test]
     fn the_defaults_of_a_screen_never_claim_the_same_keys() {
         let leader = parse_leader("\\").unwrap();
-        for screen in [Workspace, Worktree, Standalone, Services, Agents] {
+        for &screen in EVERYWHERE {
             let bound: Vec<_> = ACTIONS
                 .iter()
                 .filter(|action| action.applies(screen) && !action.default.is_empty())
@@ -233,7 +240,7 @@ mod tests {
                     Standalone => "Repository",
                     Agents => "Agent view",
                     Services => "Services",
-                    ScreenKind::History => "Diagnostics",
+                    History => "Diagnostics",
                     ScreenKind::Winter => unreachable!("no action is bound there"),
                 };
                 let screens: Vec<&str> = std::iter::once(&action.screen)

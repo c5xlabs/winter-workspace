@@ -133,6 +133,7 @@ impl Keymap {
             ScreenKind::Standalone,
             ScreenKind::Services,
             ScreenKind::Agents,
+            ScreenKind::History,
         ] {
             let mut messages = Vec::new();
             let mut resolved = Vec::new();
@@ -857,7 +858,7 @@ mod tests {
         assert!(
             !map.bound
                 .iter()
-                .any(|(screen, _)| *screen == ScreenKind::History)
+                .any(|(screen, _)| *screen == ScreenKind::Winter)
         );
         assert!(map.bound.iter().all(|(_, bound)| bound.singles.is_empty()));
     }

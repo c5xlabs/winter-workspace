@@ -8,6 +8,7 @@ use super::detail::WorktreeDetail;
 use super::keys::ActionId;
 use super::selection::FocusIdentity;
 use super::tabs::Tab;
+use super::terminal::{Key, KeyCode, Modifiers};
 use super::{Dashboard, Notice, ScreenKind, Session, Severity, Transition, next_screen_id};
 
 /// How long the word on what a key did stays.
@@ -42,6 +43,8 @@ impl Dashboard<'_, '_, '_> {
         };
         let done = match action.0 {
             _ if let Some(what) = What::of(action) => self.copy(what),
+            "jump.top" => return self.go_to_end(KeyCode::Home),
+            "jump.bottom" => return self.go_to_end(KeyCode::End),
             "jump.services" => self.open_services(),
             "jump.environment" => self.open_environment(),
             _ => return top.on_action(action, &mut self.session, &mut self.work),
@@ -50,6 +53,22 @@ impl Dashboard<'_, '_, '_> {
             self.session.refuse(why);
         }
         Transition::Stay
+    }
+
+    /// Goes to the first or last row of what has the focus, by the screen's own key for it: the one with Ctrl where the
+    /// plain one moves sideways.
+    fn go_to_end(&mut self, code: KeyCode) -> Transition {
+        let top = &mut self.stack[self.active];
+        let mut key = Key {
+            code,
+            modifiers: Modifiers {
+                ctrl: true,
+                ..Modifiers::default()
+            },
+        };
+        key.modifiers.ctrl = top.takes(key);
+        top.on_key(key, &mut self.session, &mut self.work)
+            .unwrap_or(Transition::Stay)
     }
 
     fn at(&self, kind: ScreenKind) -> Option<usize> {
