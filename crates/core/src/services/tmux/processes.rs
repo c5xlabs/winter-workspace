@@ -58,18 +58,23 @@ pub enum ProcessError {
 
 /// The process table of the system, read with `pgrep` and `ps`. The program port must be that of the
 /// invocation: each call removes the managed variables from its environment, which leaves the base environment.
-/// On macOS the table reads libproc instead, and the program port goes unused.
-#[cfg_attr(target_os = "macos", allow(dead_code))]
+/// On macOS the table reads libproc instead and holds nothing of the program port.
 pub struct OsProcessTable<'a> {
+    #[cfg(not(target_os = "macos"))]
     programs: &'a dyn RunPrograms,
+    #[cfg(not(target_os = "macos"))]
     cwd: &'a Path,
+    #[cfg(not(target_os = "macos"))]
     interrupts: Option<&'a Interrupts>,
+    #[cfg(target_os = "macos")]
+    port: std::marker::PhantomData<&'a dyn RunPrograms>,
 }
 
 impl<'a> OsProcessTable<'a> {
     /// The table read through `programs`, each program started in `cwd`, which must be an existing directory:
     /// a start in a missing one fails as a program that is not found does, and reads as
     /// [`ProcessError::Missing`].
+    #[cfg(not(target_os = "macos"))]
     pub fn new(programs: &'a dyn RunPrograms, cwd: &'a Path) -> Self {
         Self {
             programs,
@@ -78,6 +83,15 @@ impl<'a> OsProcessTable<'a> {
         }
     }
 
+    /// The table read through libproc: `programs` and `cwd` are not used.
+    #[cfg(target_os = "macos")]
+    pub fn new(_programs: &'a dyn RunPrograms, _cwd: &'a Path) -> Self {
+        Self {
+            port: std::marker::PhantomData,
+        }
+    }
+
+    #[cfg(not(target_os = "macos"))]
     pub(super) fn for_observation(
         programs: &'a dyn RunPrograms,
         cwd: &'a Path,
@@ -88,6 +102,16 @@ impl<'a> OsProcessTable<'a> {
             cwd,
             interrupts: Some(interrupts),
         }
+    }
+
+    /// The table read through libproc, whose reads are not interrupted.
+    #[cfg(target_os = "macos")]
+    pub(super) fn for_observation(
+        programs: &'a dyn RunPrograms,
+        cwd: &'a Path,
+        _interrupts: &'a Interrupts,
+    ) -> Self {
+        Self::new(programs, cwd)
     }
 
     #[cfg(not(target_os = "macos"))]

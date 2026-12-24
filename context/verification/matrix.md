@@ -264,7 +264,7 @@ pre-launch values. Capture styled frames with `capture-pane -e` as well as plain
 ### `workspace:manual-tmux`
 
 Run services under a real tmux server. Use it when changing the tmux provider, the capture writer (`log_writer.rs`), or
-the service-orchestration topic. No test starts a real tmux.
+the service-orchestration topic. The tests a real tmux runs in cover only a pane's start, and on macOS its stop.
 
 **Setup.** The scratch workspace of `workspace:manual`, configured with the tmux provider and a couple of services whose
 commands print a line a second. Keep the run's tmux server private: `TMUX_TMPDIR` inside the scratch directory and
@@ -274,7 +274,9 @@ targets.
 
 **Success.** `service up`, `status`, `logs` (with and without `--follow`), `restart`, and `down` behave as `context
 guide/service-orchestration` describes: the session and its panes exist, logs are captured and rotate on restart, and
-the run leaves no tmux server or process behind.
+the run leaves no tmux server or process behind. On macOS 15 or newer, also keep an unrelated `sleep` running in another
+session of the same server, and check that it survives `down` and `restart` and that `doctor` passes `process
+inspection`.
 
 ### `workspace:manual-process-compose`
 

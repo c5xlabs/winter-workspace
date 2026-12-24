@@ -15,16 +15,17 @@ in.
 
 ## Supported systems
 
-Services run through the `tmux` and `process-compose` providers are supported on Linux only for now. Do not choose
-either for a workspace that is used on macOS. On any system but Linux:
+Services run through the `tmux` provider are supported on Linux and on macOS 15 or newer. Services run through the
+`process-compose` provider are supported on Linux only for now, so do not choose it for a workspace that is used on
+macOS.
 
-- `tmux`: `service down` and `service restart` exit 1 and stop nothing, and a `service up` that has to retry a start
-  fails.
-- `process-compose`: Workspace does not recover from a crashed daemon. When the daemon leaves its socket behind,
-  `service up` and `service down` exit 1 until you stop its processes and remove the socket file by hand. When the
-  socket is gone too, neither looks for processes the daemon left running.
-- `env destroy` warns when stopping an environment's own services fails and still destroys the environment, so those
-  services can keep running.
+- `tmux` on any other system: `service down` and `service restart` exit 1 and stop nothing, and a `service up` that has
+  to retry a start fails. On macOS the same happens when the system's process interfaces are missing or answer in a
+  form Workspace does not expect; the doctor's `process inspection` check says which.
+- `process-compose` on any system but Linux: Workspace does not recover from a crashed daemon. When the daemon leaves
+  its socket behind, `service up` and `service down` exit 1 until you stop its processes and remove the socket file by
+  hand. When the socket is gone too, neither looks for processes the daemon left running.
+- Where a stop fails, `env destroy` warns and still destroys the environment, so those services can keep running.
 
-The `docker` provider has no such known limit. The automated tests of Workspace run on Linux only, and no release check
-starts or stops a service on macOS, with any provider.
+The `docker` provider has no such known limit. A macOS CI job tests how the `tmux` provider stops processes, against
+a real tmux server. No other automated test or release check starts or stops a service on macOS, with any provider.
