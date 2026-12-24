@@ -113,6 +113,12 @@ and earlier do not wait for another setup.
 - `winter workspace setup` now clones a standalone whose path lies below `.winter/ext/`, and `winter workspace repo add
   --standalone --path` refuses a reserved location, anywhere in `projects/` or `.winter` outside `.winter/ext/`, before it
   writes the configuration.
+- With tmux, `winter workspace service down` of a scope ends a `service up` of that scope that is waiting for a
+  `depends_on` service to become ready: that `up` launches nothing more, says the scope was stopped while it waited, and
+  exits 1. The next `service up` of the scope no longer waits for it and starts at once.
+- With tmux, `winter workspace service up`, `service restart` and a startup retry start a service whatever the length of
+  its `cmd`, also in a workspace of a long path: the command is no longer cut off and left unrun in its pane. A line that
+  a pane still cannot take, longer than 4000 bytes, is refused before anything is sent, naming the service.
 - With tmux, two `service up` of one scope at once, or one right after the other, launch each service once: the second no
   longer types the command into a pane that has not started it yet, which left services at `unknown` and failed `--wait`.
   An `up` that waits for another says so, counts the wait against `--timeout` and stops on Ctrl-C.
@@ -123,4 +129,4 @@ and earlier do not wait for another setup.
 
 See [Installation](https://github.com/c5xlabs/winter-workspace#-installation).
 
-The first release: see its [commit history](https://github.com/c5xlabs/winter-workspace/commits/03400090417bbe47173e783239a52c99eaddf122).
+The first release: see its [commit history](https://github.com/c5xlabs/winter-workspace/commits/b6aecdbb63dc1e00b73c29555ba0c28fd8d08fc6).
