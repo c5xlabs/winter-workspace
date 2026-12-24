@@ -1196,6 +1196,7 @@ mod tests {
         let pane = Pane {
             target: "0.0".to_owned(),
             pid: 101,
+            server: None,
         };
         let armed = lines[0].arm(&host, &pane).expect("a guarded line");
         assert_eq!(host.read(marker).expect("marker"), b"sent 101.0\n");
@@ -1236,6 +1237,7 @@ mod tests {
         let pane = Pane {
             target: "0.0".to_owned(),
             pid: 101,
+            server: None,
         };
         let armed = lines[0].arm(&host, &pane).expect("a guarded line");
 
@@ -1277,6 +1279,7 @@ mod tests {
         let pane = Pane {
             target: "0.0".to_owned(),
             pid: 101,
+            server: None,
         };
         // No log directory: neither the launch file nor the marker can be written.
         let reason = lines[0].arm(&host, &pane).expect_err("refused");

@@ -75,13 +75,15 @@ fn whole(
     name: &SessionName,
     scope: &str,
 ) -> Result<(), ProviderFailure> {
-    let pids: Vec<u32> = client.panes(name)?.iter().map(|pane| pane.pid).collect();
-    let ended = terminate(table, call.host, &pids);
+    let panes = client.panes(name)?;
+    let pids: Vec<u32> = panes.iter().map(|pane| pane.pid).collect();
+    let server = panes.first().and_then(|pane| pane.server);
+    let ended = terminate(table, call.host, server, &pids);
     match ended {
         // Nothing was signalled: the session stays, so nothing is half done.
-        Err(failure @ TerminationFailure::Unsupported(_)) => Err(unsupported(name, &failure)),
+        Err(failure) if failure.signalled_nothing() => Err(unsupported(name, &failure)),
         // The session is killed first, so tmux's SIGHUP reaches the pane shells.
-        Err(failure @ TerminationFailure::Inspection(_)) => {
+        Err(failure) => {
             let killed = client.kill(name);
             let mut message = format!(
                 "{scope}: services were not confirmed stopped in session {}: {failure}",
@@ -118,12 +120,12 @@ fn services_only(
         let Some(pane) = panes.iter().find(|held| held.target == at) else {
             continue;
         };
-        match terminate(table, call.host, &[pane.pid]) {
+        match terminate(table, call.host, pane.server, &[pane.pid]) {
             Ok(terminated) => {
                 warn(call, &terminated);
                 stopped.push(service);
             }
-            Err(failure @ TerminationFailure::Unsupported(_)) => {
+            Err(failure) if failure.signalled_nothing() => {
                 failed.push(format!(
                     "{service}: {}",
                     unsupported(name, &failure).message
@@ -474,6 +476,100 @@ mod tests {
         assert!(message.contains("by hand"), "{message}");
         assert!(!programs.killed());
         assert!(stopped.signals().is_empty());
+    }
+
+    /// `down` on macOS with tmux server 50 naming pane shells 101 and 102, each with one child.
+    fn down_on_macos(
+        scope_service: Option<&str>,
+        ready: Result<(), crate::services::host::NativeError>,
+    ) -> (
+        Script,
+        Stopped,
+        crate::services::tmux::versioned::fake::Kernel,
+    ) {
+        let programs = serving(OWNED).overriding("list-panes", done("0.0 101 50\n0.1 102 50\n"));
+        let kernel = crate::services::tmux::versioned::fake::Kernel::default();
+        kernel.with(|state| {
+            state.ready = ready;
+            state.spawn(50, 1);
+            state.spawn(101, 50);
+            state.spawn(201, 101);
+            state.spawn(102, 50);
+            state.spawn(202, 102);
+        });
+        let mut host = MemoryHost::default();
+        {
+            let mut state = host.state.lock().expect("state");
+            state.executable.insert("/usr/bin/tmux".into());
+            state.os = "macos";
+        }
+        host.versioned = Some(Box::new(kernel.clone()));
+        let stopped = run_with(host, &programs, "alpha", scope_service);
+        (programs, stopped, kernel)
+    }
+
+    #[test]
+    fn a_service_stop_on_macos_ends_its_pane_alone_by_version() {
+        let (programs, stopped, kernel) = down_on_macos(Some("api"), Ok(()));
+        assert_eq!(stopped.answer, Ok(()));
+        assert_eq!(kernel.state().running(), [50, 101, 102, 202]);
+        assert!(stopped.signals().is_empty(), "nothing is signalled by pid");
+        assert!(
+            !programs
+                .lines()
+                .iter()
+                .any(|line| line.starts_with("pgrep"))
+        );
+        assert!(!programs.killed());
+    }
+
+    #[test]
+    fn a_whole_stop_on_macos_ends_every_pane_and_kills_the_session() {
+        let (programs, stopped, kernel) = down_on_macos(None, Ok(()));
+        assert_eq!(stopped.answer, Ok(()));
+        assert_eq!(kernel.state().running(), [50, 101, 102]);
+        assert!(programs.killed());
+    }
+
+    #[test]
+    fn an_interface_that_is_not_as_declared_leaves_the_session_with_the_by_hand_steps() {
+        let (programs, stopped, kernel) = down_on_macos(
+            None,
+            Err(crate::services::host::NativeError::Missing {
+                call: "proc_signal_with_audittoken",
+            }),
+        );
+        let message = failure(&stopped);
+        assert!(message.contains("proc_signal_with_audittoken"), "{message}");
+        assert!(message.contains("by hand"), "{message}");
+        assert!(
+            message.contains("kill-session -t '=winter-alpha:'"),
+            "{message}"
+        );
+        assert_eq!(stopped.answer.as_ref().expect_err("failed").exit, 1);
+        assert!(kernel.state().delivered.is_empty());
+        assert!(!programs.killed());
+    }
+
+    #[test]
+    fn panes_whose_server_tmux_did_not_name_are_left_on_macos() {
+        let programs = serving(OWNED);
+        let kernel = crate::services::tmux::versioned::fake::Kernel::default();
+        let mut host = MemoryHost::default();
+        {
+            let mut state = host.state.lock().expect("state");
+            state.executable.insert("/usr/bin/tmux".into());
+            state.os = "macos";
+        }
+        host.versioned = Some(Box::new(kernel.clone()));
+        let stopped = run_with(host, &programs, "alpha", None);
+        assert!(
+            failure(&stopped).contains("by hand"),
+            "{}",
+            failure(&stopped)
+        );
+        assert!(kernel.state().delivered.is_empty());
+        assert!(!programs.killed());
     }
 
     #[test]

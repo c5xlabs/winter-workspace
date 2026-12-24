@@ -74,13 +74,27 @@ const BINARY_SPAWN_TOKENS: [&str; 10] = [
 
 /// The tokens each forbidden in every library source but the ones named beside it: the file system, the start of
 /// a process, and the clock, the sleep, the random draw, and the operating-system calls that the program port
-/// alone reads, waits on, and makes, the file port also making the calls that rename. The random draw is also
+/// alone reads, waits on, and makes, the file port also making the calls that rename. The macOS libproc adapter
+/// may use the file system, a process, the clock, and the sleep only in its tests of real children and a real
+/// tmux server. The random draw is also
 /// allowed in the skill projection, links and copies, for the suffix of a staging name.
 const PORT_TOKENS: [(&str, &[&str]); 6] = [
-    ("std::fs", &["crates/core/src/files.rs"]),
-    ("process::Command", &["crates/core/src/programs.rs"]),
-    ("Instant::now", &["crates/core/src/programs.rs"]),
-    ("thread::sleep", &["crates/core/src/programs.rs"]),
+    (
+        "std::fs",
+        &["crates/core/src/files.rs", "crates/core/src/libproc.rs"],
+    ),
+    (
+        "process::Command",
+        &["crates/core/src/programs.rs", "crates/core/src/libproc.rs"],
+    ),
+    (
+        "Instant::now",
+        &["crates/core/src/programs.rs", "crates/core/src/libproc.rs"],
+    ),
+    (
+        "thread::sleep",
+        &["crates/core/src/programs.rs", "crates/core/src/libproc.rs"],
+    ),
     (
         "fastrand",
         &[
@@ -174,7 +188,7 @@ const TOPIC_FILE_EXTRA_NAMES: [&str; 2] = ["std::fs", "std::env"];
 /// notices job, which bootstraps the pinned renderer and checks the notices with it, then the pull-request job
 /// that judges the range, then the dist job, which bootstraps the pinned distribution tool, plans the assets and
 /// builds the native archive, and runs it, then the format job, which bootstraps the pinned formatter and checks with it.
-const WORKFLOW_RUNS: [&str; 20] = [
+const WORKFLOW_RUNS: [&str; 24] = [
     "rustup toolchain install",
     "cargo fetch --locked",
     "cargo dev gate full",
@@ -195,10 +209,15 @@ const WORKFLOW_RUNS: [&str; 20] = [
     "cargo dev dist smoke",
     "./scripts/bootstrap-tools.sh",
     ".tools/bin/dprint check",
+    "brew install tmux",
+    "rustup toolchain install",
+    "cargo fetch --locked",
+    "cargo test --locked -p winter-workspace-core --lib -- libproc:: services::tmux::",
 ];
 
 /// The values of the workflow's `uses:` lines, in order: the checkout action of each job, at a full commit id.
-const WORKFLOW_USES: [&str; 5] = [
+const WORKFLOW_USES: [&str; 6] = [
+    "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
     "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
     "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
     "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
@@ -1176,7 +1195,7 @@ pub fn module_file(file: &str) -> Vec<Violation> {
 }
 
 /// The `run:` lines of the CI workflow are the bootstrap, full gate and note check, then the notices job's bootstrap,
-/// tool bootstrap and notices check, in order, and its `uses:` lines are the checkout action at its full commit id. `workflow` is the text of the workflow file.
+/// tool bootstrap and notices check, then the other jobs' lines as `WORKFLOW_RUNS` lists them, in order, and its `uses:` lines are the checkout action at its full commit id. `workflow` is the text of the workflow file.
 ///
 /// The text is read by lines, not as YAML: a `run:` or `uses:` line is one that starts with that key after its
 /// leading spaces and an optional `- `, and its value ends before a ` #` comment.
@@ -1876,6 +1895,16 @@ jobs:
           persist-credentials: false
       - run: ./scripts/bootstrap-tools.sh
       - run: .tools/bin/dprint check
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: brew install tmux
+      - run: rustup toolchain install
+      - run: cargo fetch --locked
+      - run: cargo test --locked -p winter-workspace-core --lib -- libproc:: services::tmux::
 ";
 
     #[test]
@@ -2749,14 +2778,14 @@ fn run(cx: &mut Context<'_>) -> Termination {
             violations,
             [Violation::WorkflowLine {
                 key: "run:",
-                line: 57,
+                line: 67,
                 found: "cargo publish".to_owned(),
                 expected: None,
             }]
         );
         assert_eq!(
             rendered(&violations),
-            ["workflow line 57: `run: cargo publish` where no further `run:` line is expected"]
+            ["workflow line 67: `run: cargo publish` where no further `run:` line is expected"]
         );
     }
 
@@ -2764,7 +2793,10 @@ fn run(cx: &mut Context<'_>) -> Termination {
     fn a_changed_and_a_missing_run_line_are_named() {
         let text = WORKFLOW
             .replace("cargo dev gate full", "cargo dev gate slice")
-            .replace("      - run: .tools/bin/dprint check\n", "");
+            .replace(
+                "      - run: cargo test --locked -p winter-workspace-core --lib -- libproc:: services::tmux::\n",
+                "",
+            );
 
         assert_eq!(
             workflow_lines(&text, "run:", &WORKFLOW_RUNS),
@@ -2777,7 +2809,7 @@ fn run(cx: &mut Context<'_>) -> Termination {
                 },
                 Violation::MissingWorkflowLine {
                     key: "run:",
-                    expected: ".tools/bin/dprint check",
+                    expected: "cargo test --locked -p winter-workspace-core --lib -- libproc:: services::tmux::",
                 },
             ]
         );
@@ -2813,7 +2845,7 @@ fn run(cx: &mut Context<'_>) -> Termination {
             workflow(&text),
             [Violation::WorkflowLine {
                 key: "uses:",
-                line: 57,
+                line: 67,
                 found: "actions/cache@v5".to_owned(),
                 expected: None,
             }]

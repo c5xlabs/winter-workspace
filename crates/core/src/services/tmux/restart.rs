@@ -150,7 +150,7 @@ fn relaunch(
 ) {
     for (service, pane, launch) in &scope.services {
         let label = format!("{}/{}", scope.scope, service.name);
-        match terminate(table, call.host, &[pane.pid]) {
+        match terminate(table, call.host, pane.server, &[pane.pid]) {
             Ok(terminated) => {
                 for line in terminated.warnings() {
                     diagnostics::notice(call.diagnostics.err, &line);

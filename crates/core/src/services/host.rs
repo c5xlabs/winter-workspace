@@ -106,6 +106,63 @@ pub trait ProviderHost: Sync {
     fn monotonic(&self) -> Duration;
     fn sleep(&self, duration: Duration);
     fn os(&self) -> &'static str;
+    /// The process interfaces of a kernel that versions each pid, where the system has them: macOS alone.
+    fn versioned_processes(&self) -> Option<&dyn VersionedProcesses> {
+        None
+    }
+}
+
+/// One reading of a live process from a kernel that versions pids. The unique id never names another process
+/// while the system runs; the pid version changes whenever the pid is reused and at every `exec`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ProcessIdentity {
+    pub pid: u32,
+    pub ppid: u32,
+    pub uid: u32,
+    /// Seconds since the epoch at which the process started.
+    pub start: u64,
+    pub unique_id: u64,
+    pub pid_version: u32,
+}
+
+/// What a signal addressed to one pid version did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VersionedSent {
+    Delivered,
+    /// The pid is gone, or now carries another version: nothing was delivered.
+    Stale,
+    NotPermitted,
+}
+
+/// Why a native process interface cannot be trusted. Its answer is never read.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum NativeError {
+    #[error("{call} is not available on this system")]
+    Missing { call: &'static str },
+    #[error("{call} answered {got} bytes where {expected} were expected")]
+    Size {
+        call: &'static str,
+        got: usize,
+        expected: usize,
+    },
+    #[error("{call} failed: {}", io::Error::from_raw_os_error(*code))]
+    Call { call: &'static str, code: i32 },
+}
+
+/// The process interfaces of a kernel that versions pids, which deliver a signal only to the version read.
+pub trait VersionedProcesses: Sync {
+    /// Whether every interface is present and answers the sizes declared for it.
+    fn ready(&self) -> Result<(), NativeError>;
+    /// The identity of `pid`, or `None` when it is gone.
+    fn identity(&self, pid: u32) -> Result<Option<ProcessIdentity>, NativeError>;
+    /// The pids the kernel lists as children of `pid`, which may be stale by the time they are read.
+    fn children(&self, pid: u32) -> Result<Vec<u32>, NativeError>;
+    /// Sends `signal` to `process` only while its pid still carries the version read.
+    fn signal(
+        &self,
+        process: &ProcessIdentity,
+        signal: Signal,
+    ) -> Result<VersionedSent, NativeError>;
 }
 
 /// Identity and current extent of a file.
@@ -154,6 +211,8 @@ pub(crate) struct MemoryHost {
     pub(crate) working_dir: std::path::PathBuf,
     /// What `executable` answers; a fixed path unless the test sets its own.
     pub(crate) program: std::path::PathBuf,
+    /// What `versioned_processes` answers; none unless the test sets one.
+    pub(crate) versioned: Option<Box<dyn VersionedProcesses + Send>>,
 }
 
 #[cfg(test)]
@@ -163,6 +222,7 @@ impl Default for MemoryHost {
             state: Default::default(),
             working_dir: Default::default(),
             program: "/opt/winter/bin/winter-workspace".into(),
+            versioned: None,
         }
     }
 }
@@ -554,6 +614,12 @@ impl ProviderHost for MemoryHost {
 
     fn os(&self) -> &'static str {
         self.state.lock().expect("host state").os
+    }
+
+    fn versioned_processes(&self) -> Option<&dyn VersionedProcesses> {
+        self.versioned
+            .as_deref()
+            .map(|native| native as &dyn VersionedProcesses)
     }
 }
 

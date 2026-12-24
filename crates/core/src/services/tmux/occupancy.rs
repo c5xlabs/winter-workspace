@@ -162,6 +162,7 @@ mod tests {
         let pane = Pane {
             target: "0.0".to_owned(),
             pid: 101,
+            server: None,
         };
         let service = ServiceDecl {
             name: "api".to_owned(),

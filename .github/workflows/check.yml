@@ -75,7 +75,9 @@ jobs:
       - run: ./scripts/bootstrap-tools.sh       # checksum-verified against dev-tools.env
       - run: .tools/bin/dprint check
 
-  # The tmux provider's native process interfaces exist only on macOS, so their tests run on a Mac.
+  # The libproc interfaces the tmux provider stops services through exist only on macOS: this job runs their
+  # tests against children it started, then the versioned stop against a real tmux server on a private socket,
+  # and the provider's unit tests as macOS builds them.
   macos:
     runs-on: macos-15
     timeout-minutes: 30
@@ -83,6 +85,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - run: brew install tmux
       - run: rustup toolchain install          # reads rust-toolchain.toml
       - run: cargo fetch --locked
-      - run: cargo test --locked -p winter-workspace-core --lib services::tmux::libproc
+      - run: cargo test --locked -p winter-workspace-core --lib -- libproc:: services::tmux::
