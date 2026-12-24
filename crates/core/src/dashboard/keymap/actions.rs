@@ -103,7 +103,24 @@ pub(crate) const ACTIONS: &[Action] = &[
     shared("jump.failure_next", &[Services], "]f"),
     shared("jump.services", &[Workspace, Worktree], "gs"),
     shared("jump.environment", &[Services], "ge"),
+    shared(
+        "copy.path",
+        &[Workspace, Worktree, Standalone, Services],
+        "yy",
+    ),
+    shared("copy.branch", CHECKOUTS, "yb"),
+    shared("copy.commit", CHECKOUTS, "yc"),
+    shared("copy.environment", ENVIRONMENTS, "ye"),
+    shared("copy.repository_address", CHECKOUTS, "yr"),
+    shared("copy.service_address", &[Services], "yu"),
+    shared("copy.log", &[Services], "yl"),
 ];
+
+/// The screens that show a checkout.
+const CHECKOUTS: &[ScreenKind] = &[Workspace, Worktree, Standalone];
+
+/// The screens that name an environment.
+const ENVIRONMENTS: &[ScreenKind] = &[Workspace, Worktree, Services];
 
 #[cfg(test)]
 mod tests {
@@ -148,6 +165,13 @@ mod tests {
             ("jump.failure_next", Services, "]f", None),
             ("jump.services", Workspace, "gs", None),
             ("jump.environment", Services, "ge", None),
+            ("copy.path", Workspace, "yy", None),
+            ("copy.branch", Workspace, "yb", None),
+            ("copy.commit", Workspace, "yc", None),
+            ("copy.environment", Workspace, "ye", None),
+            ("copy.repository_address", Workspace, "yr", None),
+            ("copy.service_address", Services, "yu", None),
+            ("copy.log", Services, "yl", None),
         ];
         let actual: Vec<_> = ACTIONS
             .iter()

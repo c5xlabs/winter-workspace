@@ -20,6 +20,8 @@ pub trait Terminal {
     fn clear(&mut self) -> io::Result<()>;
     fn set_cursor_visible(&mut self, visible: bool) -> io::Result<()>;
     fn flush(&mut self) -> io::Result<()>;
+    /// Asks the terminal to put `text` on its clipboard. No terminal answers whether it did.
+    fn copy(&mut self, text: &str) -> io::Result<()>;
     /// The next event, waiting at most `timeout`; `Ok(None)` when none arrived.
     fn next_event(&mut self, timeout: Duration) -> io::Result<Option<TerminalEvent>>;
     /// Lends the terminal to a program: leaves the modes the terminal was opened in, so that the program finds it
@@ -126,6 +128,11 @@ impl<'t> PortBackend<'t> {
             }
         }
         Ok(false)
+    }
+
+    /// The port's [`Terminal::copy`].
+    pub(crate) fn copy(&mut self, text: &str) -> io::Result<()> {
+        self.terminal.copy(text)
     }
 
     /// The port's [`Terminal::lend`].
@@ -248,6 +255,8 @@ mod scripted {
         pub(crate) clears: usize,
         /// The request of each lend, in order.
         pub(crate) lends: Vec<Vec<u8>>,
+        /// The text of each copy, in order.
+        pub(crate) copies: Vec<String>,
         /// How many times the terminal was reclaimed.
         pub(crate) reclaims: usize,
         /// Whether a reclaim answers an error.
@@ -280,6 +289,7 @@ mod scripted {
                 cursor_visible: true,
                 clears: 0,
                 lends: Vec::new(),
+                copies: Vec::new(),
                 reclaims: 0,
                 reclaim_fails: false,
                 lend_fails: false,
@@ -313,6 +323,11 @@ mod scripted {
 
         fn flush(&mut self) -> io::Result<()> {
             self.frames.push(self.screen.clone());
+            Ok(())
+        }
+
+        fn copy(&mut self, text: &str) -> io::Result<()> {
+            self.copies.push(text.to_owned());
             Ok(())
         }
 
@@ -451,6 +466,9 @@ mod tests {
             Err(io::Error::other("refused"))
         }
         fn flush(&mut self) -> io::Result<()> {
+            Err(io::Error::other("refused"))
+        }
+        fn copy(&mut self, _: &str) -> io::Result<()> {
             Err(io::Error::other("refused"))
         }
         fn next_event(&mut self, _: Duration) -> io::Result<Option<TerminalEvent>> {

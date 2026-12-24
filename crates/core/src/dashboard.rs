@@ -42,7 +42,9 @@ use workspace::WorkspaceScreen;
 
 mod action;
 pub(crate) mod agents;
+mod clipboard;
 pub(crate) mod collect;
+mod copy;
 mod decorate;
 pub(crate) mod detail;
 pub(crate) mod history;
@@ -206,6 +208,7 @@ fn open_session(
             done,
             buffered,
             panics: Vec::new(),
+            clipboard: None,
             quit: false,
         };
         // Also stop persistent observers if the UI unwinds before normal shutdown.
@@ -250,6 +253,8 @@ struct Dashboard<'scope, 'env, 'a> {
     buffered: &'a mut Vec<u8>,
     /// The text of each worker panic found while the loop ran.
     panics: Vec<String>,
+    /// A copied text the terminal is still to be handed.
+    clipboard: Option<String>,
     quit: bool,
 }
 
@@ -280,6 +285,9 @@ impl Dashboard<'_, '_, '_> {
             let active = self.stack[self.active].id();
             dirty |= self.hand_over(&mut ui, interrupts)?;
             dirty |= self.receive();
+            if let Some(text) = self.clipboard.take() {
+                ui.backend_mut().copy(&text)?;
+            }
             self.reap();
             dirty |= self.fire_due();
             self.tick();
@@ -478,6 +486,10 @@ impl Dashboard<'_, '_, '_> {
                 if let work::Outcome::Init(end) = done.outcome {
                     agents::init::finish(end, &mut self.session);
                 }
+                Transition::Stay
+            } else if let work::Outcome::Copied(copied) = done.outcome {
+                self.clipboard = copy::finish(copied, &mut self.session);
+                dirty = true;
                 Transition::Stay
             } else if action::is_action(&done.ticket) {
                 if let work::Outcome::PluginAction(report) = done.outcome {
@@ -941,6 +953,11 @@ pub(crate) trait Screen {
     /// Puts the focus on the environment `name`, or answers why the screen cannot.
     fn reveal_environment(&mut self, name: &str, _: &mut Work<'_, '_>) -> Result<(), String> {
         Err(format!("This screen does not show {name}"))
+    }
+
+    /// What the focus names, for the keys that copy it.
+    fn subject(&self) -> Option<copy::Subject> {
+        None
     }
 
     /// The generation of the snapshot the focus was read from; it changes whenever the screen accepts a new one.

@@ -33,6 +33,25 @@ A service has failed when it cannot be observed, when it runs and its health che
 container is still there but its program has ended, unless it is declared to end. A service that was stopped or never
 started has not failed.
 
+The keys of this table copy something of what is under the cursor. A repository's label in the grid stands for its source
+checkout.
+
+| Keys | Where | Copies |
+| ---- | ----- | ------ |
+| `yy` | Workspace, Environment, Repository, Services | the path of the checkout or the environment; for a service, its environment's, or the workspace root |
+| `yb` | Workspace, Environment, Repository | the name of the branch |
+| `yc` | Workspace, Environment, Repository | the full id of the latest commit |
+| `ye` | Workspace, Environment, Services | the name of the environment |
+| `yr` | Workspace, Environment, Repository | the web address of the repository, made from its `origin`, without a user name or password in it |
+| `yu` | Services | `http://localhost:<port>` with the first port of the service |
+| `yl` | Services, with a service's details open | the log lines on the screen |
+
+The text goes to the clipboard program of the desktop: `wl-copy`, `xclip`, or `xsel`, or `pbcopy` on macOS. In tmux it
+also goes to tmux's buffer, and from there to the terminal's clipboard. Over SSH the desktop's programs are left out,
+and where no program takes the text, the terminal itself is asked with the OSC 52 sequence. A notice says `Copied` only
+when a clipboard program took the text; `Sent` means that tmux or the terminal got it, and neither tells whether the
+clipboard holds it. Not every terminal allows it, and some do so only after a setting is changed.
+
 ### Workspace
 
 The screen the dashboard opens on: a table of the standalone repositories, a grid of the projects in each feature
@@ -410,6 +429,13 @@ The footer shows a label when the screen exposes that action as a native binding
 | `jump.failure_next` | Services | `]f` | none |
 | `jump.services` | Workspace, Environment | `gs` | none |
 | `jump.environment` | Services | `ge` | none |
+| `copy.path` | Workspace, Environment, Repository, Services | `yy` | none |
+| `copy.branch` | Workspace, Environment, Repository | `yb` | none |
+| `copy.commit` | Workspace, Environment, Repository | `yc` | none |
+| `copy.environment` | Workspace, Environment, Services | `ye` | none |
+| `copy.repository_address` | Workspace, Environment, Repository | `yr` | none |
+| `copy.service_address` | Services | `yu` | none |
+| `copy.log` | Services | `yl` | none |
 
 `agent_matrix.setup` runs `%program% setup`, which can change the workspace.
 Keybindings whose ids start with `plugin.` bind plugin actions; see [Plugin action keys](#plugin-action-keys).

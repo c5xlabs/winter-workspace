@@ -20,6 +20,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use crossterm::cursor::{Hide, Show};
 use crossterm::event::{
     DisableBracketedPaste, EnableBracketedPaste, Event, KeyCode as CtCode, KeyEvent, KeyEventKind,
@@ -239,6 +241,10 @@ impl Terminal for Opened {
         Backend::flush(&mut self.backend)
     }
 
+    fn copy(&mut self, text: &str) -> io::Result<()> {
+        write_clipboard(&mut self.control, text)
+    }
+
     fn next_event(&mut self, timeout: Duration) -> io::Result<Option<TerminalEvent>> {
         let deadline = Instant::now() + timeout;
         loop {
@@ -307,6 +313,12 @@ impl Terminal for Opened {
         }
         Ok(())
     }
+}
+
+/// Writes the sequence (OSC 52) that asks a terminal to set its clipboard to `text`.
+fn write_clipboard(out: &mut impl Write, text: &str) -> io::Result<()> {
+    write!(out, "\x1b]52;c;{}\x07", STANDARD.encode(text))?;
+    out.flush()
 }
 
 /// An unlinked file holding `request`, open read-only at its start. It is made in `temp`, private to the user.
@@ -514,6 +526,13 @@ mod tests {
     use winter_workspace_test_support::TempTree;
 
     use super::*;
+
+    #[test]
+    fn a_copy_is_one_sequence_that_no_text_can_end_early() {
+        let mut out = Vec::new();
+        write_clipboard(&mut out, "é\u{7}\n").expect("a write");
+        assert_eq!(out, b"\x1b]52;c;w6kHCg==\x07");
+    }
 
     #[test]
     fn a_descriptor_names_its_stand_in_for_the_length_of_the_call_alone() {

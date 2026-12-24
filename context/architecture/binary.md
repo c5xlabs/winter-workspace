@@ -59,7 +59,8 @@ keyboard enhancement flag where supported. Each step is undone on drop and when 
 reporting is never enabled. crossterm writes its keyboard-enhancement query to file descriptor 1, so `terminal.rs`
 points that descriptor at `/dev/tty` for the length of the query; nothing reaches whatever stdout was opened on. A
 paste, a mouse event, a key release, and a key held with Super, Hyper, or Meta produce nothing, and the wait continues
-for the rest of its timeout. No test opens `/dev/tty`.
+for the rest of its timeout. A copy is the OSC 52 sequence written whole, to which no terminal replies. No test opens
+`/dev/tty`.
 
 The terminal is lent to a program the dashboard starts, or that `plugin act` starts for a `terminal` action. Lend undoes
 the entered modes and saves the cooked settings and the foreground group of the terminal, which is the dashboard's. It

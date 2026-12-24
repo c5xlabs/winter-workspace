@@ -95,3 +95,97 @@ fn a_jump_with_nowhere_to_go_says_so() {
     steps.extend([Step::Wait("No next failed service"), Step::Key(ctrl('q'))]);
     rig.run(steps).success();
 }
+
+/// The session of `keys` typed on the worktree of `alpha`, each followed by the notice it shows.
+fn copied(rig: &Rig, keys: &[(&str, &'static str)]) -> Ran {
+    let mut steps = vec![Step::Wait(WORKSPACE), tab(), enter(), Step::Wait("Alpha")];
+    for (keys, wanted) in keys {
+        steps.extend(typed(keys));
+        steps.push(Step::Wait(wanted));
+    }
+    steps.push(Step::Key(ctrl('q')));
+    let ran = rig.run(steps);
+    ran.success();
+    ran
+}
+
+#[test]
+fn with_no_program_the_terminal_is_asked_and_success_is_not_claimed() {
+    let ran = copied(
+        &served(),
+        &[
+            ("yy", "Sent the path to the terminal's clipboard"),
+            ("yb", "Sent the branch name to"),
+            ("yc", "Sent the commit id to"),
+            ("ye", "Sent the environment name to"),
+            ("yr", "https://example.test/team/api"),
+        ],
+    );
+    assert_eq!(
+        ran.seen.copied,
+        [
+            "/ws/alpha/api",
+            "topic",
+            "0123abcd",
+            "alpha",
+            "https://example.test/team/api"
+        ]
+    );
+}
+
+#[test]
+fn a_clipboard_program_that_took_the_text_is_what_copied_means() {
+    let mut rig = served();
+    rig.env = ProcessEnv::from_vars([
+        ("DISPLAY".into(), ":0".into()),
+        ("TMUX".into(), "/tmp/tmux,1,0".into()),
+    ]);
+    rig.events.clipboards = vec!["xsel", "tmux"];
+    let ran = copied(&rig, &[("yb", "Copied the branch name")]);
+    assert!(ran.seen.copied.is_empty());
+    let given = locked(&rig.events.given);
+    assert_eq!(given.len(), 2);
+    assert!(given[0].0.starts_with("xsel --clipboard"));
+    assert!(
+        given
+            .iter()
+            .all(|(line, text)| { text == "topic" && line.ends_with(" >/dev/null 2>&1") })
+    );
+}
+
+#[test]
+fn over_ssh_in_tmux_the_text_goes_to_tmux_alone() {
+    let mut rig = served();
+    rig.env = ProcessEnv::from_vars([
+        ("DISPLAY".into(), ":0".into()),
+        ("SSH_CONNECTION".into(), "192.0.2.1 1 192.0.2.2 22".into()),
+        ("TMUX".into(), "/tmp/tmux,1,0".into()),
+    ]);
+    rig.events.clipboards = vec!["xsel", "tmux"];
+    let ran = copied(
+        &rig,
+        &[("ye", "Sent the environment name to tmux and the terminal's")],
+    );
+    assert!(ran.seen.copied.is_empty());
+    let given = locked(&rig.events.given);
+    assert_eq!(given.len(), 1);
+    assert!(given[0].0.starts_with("tmux load-buffer -w -"));
+}
+
+#[test]
+fn a_service_page_copies_its_folder_and_says_what_it_lacks() {
+    let rig = served();
+    let mut steps = vec![Step::Wait(WORKSPACE), press('2'), Step::Wait("beta/api")];
+    for (keys, wanted) in [
+        ("yy", "/ws/alpha"),
+        ("yu", "No port of api is known"),
+        ("yl", "Open a service's log to copy its lines"),
+    ] {
+        steps.extend(typed(keys));
+        steps.push(Step::Wait(wanted));
+    }
+    steps.push(Step::Key(ctrl('q')));
+    let ran = rig.run(steps);
+    ran.success();
+    assert_eq!(ran.seen.copied, ["/ws/alpha"]);
+}

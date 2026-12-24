@@ -232,6 +232,23 @@ impl Detail {
         );
     }
 
+    /// The log lines on the screen, as they are drawn but for what a narrow screen cuts off.
+    pub(super) fn shown_log(&self) -> Vec<String> {
+        let tail = &self.tail;
+        let live = tail.output.lock().unwrap_or_else(PoisonError::into_inner);
+        let lines = tail.paused.as_ref().unwrap_or(&live);
+        let top = match tail.paused {
+            Some(_) => tail.top,
+            None => lines.len().saturating_sub(tail.page),
+        };
+        lines
+            .iter()
+            .skip(top)
+            .take(tail.page)
+            .map(|line| clean(line))
+            .collect()
+    }
+
     pub(super) fn navigate(&mut self, key: KeyCode) {
         let tail = &mut self.tail;
         match key {
