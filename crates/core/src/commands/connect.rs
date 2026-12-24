@@ -23,7 +23,7 @@ fn args(command: clap::Command) -> clap::Command {
     command
         .about("Track a branch on origin without moving worktrees")
         .override_usage(format!("{path} [OPTIONS] <TARGET>... <FEATURE_BRANCH>"))
-        .after_help(format!("Example: {path} beta feature/search"))
+        .after_help(format!("Examples:\n  {path} beta feature/search"))
         .arg(
             Arg::new("tokens")
                 .value_name("TARGET")

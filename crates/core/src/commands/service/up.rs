@@ -20,12 +20,13 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
 fn args(command: clap::Command) -> clap::Command {
     command
         .about("Launch services in the matched scopes")
-        .after_help(
-            "Plain `up` launches the services and promises no more: it exits 0 even when a service dies right \
-             after its launch. `--wait` confirms that every selected service is running and none is unhealthy; \
-             a tmux service with an empty `cmd` and a process-compose process that ended with exit code 0 are \
-             not meant to keep running and pass while stopped. With tmux, a repeated `up` of a scope whose \
-             session runs relaunches the selected services that are stopped and leaves the running ones alone.",
+        .before_help(
+            "Plain `up` launches the services and promises no more: it exits 0 even when a service dies\n\
+             right after its launch. `--wait` confirms that every selected service is running and none is\n\
+             unhealthy; a tmux service with an empty `cmd` and a process-compose process that ended with\n\
+             exit code 0 are not meant to keep running and pass while stopped. With tmux, a repeated `up`\n\
+             of a scope whose session runs relaunches the selected services that are stopped and leaves the\n\
+             running ones alone.",
         )
         .arg(
             Arg::new("patterns")
@@ -40,9 +41,7 @@ fn args(command: clap::Command) -> clap::Command {
                 .long("wait")
                 .action(ArgAction::SetTrue)
                 .help(
-                    "Wait until every selected service is running and none is unhealthy; a tmux service \
-                     with an empty `cmd` and a process-compose process that ended with exit code 0 need \
-                     not be running",
+                    "Wait until every selected service is running and none is unhealthy",
                 ),
         )
         .arg(
@@ -52,7 +51,7 @@ fn args(command: clap::Command) -> clap::Command {
                 .default_value("120.0")
                 .allow_hyphen_values(true)
                 .value_parser(seconds)
-                .help("The time each start call is given, and the time the wait is given"),
+                .help("The time given to each start call and to the wait"),
         )
 }
 

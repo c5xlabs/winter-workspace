@@ -21,8 +21,12 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
 fn args(command: clap::Command) -> clap::Command {
     let path = arguments::invocation(&command);
     command
-        .about("Reset unpinned worktrees to their origin main branches and disconnect them")
-        .after_help(format!("Requires Git 2.45+ for --no-lazy-fetch. Uses local remote-tracking refs. Preview with '{path} beta --dry-run'."))
+        .about("Reset unpinned worktrees to origin's main branches")
+        .before_help(
+            "Each unpinned worktree is reset to its origin main branch and disconnected from its upstream.\n\
+             The local remote-tracking refs are used as they are. Requires Git 2.45+ for --no-lazy-fetch.",
+        )
+        .after_help(format!("Examples:\n  {path} beta --dry-run\n  {path} beta"))
         .arg(
             Arg::new("env")
                 .required(true)
@@ -33,7 +37,7 @@ fn args(command: clap::Command) -> clap::Command {
             Arg::new("dry-run")
                 .long("dry-run")
                 .action(ArgAction::SetTrue)
-                .help("Check every unpinned worktree without changing anything"),
+                .help("Report what would change, and change nothing"),
         )
         .arg(
             Arg::new("json")

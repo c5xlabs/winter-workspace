@@ -24,9 +24,7 @@ fn args(command: clap::Command) -> clap::Command {
             Arg::new("json")
                 .long("json")
                 .action(ArgAction::SetTrue)
-                .help(
-                    "Print the graph as one JSON object of each module to the modules it requires",
-                ),
+                .help("Print the result as one JSON document"),
         )
 }
 

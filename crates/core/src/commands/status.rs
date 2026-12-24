@@ -22,6 +22,7 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
 fn args(command: clap::Command) -> clap::Command {
     command
         .about("Show Git status across worktrees and repositories")
+        .before_help("With --fetch, --json prints the fetch's events before the document.")
         .arg(
             Arg::new("patterns")
                 .value_name("PATTERNS")
@@ -35,7 +36,7 @@ fn args(command: clap::Command) -> clap::Command {
             Arg::new("json")
                 .long("json")
                 .action(ArgAction::SetTrue)
-                .help("Print one JSON document, after the events of a --fetch"),
+                .help("Print the result as one JSON document"),
         )
         .arg(
             Arg::new("fetch")

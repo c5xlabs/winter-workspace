@@ -24,7 +24,7 @@ fn args(command: clap::Command) -> clap::Command {
             Arg::new("json")
                 .long("json")
                 .action(ArgAction::SetTrue)
-                .help("Print the digest and the parts it is made from as one JSON document"),
+                .help("Print the result as one JSON document"),
         )
 }
 

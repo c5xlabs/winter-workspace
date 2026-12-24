@@ -16,19 +16,22 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
 
 fn args(command: clap::Command) -> clap::Command {
     command
-        .about("Re-resolve configured ref pins for standalone repositories and update the lock")
+        .about("Re-resolve the ref pins of standalone repositories")
+        .before_help("Each configured ref pin is resolved again and the lock updated.")
         .arg(
             Arg::new("repos")
                 .value_name("REPOS")
                 .action(ArgAction::Append)
                 .help("Standalone names or globs; all pinned standalones when omitted"),
         )
+        .before_help("Each configured ref pin is resolved again and the lock updated.")
         .arg(
             Arg::new("autostash")
                 .long("autostash")
                 .action(ArgAction::SetTrue)
                 .help("Stash a dirty working tree before re-pinning and restore it afterward"),
         )
+        .before_help("Each configured ref pin is resolved again and the lock updated.")
         .arg(
             Arg::new("json")
                 .long("json")

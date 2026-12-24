@@ -56,7 +56,7 @@ fn args(command: clap::Command) -> clap::Command {
             Arg::new("dry-run")
                 .long("dry-run")
                 .action(ArgAction::SetTrue)
-                .help("Report what would be removed and kept, and remove nothing"),
+                .help("Report what would change, and change nothing"),
         )
         .arg(
             Arg::new("strict")

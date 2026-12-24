@@ -23,13 +23,15 @@ fn args(command: clap::Command) -> clap::Command {
         .arg(
             Arg::new("observation")
                 .value_name("PLUGIN/OBSERVATION")
-                .required(true),
+                .required(true)
+                .help("The plugin and the observation to run, joined by '/'"),
         )
         .arg(
             Arg::new("subjects")
                 .value_name("SUBJECT")
                 .required(true)
-                .num_args(1..),
+                .num_args(1..)
+                .help("The subjects to observe"),
         )
         .arg(
             Arg::new("request-only")
@@ -47,7 +49,7 @@ fn args(command: clap::Command) -> clap::Command {
             Arg::new("json")
                 .long("json")
                 .action(ArgAction::SetTrue)
-                .help("Print the requests, raw replies, and decoded results as one JSON document"),
+                .help("Print the result as one JSON document"),
         )
 }
 

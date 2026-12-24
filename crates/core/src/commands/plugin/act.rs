@@ -23,9 +23,15 @@ fn args(command: clap::Command) -> clap::Command {
         .arg(
             Arg::new("action")
                 .value_name("PLUGIN/ACTION")
-                .required(true),
+                .required(true)
+                .help("The plugin and the action to run, joined by '/'"),
         )
-        .arg(Arg::new("subject").value_name("SUBJECT").required(true))
+        .arg(
+            Arg::new("subject")
+                .value_name("SUBJECT")
+                .required(true)
+                .help("The subject the action runs for"),
+        )
         .arg(
             Arg::new("request-only")
                 .long("request-only")
@@ -42,7 +48,7 @@ fn args(command: clap::Command) -> clap::Command {
             Arg::new("json")
                 .long("json")
                 .action(ArgAction::SetTrue)
-                .help("Print the request, raw reply, and outcome as one JSON document"),
+                .help("Print the result as one JSON document"),
         )
 }
 

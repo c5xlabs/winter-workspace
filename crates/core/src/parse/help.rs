@@ -18,11 +18,18 @@ const CATEGORIES: &[(&str, &[&str])] = &[
     ("Workspace management", &["repo", "standalone", "prune"]),
     (
         "Inspection and diagnostics",
-        &["inspect", "doctor", "lint", "plugin", "context"],
+        &["inspect", "doctor", "lint", "plugin"],
     ),
+    ("Help", &[NAME, "context"]),
 ];
 
-const TRACING_NOTICE: &str = "WINTER_OTEL_EXPORTER_OTLP_ENDPOINT makes a command send a trace span; 'context tracing' says what.";
+/// The summary the root lists the `help` command with.
+pub(super) const ABOUT: &str = "Show the help of a command";
+
+/// The help every node but the root prints: its summary, the description before its usage, then its
+/// arguments, options, and what follows them.
+pub(super) const TEMPLATE: &str =
+    "{about-with-newline}\n{before-help}{usage-heading} {usage}\n\n{all-args}{after-help}";
 
 /// Replaces clap's one root command list with the categorized list of commands actually discovered.
 /// Commands without a category remain visible under `Commands`.
@@ -30,7 +37,7 @@ pub(super) fn categorize_root(command: clap::Command, program: &str) -> clap::Co
     let mut listing = String::new();
     let width = command
         .get_subcommands()
-        .filter(|node| !node.is_hide_set())
+        .filter(|node| node.get_name() == NAME || !node.is_hide_set())
         .map(|node| node.get_name().len())
         .max()
         .unwrap_or_default();
@@ -38,7 +45,7 @@ pub(super) fn categorize_root(command: clap::Command, program: &str) -> clap::Co
         let commands = names
             .iter()
             .filter_map(|name| command.find_subcommand(name))
-            .filter(|node| !node.is_hide_set());
+            .filter(|node| node.get_name() == NAME || !node.is_hide_set());
         section(&mut listing, heading, width, commands);
     }
     let mut remaining: Vec<_> = command
@@ -58,9 +65,11 @@ pub(super) fn categorize_root(command: clap::Command, program: &str) -> clap::Co
         command.before_help(listing.trim_end().to_owned())
     };
     command
-        .help_template("{about-with-newline}\n{usage-heading} {usage}\n\n{before-help}Options:\n{options}{after-help}")
+        .help_template(
+            "{about-with-newline}\n{usage-heading} {usage}\n\n{before-help}Options:\n{options}{after-help}",
+        )
         .after_help(format!(
-            "Use '{program} help [command] [subcommand]' to learn about a command.\n\n{TRACING_NOTICE}"
+            "Run '{program} <COMMAND> --help' for a command's details."
         ))
 }
 

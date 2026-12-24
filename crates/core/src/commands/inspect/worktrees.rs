@@ -17,7 +17,7 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
 
 fn args(command: clap::Command) -> clap::Command {
     command
-        .about("List the worktree, standalone, and workspace locations that exist")
+        .about("List the worktree, standalone, and workspace locations")
         .arg(
             Arg::new("json")
                 .long("json")

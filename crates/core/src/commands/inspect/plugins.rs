@@ -16,7 +16,7 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
 
 fn args(command: clap::Command) -> clap::Command {
     command
-        .about("List the dashboard's plugin declarations and why each is or is not enabled")
+        .about("List the dashboard's plugins and why each is or is not enabled")
         .arg(
             Arg::new("json")
                 .long("json")

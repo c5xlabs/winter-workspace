@@ -395,6 +395,9 @@ pub enum KeySpecError {
 pub enum ParseFault {
     #[error("unknown command '{name}'")]
     UnknownCommand { name: String },
+    /// A word after `help` that names a guide rather than a command; `command` prints the guide.
+    #[error("unknown command '{name}'; '{command}' prints the guide of that name")]
+    GuideTopic { name: String, command: String },
     #[error("unknown option '{name}'")]
     UnknownOption { name: String },
     #[error("missing argument {metavar}")]

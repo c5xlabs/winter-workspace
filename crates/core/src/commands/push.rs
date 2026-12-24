@@ -40,9 +40,11 @@ fn args(command: clap::Command) -> clap::Command {
                 .action(ArgAction::SetTrue)
                 .help("Push the standalone repositories only"),
         )
-        .arg(Arg::new("all").long("all").action(ArgAction::SetTrue).help(
-            "Also push every standalone repository, in addition to the matched project worktrees",
-        ))
+        .arg(
+            Arg::new("all").long("all").action(ArgAction::SetTrue).help(
+                "Also push every standalone repository, beside the matched project worktrees",
+            ),
+        )
         .arg(
             Arg::new("include-pinned")
                 .long("include-pinned")

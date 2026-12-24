@@ -47,7 +47,7 @@ fn args(command: clap::Command) -> clap::Command {
                 .value_name("STAGE")
                 .allow_hyphen_values(true)
                 .value_parser(["dependency", "resource", "data"])
-                .help("Run one stage in place of the chain"),
+                .help("Run one stage alone"),
         )
         .arg(
             Arg::new("name")
@@ -64,7 +64,10 @@ fn args(command: clap::Command) -> clap::Command {
             "confirm-clean",
             "Confirm that cleanup handlers may run; required unless --dry-run",
         ))
-        .arg(flag("dry-run", "Report what would run, and run nothing"))
+        .arg(flag(
+            "dry-run",
+            "Report what would change, and change nothing",
+        ))
         .arg(flag("json", "Print each event as one line of JSON"))
 }
 

@@ -54,6 +54,7 @@ fn args(command: clap::Command) -> clap::Command {
     let path = arguments::invocation(&command);
     let command = command
         .about("Merge a local ref into selected repositories")
+        .before_help("'{main}' in REF selects each repository's main branch.")
         .override_usage(format!("{path} [OPTIONS] <TARGET>... <REF>\n       {path} --standalone [OPTIONS] <REF>"))
         .after_help(format!("Examples:\n  {path} beta 'origin/{{main}}'\n  {path} --standalone main"))
         .arg(
@@ -62,7 +63,7 @@ fn args(command: clap::Command) -> clap::Command {
                 .required(true)
                 .num_args(1..)
                 .action(ArgAction::Append)
-                .help("Environment names or <env>/<repo> patterns, followed by REF. With --standalone, give only REF. {main} selects each repository's main branch."),
+                .help("Environment names or <env>/<repo> patterns, then REF; only REF with --standalone"),
         );
     FLAGS.iter().fold(command, |command, &(name, help)| {
         command.arg(

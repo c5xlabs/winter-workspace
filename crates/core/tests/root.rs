@@ -88,12 +88,102 @@ fn a_word_that_names_no_command_is_an_unknown_command() {
 }
 
 #[test]
-fn the_short_version_flag_is_a_usage_error() {
-    let fault = usage_fault(&["-V"]);
-    assert!(
-        matches!(&fault, ParseFault::UnknownOption { name } if name == "-V"),
-        "{fault:?}"
-    );
+fn the_short_version_flag_writes_the_version() {
+    let ended = InProcess::new(&["-V"]).run();
+
+    assert!(matches!(ended.termination, Termination::Success));
+    assert_eq!(ended.stdout, "winter-workspace 0.1.0\n");
+    assert_eq!(ended.stderr, "");
+}
+
+/// The root help, under the name the launcher invokes the program by.
+const ROOT_HELP: &str = "\
+Manage a Winter workspace
+
+Usage: winter workspace [OPTIONS] <COMMAND>
+
+Getting started:
+  init        Create a workspace in the current directory
+  setup       Reconcile workspace repositories and managed content
+  dashboard   Launch the terminal dashboard
+
+Feature environments:
+  env         Manage feature environments
+  provision   Install dependencies, create resources and load data
+  service     Start, stop and inspect services
+
+Working with changes:
+  status      Show Git status across worktrees and repositories
+  diff        Show changes across selected worktrees
+  fetch       Fetch remote refs and fast-forward source checkouts
+  pull        Fetch and integrate matched project worktrees
+  push        Push commits to each worktree's upstream branch
+  merge       Merge a local ref into selected repositories
+
+Branch management:
+  checkout    Move unpinned worktrees to a feature branch and track it
+  connect     Track a branch on origin without moving worktrees
+  disconnect  Remove upstream tracking without moving worktrees
+  reset       Reset worktrees to a ref without changing upstream tracking
+  restack     Rebase a stack of dependent branches
+
+Workspace management:
+  repo        Manage the repositories of the workspace
+  standalone  Manage standalone repositories
+  prune       Remove obsolete managed checkouts, links and agent files
+
+Inspection and diagnostics:
+  inspect     Inspect workspace paths, configuration, and state
+  doctor      Check the workspace and report each result
+  lint        Run the lint checks over projects, environments, or changed files
+  plugin      Run a dashboard plugin's observation or action
+
+Help:
+  help        Show the help of a command
+  context     Read built-in guides by topic
+
+Options:
+  -v, --verbose  Log at debug level on stderr
+  -h, --help     Print help
+  -V, --version  Print version
+
+Run 'winter workspace <COMMAND> --help' for a command's details.
+";
+
+#[test]
+fn the_root_help_is_the_shared_screen() {
+    let ended = InProcess::new(&["--help"])
+        .invoked("winter workspace")
+        .run();
+
+    assert!(matches!(ended.termination, Termination::Success));
+    assert_eq!(ended.stdout, ROOT_HELP);
+}
+
+#[test]
+fn help_for_a_guide_names_the_context_command_that_prints_it() {
+    for (args, name, command) in [
+        (
+            &["help", "tracing"][..],
+            "tracing",
+            "winter-workspace context tracing",
+        ),
+        (&["help", "nope"], "nope", ""),
+    ] {
+        let fault = usage_error(args).0;
+        if command.is_empty() {
+            assert!(
+                matches!(&fault, ParseFault::UnknownCommand { name: found } if found == name),
+                "{fault:?}"
+            );
+        } else {
+            assert!(
+                matches!(&fault, ParseFault::GuideTopic { name: found, command: found_command }
+                    if found == name && found_command == command),
+                "{fault:?}"
+            );
+        }
+    }
 }
 
 #[test]
@@ -379,8 +469,9 @@ fn the_root_help_lists_exactly_the_groups_and_top_level_commands_under_their_cat
         ("Workspace management:", &["repo", "standalone", "prune"]),
         (
             "Inspection and diagnostics:",
-            &["inspect", "doctor", "lint", "plugin", "context"],
+            &["inspect", "doctor", "lint", "plugin"],
         ),
+        ("Help:", &["help", "context"]),
     ];
     for (args, on_stdout) in [(&["--help"][..], true), (&[], false)] {
         let ended = InProcess::new(args).run();
