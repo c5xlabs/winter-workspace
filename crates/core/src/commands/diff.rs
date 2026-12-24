@@ -30,7 +30,7 @@ fn args(command: clap::Command) -> clap::Command {
                 .value_name("PATTERNS")
                 .num_args(0..)
                 .action(ArgAction::Append)
-                .help("<env>/<repo> patterns; every worktree when none is given"),
+                .help("Patterns of the form <env>/<repo>; every worktree when none is given"),
         )
         .arg(
             Arg::new("staged")

@@ -18,7 +18,19 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
     hidden: false,
 };
 
+/// The command's parameters, with each operand its usage names listed apart.
 fn args(command: clap::Command) -> clap::Command {
+    crate::parse::listed_arguments(
+        parameters(command),
+        "tokens",
+        &[
+            ("<TARGET>...", "Environment names or <env>/<repo> patterns"),
+            ("<FEATURE_BRANCH>", "The branch on origin to track"),
+        ],
+    )
+}
+
+fn parameters(command: clap::Command) -> clap::Command {
     let path = arguments::invocation(&command);
     command
         .about("Track a branch on origin without moving worktrees")

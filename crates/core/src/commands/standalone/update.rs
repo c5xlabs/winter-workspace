@@ -24,14 +24,12 @@ fn args(command: clap::Command) -> clap::Command {
                 .action(ArgAction::Append)
                 .help("Standalone names or globs; all pinned standalones when omitted"),
         )
-        .before_help("Each configured ref pin is resolved again and the lock updated.")
         .arg(
             Arg::new("autostash")
                 .long("autostash")
                 .action(ArgAction::SetTrue)
                 .help("Stash a dirty working tree before re-pinning and restore it afterward"),
         )
-        .before_help("Each configured ref pin is resolved again and the lock updated.")
         .arg(
             Arg::new("json")
                 .long("json")
