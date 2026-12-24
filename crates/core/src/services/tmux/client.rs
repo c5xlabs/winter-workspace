@@ -136,6 +136,8 @@ pub struct Pane {
     /// `<window_index>.<pane_index>`.
     pub target: String,
     pub pid: u32,
+    /// The pid of the tmux server that named the pane, when tmux gave it.
+    pub server: Option<u32>,
 }
 
 /// Whether `row` is marked by the workspace at `root` for `scope`.
@@ -369,7 +371,8 @@ impl<'a> TmuxClient<'a> {
             .collect())
     }
 
-    /// Every pane of the session, with the pid of its shell; a line that does not parse is skipped.
+    /// Every pane of the session, with the pid of its shell and of the server; a line that does not parse is
+    /// skipped.
     pub fn panes(&self, name: &SessionName) -> Result<Vec<Pane>, ProviderFailure> {
         let finished = self.run(&[
             "list-panes",
@@ -377,16 +380,18 @@ impl<'a> TmuxClient<'a> {
             "-t",
             &name.target(),
             "-F",
-            "#{window_index}.#{pane_index} #{pane_pid}",
+            "#{window_index}.#{pane_index} #{pane_pid} #{pid}",
         ])?;
         self.succeeded(name, "list-panes", &finished)?;
         Ok(String::from_utf8_lossy(&finished.stdout)
             .lines()
             .filter_map(|line| {
-                let (target, pid) = line.split_once(' ')?;
+                let (target, pids) = line.split_once(' ')?;
+                let mut pids = pids.split_whitespace();
                 Some(Pane {
                     target: target.to_owned(),
-                    pid: pid.trim().parse().ok()?,
+                    pid: pids.next()?.parse().ok()?,
+                    server: pids.next().and_then(|pid| pid.parse().ok()),
                 })
             })
             .collect())
@@ -654,6 +659,7 @@ impl<'a> ExistingClient<'a> {
                 Ok(Pane {
                     target: target.to_owned(),
                     pid,
+                    server: server_pid.parse().ok(),
                 })
             })
             .collect()
@@ -1102,7 +1108,7 @@ mod tests {
 
     #[test]
     fn panes_split_at_the_first_space_and_skip_a_line_with_no_pid() {
-        let (panes, _) = run([ok("0.0 100\n0.1 x\nnospace\n1.0 200\n")], |client| {
+        let (panes, _) = run([ok("0.0 100 7\n0.1 x 7\nnospace\n1.0 200\n")], |client| {
             client.panes(&named("winter-a")).expect("panes")
         });
 
@@ -1111,11 +1117,13 @@ mod tests {
             [
                 Pane {
                     target: "0.0".into(),
-                    pid: 100
+                    pid: 100,
+                    server: Some(7),
                 },
                 Pane {
                     target: "1.0".into(),
-                    pid: 200
+                    pid: 200,
+                    server: None,
                 },
             ]
         );

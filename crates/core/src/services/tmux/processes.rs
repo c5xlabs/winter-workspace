@@ -2,20 +2,26 @@
 //! a pane's descendants.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::ffi::{OsStr, OsString};
+#[cfg(not(target_os = "macos"))]
+use std::ffi::OsStr;
+use std::ffi::OsString;
+#[cfg(not(target_os = "macos"))]
 use std::io;
 use std::path::Path;
 use std::time::Duration;
 
 use crate::process::{Interrupts, ProcessEnv};
-use crate::programs::{Exit, Finished, OsPrograms, RunPrograms};
-use crate::services::host::{ProviderHost, Signal, SignalError};
+#[cfg(not(target_os = "macos"))]
+use crate::programs::Finished;
+use crate::programs::{Exit, OsPrograms, RunPrograms};
+use crate::services::host::{NativeError, ProviderHost, Signal, SignalError};
 use crate::services::provider::helper_call;
 
 /// How long descendants have to end after `TERM` before they are sent `KILL`.
-const GRACE: Duration = Duration::from_secs(1);
+pub(super) const GRACE: Duration = Duration::from_secs(1);
 
 /// The exit a program that was found but could not be run is reported with, as a shell reports it.
+#[cfg(not(target_os = "macos"))]
 const NOT_RUN: Exit = Exit::Code(126);
 
 /// The base environment: what the program port gives every child of an invocation with `snapshot`, without the
@@ -45,10 +51,15 @@ pub enum ProcessError {
         exit: Exit,
         stderr: String,
     },
+    /// A native process interface failed.
+    #[error("{0}")]
+    Native(String),
 }
 
 /// The process table of the system, read with `pgrep` and `ps`. The program port must be that of the
 /// invocation: each call removes the managed variables from its environment, which leaves the base environment.
+/// On macOS the table reads libproc instead, and the program port goes unused.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
 pub struct OsProcessTable<'a> {
     programs: &'a dyn RunPrograms,
     cwd: &'a Path,
@@ -79,6 +90,7 @@ impl<'a> OsProcessTable<'a> {
         }
     }
 
+    #[cfg(not(target_os = "macos"))]
     fn run(
         &self,
         program: &'static str,
@@ -107,6 +119,37 @@ impl<'a> OsProcessTable<'a> {
     }
 }
 
+#[cfg(target_os = "macos")]
+impl ProcessTable for OsProcessTable<'_> {
+    /// The listed children that still name `pid` as their parent.
+    fn children(&self, pid: u32) -> Result<Vec<u32>, ProcessError> {
+        let native = |error: NativeError| ProcessError::Native(error.to_string());
+        let mut kept = Vec::new();
+        for child in crate::libproc::child_pids(pid).map_err(native)? {
+            if crate::libproc::identity(child)
+                .map_err(native)?
+                .is_some_and(|read| read.ppid == pid)
+            {
+                kept.push(child);
+            }
+        }
+        Ok(kept)
+    }
+
+    fn elapsed(&self, pid: u32) -> Result<Option<u64>, ProcessError> {
+        let Some(read) = crate::libproc::identity(pid)
+            .map_err(|error| ProcessError::Native(error.to_string()))?
+        else {
+            return Ok(None);
+        };
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| since.as_secs());
+        Ok(Some(now.saturating_sub(read.start)))
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
 impl ProcessTable for OsProcessTable<'_> {
     fn children(&self, pid: u32) -> Result<Vec<u32>, ProcessError> {
         let finished = self.run("pgrep", &["-P"], pid)?;
@@ -130,6 +173,7 @@ impl ProcessTable for OsProcessTable<'_> {
     }
 }
 
+#[cfg(not(target_os = "macos"))]
 fn failed(program: &'static str, finished: Finished) -> ProcessError {
     ProcessError::Failed {
         program,
@@ -139,6 +183,7 @@ fn failed(program: &'static str, finished: Finished) -> ProcessError {
 }
 
 /// The number `text` writes in decimal digits alone.
+#[cfg(not(target_os = "macos"))]
 fn decimal<T: std::str::FromStr>(text: &str) -> Option<T> {
     if text.bytes().all(|byte| byte.is_ascii_digit()) {
         text.parse().ok()
@@ -174,19 +219,40 @@ pub enum TerminationFailure {
     /// The table could not be read: nothing is known to be stopped.
     #[error("could not read the process table: {0}")]
     Inspection(#[source] ProcessError),
-    /// The operating system, which is not Linux: nothing was signalled.
+    /// The operating system is neither Linux nor macOS: nothing was signalled.
     #[error("stopping processes is not supported on {0}")]
     Unsupported(&'static str),
+    /// A native process interface is missing or answered an unexpected size: nothing was signalled.
+    #[error("stopping processes is not supported here: {0}")]
+    Native(#[source] NativeError),
+    /// A pane's processes could not be proven to be the session's: nothing was signalled.
+    #[error("stopping processes was refused: {0}")]
+    Unproven(&'static str),
 }
 
-/// Ends every descendant of each of `roots`, and never signals a root: `TERM`, one second of grace, then
-/// `KILL` to what a second walk finds. Nothing checks for survivors.
+impl TerminationFailure {
+    /// Whether the failure came before any signal, so that nothing was stopped and the session can stay.
+    pub fn signalled_nothing(&self) -> bool {
+        !matches!(self, Self::Inspection(_))
+    }
+}
+
+/// Ends every descendant of each of `roots`, the pane shells tmux server `server` named, and never signals a
+/// root: `TERM`, one second of grace, then `KILL` to what a second walk finds. Nothing checks for survivors.
+/// Linux walks `table` and signals by pid; macOS walks and signals through the host's versioned process
+/// interfaces, and any other system is refused.
 pub fn terminate(
     table: &dyn ProcessTable,
     host: &dyn ProviderHost,
+    server: Option<u32>,
     roots: &[u32],
 ) -> Result<Terminated, TerminationFailure> {
     let os = host.os();
+    if os == "macos"
+        && let Some(native) = host.versioned_processes()
+    {
+        return super::versioned::terminate(native, host, server, roots);
+    }
     if os != "linux" {
         return Err(TerminationFailure::Unsupported(os));
     }
@@ -244,11 +310,10 @@ fn descendants(table: &dyn ProcessTable, roots: &[u32]) -> Result<Vec<u32>, Proc
 
 #[cfg(test)]
 mod tests {
-    use std::collections::VecDeque;
+    use std::io;
     use std::sync::{Arc, Mutex};
 
     use super::*;
-    use crate::programs::{Call, Program, Stdin};
     use crate::scope_env::MANAGED_NAMES;
     use crate::services::host::MemoryHost;
 
@@ -312,7 +377,7 @@ mod tests {
             forking.children.lock().expect("tree").insert(A, vec![B, D]);
         });
 
-        let terminated = terminate(&*tree, &*host, &[ROOT]).expect("terminated");
+        let terminated = terminate(&*tree, &*host, None, &[ROOT]).expect("terminated");
 
         assert!(terminated.unsent.is_empty());
         assert_eq!(
@@ -359,7 +424,7 @@ mod tests {
         *tree.children.lock().expect("tree") = [(1, vec![21]), (2, vec![22])].into();
         let host = MemoryHost::default();
 
-        terminate(&tree, &host, &[2, 1]).expect("terminated");
+        terminate(&tree, &host, None, &[2, 1]).expect("terminated");
 
         assert_eq!(
             signals(&host),
@@ -381,7 +446,7 @@ mod tests {
             Box::new(|| Err(SignalError::NoSuchProcess)),
         );
 
-        let terminated = terminate(&tree, &host, &[ROOT]).expect("terminated");
+        let terminated = terminate(&tree, &host, None, &[ROOT]).expect("terminated");
 
         assert!(terminated.unsent.is_empty());
         assert_eq!(signals(&host).len(), 6);
@@ -403,7 +468,7 @@ mod tests {
             );
         }
 
-        let terminated = terminate(&tree, &host, &[ROOT]).expect("terminated");
+        let terminated = terminate(&tree, &host, None, &[ROOT]).expect("terminated");
 
         assert!(matches!(
             terminated.unsent[..],
@@ -444,7 +509,7 @@ mod tests {
         *tree.broken.lock().expect("broken") = Some(error.clone());
         let host = MemoryHost::default();
 
-        let failure = terminate(&tree, &host, &[ROOT]).expect_err("unreadable");
+        let failure = terminate(&tree, &host, None, &[ROOT]).expect_err("unreadable");
 
         assert_eq!(failure, TerminationFailure::Inspection(error));
         assert!(signals(&host).is_empty());
@@ -465,7 +530,7 @@ mod tests {
             *breaking.broken.lock().expect("broken") = Some(broken.clone());
         });
 
-        let failure = terminate(&*tree, &host, &[ROOT]).expect_err("unreadable");
+        let failure = terminate(&*tree, &host, None, &[ROOT]).expect_err("unreadable");
 
         assert_eq!(failure, TerminationFailure::Inspection(error));
         assert_eq!(
@@ -480,7 +545,7 @@ mod tests {
         let host = MemoryHost::default();
         host.state.lock().expect("state").os = "macos";
 
-        let failure = terminate(&tree, &host, &[ROOT]).expect_err("unsupported");
+        let failure = terminate(&tree, &host, None, &[ROOT]).expect_err("unsupported");
 
         assert_eq!(failure, TerminationFailure::Unsupported("macos"));
         assert!(tree.asked.lock().expect("asked").is_empty());
@@ -488,166 +553,175 @@ mod tests {
         assert_eq!(host.monotonic(), Duration::ZERO);
     }
 
-    /// What one call of the port was given.
-    #[derive(Debug, PartialEq, Eq)]
-    struct Started {
-        program: Program,
-        args: Vec<String>,
-        cwd: std::path::PathBuf,
-        env: usize,
-        remove: Vec<String>,
-        stdin: Stdin,
-        timeout: Option<Duration>,
-    }
+    /// The `pgrep` and `ps` table, which macOS does not use.
+    #[cfg(not(target_os = "macos"))]
+    mod programs {
+        use std::collections::VecDeque;
 
-    /// A program port that records each call and gives it the next scripted answer.
-    #[derive(Default)]
-    struct Recording {
-        started: Mutex<Vec<Started>>,
-        answers: Mutex<VecDeque<io::Result<Finished>>>,
-    }
+        use super::*;
+        use crate::programs::{Call, Program, Stdin};
 
-    impl RunPrograms for Recording {
-        fn run(&self, call: &Call<'_>) -> io::Result<Finished> {
-            let text = |word: &&OsStr| word.to_string_lossy().into_owned();
-            self.started.lock().expect("started").push(Started {
-                program: call.program,
-                args: call.args.iter().map(text).collect(),
-                cwd: call.cwd.to_owned(),
-                env: call.env.len(),
-                remove: call.remove.iter().map(text).collect(),
-                stdin: call.stdin,
-                timeout: call.timeout,
-            });
-            self.answers
+        /// What one call of the port was given.
+        #[derive(Debug, PartialEq, Eq)]
+        struct Started {
+            program: Program,
+            args: Vec<String>,
+            cwd: std::path::PathBuf,
+            env: usize,
+            remove: Vec<String>,
+            stdin: Stdin,
+            timeout: Option<Duration>,
+        }
+
+        /// A program port that records each call and gives it the next scripted answer.
+        #[derive(Default)]
+        struct Recording {
+            started: Mutex<Vec<Started>>,
+            answers: Mutex<VecDeque<io::Result<Finished>>>,
+        }
+
+        impl RunPrograms for Recording {
+            fn run(&self, call: &Call<'_>) -> io::Result<Finished> {
+                let text = |word: &&OsStr| word.to_string_lossy().into_owned();
+                self.started.lock().expect("started").push(Started {
+                    program: call.program,
+                    args: call.args.iter().map(text).collect(),
+                    cwd: call.cwd.to_owned(),
+                    env: call.env.len(),
+                    remove: call.remove.iter().map(text).collect(),
+                    stdin: call.stdin,
+                    timeout: call.timeout,
+                });
+                self.answers
+                    .lock()
+                    .expect("answers")
+                    .pop_front()
+                    .expect("a scripted answer")
+            }
+        }
+
+        fn answering(answer: io::Result<Finished>) -> Recording {
+            let programs = Recording::default();
+            programs.answers.lock().expect("answers").push_back(answer);
+            programs
+        }
+
+        fn ended(code: i32, stdout: &str, stderr: &str) -> io::Result<Finished> {
+            Ok(Finished {
+                exit: Exit::Code(code),
+                stdout: stdout.into(),
+                stderr: stderr.into(),
+            })
+        }
+
+        fn children(answer: io::Result<Finished>) -> Result<Vec<u32>, ProcessError> {
+            let programs = answering(answer);
+            OsProcessTable::new(&programs, Path::new("/ws")).children(7)
+        }
+
+        fn elapsed(answer: io::Result<Finished>) -> Result<Option<u64>, ProcessError> {
+            let programs = answering(answer);
+            OsProcessTable::new(&programs, Path::new("/ws")).elapsed(7)
+        }
+
+        #[test]
+        fn pgrep_and_ps_are_started_by_name_with_the_base_environment() {
+            let programs = answering(ended(1, "", ""));
+            programs
+                .answers
                 .lock()
                 .expect("answers")
-                .pop_front()
-                .expect("a scripted answer")
+                .push_back(ended(0, "5\n", ""));
+            let table = OsProcessTable::new(&programs, Path::new("/ws"));
+            table.children(7).expect("children");
+            table.elapsed(8).expect("elapsed");
+
+            let started = |args: &[&str]| Started {
+                program: Program::Argv,
+                args: args.iter().map(|&arg| arg.to_owned()).collect(),
+                cwd: "/ws".into(),
+                env: 0,
+                remove: MANAGED_NAMES.map(str::to_owned).to_vec(),
+                stdin: Stdin::Null,
+                timeout: None,
+            };
+            assert_eq!(
+                *programs.started.lock().expect("started"),
+                [
+                    started(&["pgrep", "-P", "7"]),
+                    started(&["ps", "-o", "etimes=", "-p", "8"]),
+                ]
+            );
         }
-    }
 
-    fn answering(answer: io::Result<Finished>) -> Recording {
-        let programs = Recording::default();
-        programs.answers.lock().expect("answers").push_back(answer);
-        programs
-    }
-
-    fn ended(code: i32, stdout: &str, stderr: &str) -> io::Result<Finished> {
-        Ok(Finished {
-            exit: Exit::Code(code),
-            stdout: stdout.into(),
-            stderr: stderr.into(),
-        })
-    }
-
-    fn children(answer: io::Result<Finished>) -> Result<Vec<u32>, ProcessError> {
-        let programs = answering(answer);
-        OsProcessTable::new(&programs, Path::new("/ws")).children(7)
-    }
-
-    fn elapsed(answer: io::Result<Finished>) -> Result<Option<u64>, ProcessError> {
-        let programs = answering(answer);
-        OsProcessTable::new(&programs, Path::new("/ws")).elapsed(7)
-    }
-
-    #[test]
-    fn pgrep_and_ps_are_started_by_name_with_the_base_environment() {
-        let programs = answering(ended(1, "", ""));
-        programs
-            .answers
-            .lock()
-            .expect("answers")
-            .push_back(ended(0, "5\n", ""));
-        let table = OsProcessTable::new(&programs, Path::new("/ws"));
-        table.children(7).expect("children");
-        table.elapsed(8).expect("elapsed");
-
-        let started = |args: &[&str]| Started {
-            program: Program::Argv,
-            args: args.iter().map(|&arg| arg.to_owned()).collect(),
-            cwd: "/ws".into(),
-            env: 0,
-            remove: MANAGED_NAMES.map(str::to_owned).to_vec(),
-            stdin: Stdin::Null,
-            timeout: None,
-        };
-        assert_eq!(
-            *programs.started.lock().expect("started"),
-            [
-                started(&["pgrep", "-P", "7"]),
-                started(&["ps", "-o", "etimes=", "-p", "8"]),
-            ]
-        );
-    }
-
-    #[test]
-    fn pgrep_answers_the_pids_it_prints_and_exit_1_is_no_children() {
-        assert_eq!(children(ended(0, "11\n12\n", "")), Ok(vec![11, 12]));
-        assert_eq!(children(ended(1, "", "")), Ok(Vec::new()));
-    }
-
-    #[test]
-    fn pgrep_exit_2_fails_with_its_exit_and_stderr() {
-        assert_eq!(
-            children(ended(2, "", "bad option\n")),
-            Err(ProcessError::Failed {
-                program: "pgrep",
-                exit: Exit::Code(2),
-                stderr: "bad option\n".to_owned(),
-            })
-        );
-    }
-
-    #[test]
-    fn ps_answers_the_seconds_it_prints_and_none_for_anything_else() {
-        assert_eq!(elapsed(ended(0, "     42\n", "")), Ok(Some(42)));
-        for stdout in ["", "\n", "+4", "-4", "1:02"] {
-            assert_eq!(elapsed(ended(0, stdout, "")), Ok(None), "{stdout:?}");
+        #[test]
+        fn pgrep_answers_the_pids_it_prints_and_exit_1_is_no_children() {
+            assert_eq!(children(ended(0, "11\n12\n", "")), Ok(vec![11, 12]));
+            assert_eq!(children(ended(1, "", "")), Ok(Vec::new()));
         }
-        assert_eq!(
-            elapsed(ended(1, "", "")),
-            Ok(None),
-            "a process that is gone"
-        );
-    }
 
-    #[test]
-    fn ps_exit_1_with_stderr_fails() {
-        assert_eq!(
-            elapsed(ended(1, "", "unknown keyword\n")),
-            Err(ProcessError::Failed {
-                program: "ps",
-                exit: Exit::Code(1),
-                stderr: "unknown keyword\n".to_owned(),
-            })
-        );
-    }
+        #[test]
+        fn pgrep_exit_2_fails_with_its_exit_and_stderr() {
+            assert_eq!(
+                children(ended(2, "", "bad option\n")),
+                Err(ProcessError::Failed {
+                    program: "pgrep",
+                    exit: Exit::Code(2),
+                    stderr: "bad option\n".to_owned(),
+                })
+            );
+        }
 
-    #[test]
-    fn a_program_that_is_not_found_is_missing() {
-        let not_found = || Err(io::Error::from(io::ErrorKind::NotFound));
-        assert_eq!(
-            children(not_found()),
-            Err(ProcessError::Missing { program: "pgrep" })
-        );
-        assert_eq!(
-            elapsed(not_found()),
-            Err(ProcessError::Missing { program: "ps" })
-        );
-    }
+        #[test]
+        fn ps_answers_the_seconds_it_prints_and_none_for_anything_else() {
+            assert_eq!(elapsed(ended(0, "     42\n", "")), Ok(Some(42)));
+            for stdout in ["", "\n", "+4", "-4", "1:02"] {
+                assert_eq!(elapsed(ended(0, stdout, "")), Ok(None), "{stdout:?}");
+            }
+            assert_eq!(
+                elapsed(ended(1, "", "")),
+                Ok(None),
+                "a process that is gone"
+            );
+        }
 
-    #[test]
-    fn a_program_that_cannot_be_run_fails_with_the_error() {
-        let denied = Err(io::Error::new(io::ErrorKind::PermissionDenied, "denied"));
-        assert_eq!(
-            children(denied),
-            Err(ProcessError::Failed {
-                program: "pgrep",
-                exit: NOT_RUN,
-                stderr: "denied".to_owned(),
-            })
-        );
+        #[test]
+        fn ps_exit_1_with_stderr_fails() {
+            assert_eq!(
+                elapsed(ended(1, "", "unknown keyword\n")),
+                Err(ProcessError::Failed {
+                    program: "ps",
+                    exit: Exit::Code(1),
+                    stderr: "unknown keyword\n".to_owned(),
+                })
+            );
+        }
+
+        #[test]
+        fn a_program_that_is_not_found_is_missing() {
+            let not_found = || Err(io::Error::from(io::ErrorKind::NotFound));
+            assert_eq!(
+                children(not_found()),
+                Err(ProcessError::Missing { program: "pgrep" })
+            );
+            assert_eq!(
+                elapsed(not_found()),
+                Err(ProcessError::Missing { program: "ps" })
+            );
+        }
+
+        #[test]
+        fn a_program_that_cannot_be_run_fails_with_the_error() {
+            let denied = Err(io::Error::new(io::ErrorKind::PermissionDenied, "denied"));
+            assert_eq!(
+                children(denied),
+                Err(ProcessError::Failed {
+                    program: "pgrep",
+                    exit: NOT_RUN,
+                    stderr: "denied".to_owned(),
+                })
+            );
+        }
     }
 
     #[test]

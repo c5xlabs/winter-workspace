@@ -417,18 +417,37 @@ fn login_shell(call: &Invocation<'_, '_>) -> DoctorCheck {
 
 fn process_inspection(call: &Invocation<'_, '_>) -> DoctorCheck {
     const NAME: &str = "process inspection";
+    let by_hand = || {
+        Some(
+            "stop the panes' processes by hand, then `tmux -L winter kill-session -t '=<name>:'`"
+                .to_owned(),
+        )
+    };
     let os = call.host.os();
-    if os != "linux" {
+    let native = match (os, call.host.versioned_processes()) {
+        ("linux", _) => Ok(()),
+        ("macos", Some(native)) => native.ready().map_err(|error| error.to_string()),
+        ("macos", None) => Err("its process interfaces are not available".to_owned()),
+        _ => {
+            return check(
+                NAME,
+                CheckStatus::Fail,
+                Some(format!(
+                    "recovery is supported on Linux and macOS only, and this is {os}: down and restart refuse to \
+                     signal here"
+                )),
+                by_hand(),
+            );
+        }
+    };
+    if let Err(why) = native {
         return check(
             NAME,
             CheckStatus::Fail,
             Some(format!(
-                "recovery is supported on Linux only, and this is {os}: down and restart refuse to signal here"
+                "{why} (on {os}): down and restart refuse to signal here"
             )),
-            Some(
-                "stop the panes' processes by hand, then `tmux -L winter kill-session -t '=<name>:'`"
-                    .to_owned(),
-            ),
+            by_hand(),
         );
     }
     let table = OsProcessTable::new(call.programs, call.root);
@@ -436,7 +455,7 @@ fn process_inspection(call: &Invocation<'_, '_>) -> DoctorCheck {
     let probed = table.children(pid).and_then(|_| table.elapsed(pid));
     let why = match probed {
         Ok(Some(_)) => return pass(NAME, Some(os.to_owned())),
-        Ok(None) => "ps gave no elapsed seconds for this process".to_owned(),
+        Ok(None) => "no elapsed seconds could be read for this process".to_owned(),
         Err(error) => error.to_string(),
     };
     check(
@@ -1090,15 +1109,66 @@ mod tests {
     }
 
     #[test]
-    fn process_inspection_fails_off_linux_with_manual_stop_guidance() {
+    fn process_inspection_fails_off_linux_and_macos_with_manual_stop_guidance() {
+        let world = World::new();
+        world.host.state.lock().expect("state").os = "freebsd";
+        let checks = world.run(&healthy(""));
+        let check = find(&checks, NAMES[7]);
+        assert_eq!(check.status, CheckStatus::Fail);
+        assert!(message(check).contains("Linux and macOS only"));
+        assert!(remediation(check).contains("stop the panes' processes by hand"));
+        assert!(remediation(check).contains("kill-session"));
+    }
+
+    /// A world on macOS whose versioned process interfaces answer `ready`.
+    fn on_macos(ready: Result<(), crate::services::host::NativeError>) -> World {
+        let mut world = World::new();
+        world.host.state.lock().expect("state").os = "macos";
+        let kernel = crate::services::tmux::versioned::fake::Kernel::default();
+        kernel.with(|state| state.ready = ready);
+        world.host.versioned = Some(Box::new(kernel));
+        world
+    }
+
+    #[test]
+    fn process_inspection_passes_on_macos_with_its_interfaces() {
+        let checks = on_macos(Ok(())).run(&healthy(""));
+        let check = find(&checks, NAMES[7]);
+        assert_eq!(check.status, CheckStatus::Pass);
+        assert_eq!(message(check), "macos");
+    }
+
+    #[test]
+    fn process_inspection_fails_on_macos_naming_an_interface_that_is_not_as_declared() {
+        let checks = on_macos(Err(crate::services::host::NativeError::Size {
+            call: "proc_pidinfo",
+            got: 136,
+            expected: 192,
+        }))
+        .run(&healthy(""));
+        let check = find(&checks, NAMES[7]);
+        assert_eq!(check.status, CheckStatus::Fail);
+        assert!(
+            message(check)
+                .contains("proc_pidinfo answered 136 bytes where 192 were expected (on macos)"),
+            "{}",
+            message(check)
+        );
+        assert!(remediation(check).contains("stop the panes' processes by hand"));
+    }
+
+    #[test]
+    fn process_inspection_fails_on_macos_without_its_interfaces() {
         let world = World::new();
         world.host.state.lock().expect("state").os = "macos";
         let checks = world.run(&healthy(""));
         let check = find(&checks, NAMES[7]);
         assert_eq!(check.status, CheckStatus::Fail);
-        assert!(message(check).contains("Linux only"));
-        assert!(remediation(check).contains("stop the panes' processes by hand"));
-        assert!(remediation(check).contains("kill-session"));
+        assert!(
+            message(check).contains("not available"),
+            "{}",
+            message(check)
+        );
     }
 
     #[test]

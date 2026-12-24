@@ -178,6 +178,12 @@ impl ProviderHost for OsProviderHost<'_> {
         })
     }
 
+    #[cfg(target_os = "macos")]
+    fn open_files(&self, pid: u32) -> Vec<PathBuf> {
+        crate::libproc::open_paths(pid)
+    }
+
+    #[cfg(not(target_os = "macos"))]
     fn open_files(&self, pid: u32) -> Vec<PathBuf> {
         let Ok(entries) = std::fs::read_dir(format!("/proc/{pid}/fd")) else {
             return Vec::new();
@@ -205,6 +211,11 @@ impl ProviderHost for OsProviderHost<'_> {
 
     fn os(&self) -> &'static str {
         self.system.os()
+    }
+
+    #[cfg(target_os = "macos")]
+    fn versioned_processes(&self) -> Option<&dyn crate::services::host::VersionedProcesses> {
+        Some(&crate::libproc::Libproc)
     }
 }
 

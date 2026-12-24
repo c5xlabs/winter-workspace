@@ -49,6 +49,8 @@ mod hooks;
 mod index_lookup;
 mod init_events;
 mod integration;
+#[cfg(target_os = "macos")]
+mod libproc;
 mod lint;
 mod load_select;
 mod locations;

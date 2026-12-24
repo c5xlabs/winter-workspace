@@ -269,6 +269,12 @@ fn pushes_run_read_only_gates_notes_and_notices_and_pull_requests_also_the_range
             "    steps:",
             "        with:",
             "          persist-credentials: false",
+            "  macos:",
+            "    runs-on: macos-15",
+            "    timeout-minutes: 30",
+            "    steps:",
+            "        with:",
+            "          persist-credentials: false",
         ]
     );
 }
