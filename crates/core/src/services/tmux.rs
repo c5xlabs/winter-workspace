@@ -4,6 +4,8 @@ pub(crate) mod client;
 pub(crate) mod declarations;
 mod doctor;
 mod launch;
+#[cfg(target_os = "macos")]
+mod libproc;
 mod logs;
 mod occupancy;
 mod processes;
