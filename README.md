@@ -36,7 +36,8 @@ workspace at once.
 - **Provisioning**: `provision` brings an environment to a working state in three re-runnable stages, `dependency`,
   `resource`, and `data`, and `provision clean` takes it back down.
 - **Services**: `service up`, `down`, `restart`, `status`, and `logs` drive Docker, process-compose, or tmux through one
-  interface, per environment or for the whole workspace. tmux is supported on Linux and macOS, process-compose on Linux only for now.
+  interface, per environment or for the whole workspace. tmux is supported on Linux and macOS, process-compose on Linux
+  only for now.
 - **Extensions and agents**: standalone repositories contribute skills, agents, context, and hooks, projected into
   Claude Code, Codex, and OpenCode without touching your application repositories.
 - **Diagnostics**: `doctor` and `lint` check the workspace against itself, and `inspect` finds paths, dependencies, and

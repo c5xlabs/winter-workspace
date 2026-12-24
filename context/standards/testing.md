@@ -191,8 +191,8 @@ in-memory host.
 
 ## Real tmux exception
 
-`crates/core/tests/service_tmux_real.rs` runs a real tmux, found at `/usr/bin/tmux` or `/bin/tmux`, and is
-skipped, saying so, when there is none. Its stand-in `tmux` in the tree runs that tmux on a socket in the tree with a
+`crates/core/tests/service_tmux_real.rs` runs a real tmux, found at `/usr/bin/tmux` or `/bin/tmux`, and is skipped,
+saying so, when there is none. Its stand-in `tmux` in the tree runs that tmux on a socket in the tree with a
 configuration of the tree, whose pane shell is a script of the tree that sleeps two seconds and then runs `/bin/sh`; the
 user's default server is never reached. The test kills its server on every way out, as the fixture drops. Its stand-in
 `pgrep` and `ps` report no pane child. `up` reads the links of `/proc/<pid>/fd`, read-only, for the real pane pids; no
@@ -204,8 +204,8 @@ the clock of the behaviour under test.
 The tests in `crates/core/src/libproc.rs` run only on macOS, in the `macos` job of CI. They start `/bin/sleep` and
 `/bin/sh` children of their own, signal only those, and kill and reap each however the test ends. Its `real_tmux` tests
 run the `tmux` on `PATH` with `-f /dev/null` on a socket in a directory of their own under `/tmp`, short enough for a
-socket name, never the user's default server, and kill that server and remove the directory as the fixture drops. A
-real deadline bounds only the wait for the fixture's processes to appear or end.
+socket name, never the user's default server, and kill that server and remove the directory as the fixture drops. A real
+deadline bounds only the wait for the fixture's processes to appear or end.
 
 ## What a test never does
 
