@@ -31,7 +31,7 @@ fn args(command: clap::Command) -> clap::Command {
             Arg::new("scope")
                 .value_name("SCOPE")
                 .required(true)
-                .help("'workspace' or a registered feature environment name"),
+                .help("The word 'workspace' or a registered feature environment name"),
         )
         .arg(
             Arg::new("resolve")

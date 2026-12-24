@@ -26,7 +26,19 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
     hidden: false,
 };
 
+/// The command's parameters, with each operand its usage names listed apart.
 fn args(command: clap::Command) -> clap::Command {
+    crate::parse::listed_arguments(
+        parameters(command),
+        "tokens",
+        &[
+            ("<TARGET>...", "Environment names or <env>/<repo> patterns"),
+            ("<REF>", "The ref to reset to, such as origin/{main}"),
+        ],
+    )
+}
+
+fn parameters(command: clap::Command) -> clap::Command {
     let path = arguments::invocation(&command);
     let flag = |name: &'static str, help: &'static str| {
         Arg::new(name)

@@ -442,7 +442,8 @@ fn every_command_the_root_help_lists_answers_its_own_help() {
     let listed = listed_commands(&help);
     assert!(!listed.is_empty(), "{help}");
 
-    for name in listed {
+    // `help` reads the words after it as a command path, so `help --help` names no command.
+    for name in listed.into_iter().filter(|name| *name != "help") {
         let ended = InProcess::new(&[name, "--help"]).run();
 
         assert!(
@@ -816,5 +817,26 @@ fn an_invocation_that_ends_at_the_root_announces_no_command() {
         &[],
     ] {
         assert_eq!(InProcess::new(args).run().announced, None, "{args:?}");
+    }
+}
+
+#[test]
+fn a_help_flag_after_help_names_no_command() {
+    for args in [
+        &["help", "-h"][..],
+        &["help", "--help"],
+        &["help", "env", "--help"],
+    ] {
+        let ended = InProcess::new(args).run();
+
+        assert!(
+            matches!(
+                &ended.termination,
+                Termination::Usage(usage) if format!("{usage:?}").contains("UnknownCommand")
+            ),
+            "{args:?}: {:?}",
+            ended.termination
+        );
+        assert_eq!(ended.termination.exit_code(), 2, "{args:?}");
     }
 }

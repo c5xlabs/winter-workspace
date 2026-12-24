@@ -18,7 +18,25 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
     hidden: false,
 };
 
+/// The command's parameters, with each operand its usage names listed apart.
 fn args(command: clap::Command) -> clap::Command {
+    crate::parse::listed_arguments(
+        parameters(command),
+        "tokens",
+        &[
+            (
+                "<ENV>...",
+                "Environment names from the top of the stack down",
+            ),
+            (
+                "<BASE>",
+                "The ref the bottom environment rebases onto; replay starts at the bottom",
+            ),
+        ],
+    )
+}
+
+fn parameters(command: clap::Command) -> clap::Command {
     let path = arguments::invocation(&command);
     command
         .about("Rebase a stack of dependent branches")

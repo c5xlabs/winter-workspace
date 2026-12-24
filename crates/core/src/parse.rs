@@ -19,6 +19,8 @@ use crate::topics;
 
 mod help;
 
+pub(crate) use help::listed_arguments;
+
 type Run = fn(&ArgMatches, &mut Context<'_>) -> Termination;
 
 /// What the parser answers for one command line.
@@ -504,6 +506,52 @@ fn common_last(node: clap::Command) -> clap::Command {
     })
 }
 
+/// The options that only choose where a command acts, by long name, listed under `Target options:`.
+const TARGET_OPTIONS: &[&str] = &[
+    "standalone",
+    "all",
+    "changed",
+    "include-pinned",
+    "only-pinned",
+    "exclude-pinned",
+];
+
+/// Lists the target options of `node` under their own heading, after `Options:`.
+fn target_options(node: clap::Command) -> clap::Command {
+    let targets: Vec<clap::Id> = node
+        .get_arguments()
+        .filter(|arg| {
+            arg.get_long()
+                .is_some_and(|long| TARGET_OPTIONS.contains(&long))
+        })
+        .map(|arg| arg.get_id().clone())
+        .collect();
+    targets.into_iter().fold(node, |node, id| {
+        node.mut_arg(id, |arg| arg.help_heading(help::TARGET_HEADING))
+    })
+}
+
+/// Ends the help of `node`, the command of `entry`, with a pointer to the guide whose topic id is the
+/// command's path, where the guide exists. An alias points at the guide of the command it names.
+fn guided(node: clap::Command, entry: &Entry, program: &str) -> clap::Command {
+    let canonical: Vec<&str> = match (entry.registration, entry.path.split_last()) {
+        (Registration::Alias { of }, Some((_, group))) => {
+            group.iter().copied().chain([*of]).collect()
+        }
+        _ => entry.path.to_vec(),
+    };
+    let topic = canonical.join("/");
+    if topics::find(&topic, crate::naming::EXECUTABLE).is_err() {
+        return node;
+    }
+    let pointer = help::guide_pointer(program, &topic);
+    let after = match node.get_after_help() {
+        Some(text) => format!("{text}\n\n{pointer}"),
+        None => pointer,
+    };
+    node.after_help(after)
+}
+
 /// The run function and the parser node of `entry`; for an alias, those of the sibling it names, under the
 /// alias name.
 fn leaf(
@@ -538,7 +586,8 @@ fn leaf(
     };
     // Make the discovered path available to adapters that supply usage lines or examples.
     let path = format!("{program} {}", entry.path.join(" "));
-    let node = common_last(with_help(args(clap::Command::new(*name).bin_name(path))));
+    let node = common_last(args(with_help(clap::Command::new(*name).bin_name(path))));
+    let node = target_options(guided(node, entry, program));
     let node = match entry.registration {
         Registration::Alias { .. } => node.hide(true),
         Registration::Command { .. } => {
@@ -675,11 +724,6 @@ fn help_target<'a>(
     let mut rest = args;
     let mut refused = None;
     while let Some((word, tail)) = rest.split_first() {
-        // A help flag after the target asks for the help the target already names.
-        if matches!(word.to_str(), Some("-h" | "--help")) {
-            rest = tail;
-            break;
-        }
         match node
             .find_subcommand(word)
             .filter(|below| !path.is_empty() || below.get_name() != help::NAME)

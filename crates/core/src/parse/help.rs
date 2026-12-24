@@ -26,10 +26,40 @@ const CATEGORIES: &[(&str, &[&str])] = &[
 /// The summary the root lists the `help` command with.
 pub(super) const ABOUT: &str = "Show the help of a command";
 
+/// The heading of the options that only choose where a command acts.
+pub(super) const TARGET_HEADING: &str = "Target options";
+
+/// The last line of a command's help when the guide with topic id `topic` covers it.
+pub(super) fn guide_pointer(program: &str, topic: &str) -> String {
+    format!("For guidance, run '{program} context {topic}'.")
+}
+
 /// The help every node but the root prints: its summary, the description before its usage, then its
 /// arguments, options, and what follows them.
 pub(super) const TEMPLATE: &str =
     "{about-with-newline}\n{before-help}{usage-heading} {usage}\n\n{all-args}{after-help}";
+
+/// Gives `node` the `Arguments:` part `entries`, each a value as the usage names it and its description, for a
+/// command whose one positional reads several operands that its usage names apart. Hides that positional, `id`,
+/// so its single entry does not stand beside them.
+pub(crate) fn listed_arguments(
+    node: clap::Command,
+    id: &'static str,
+    entries: &[(&str, &str)],
+) -> clap::Command {
+    let width = entries
+        .iter()
+        .map(|(name, _)| name.len())
+        .max()
+        .unwrap_or_default();
+    let mut listing = String::from("Arguments:\n");
+    for (name, description) in entries {
+        let _ = writeln!(listing, "  {name:width$}  {description}");
+    }
+    let template = TEMPLATE.replace("{all-args}", &format!("{listing}\n{{all-args}}"));
+    node.mut_arg(id, |arg| arg.hide(true))
+        .help_template(template)
+}
 
 /// Replaces clap's one root command list with the categorized list of commands actually discovered.
 /// Commands without a category remain visible under `Commands`.

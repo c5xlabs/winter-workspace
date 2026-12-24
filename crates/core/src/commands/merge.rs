@@ -50,7 +50,22 @@ const FLAGS: [(&str, &str); 9] = [
     ("json", "Print each event as one line of JSON"),
 ];
 
+/// The command's parameters, with each operand its usage names listed apart.
 fn args(command: clap::Command) -> clap::Command {
+    crate::parse::listed_arguments(
+        parameters(command),
+        "tokens",
+        &[
+            (
+                "<TARGET>...",
+                "Environment names or <env>/<repo> patterns; none with --standalone",
+            ),
+            ("<REF>", "The local ref to merge, such as origin/{main}"),
+        ],
+    )
+}
+
+fn parameters(command: clap::Command) -> clap::Command {
     let path = arguments::invocation(&command);
     let command = command
         .about("Merge a local ref into selected repositories")
