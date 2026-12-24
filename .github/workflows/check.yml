@@ -76,8 +76,8 @@ jobs:
       - run: .tools/bin/dprint check
 
   # The libproc interfaces the tmux provider stops services through exist only on macOS: this job runs their
-  # tests against children it started, then the versioned stop against a real tmux server on a private socket,
-  # and the provider's unit tests as macOS builds them.
+  # tests against children it started and the versioned stop against a real tmux server on a private socket, then
+  # the provider's macOS tests. Its other tests script `pgrep` and `ps`, which macOS does not read, so run on Linux.
   macos:
     runs-on: macos-15
     timeout-minutes: 30
@@ -88,4 +88,4 @@ jobs:
       - run: brew install tmux
       - run: rustup toolchain install          # reads rust-toolchain.toml
       - run: cargo fetch --locked
-      - run: cargo test --locked -p winter-workspace-core --lib -- libproc services::tmux
+      - run: cargo test --locked -p winter-workspace-core --lib -- libproc services::tmux::versioned macos
