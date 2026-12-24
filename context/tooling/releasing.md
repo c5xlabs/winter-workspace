@@ -105,16 +105,20 @@ published or installed, what both releases must show is `workspace:manual-releas
 
 The split is `announce`, the job that creates the release.
 
-- **Before `announce`:** nothing is published. Fix the cause on the branch and prepare the next candidate.
+- **Before `announce`:** nothing is published. Fix the cause on the branch and prepare the next version, as below.
 - **During or after `announce`:** the release stays as published. Report the repository, tag, commit, job, target and
   failing asset or command. Never overwrite an asset and never move a tag.
 
-One failure may be rerun instead: a `release-install` job that never started because GitHub had no machine for it. It
-has no steps, and its annotation says that the job was not acquired by a runner. The job only reads what is published,
-so rerun that one job from the run's page on GitHub. Once it passes, the release run is a success and counts for
-promotion. Any other failure, one in a step of that job included, is a failed release.
+A job that never started because GitHub had no machine for it is not a failed release. It has no steps, and its
+annotation says that the job was not acquired by a runner. Rerun it with the same tag, for a candidate or a stable
+release, from the run's page on GitHub:
 
-A failed candidate needs a higher `rc.N`. A failed stable release needs a new version, which starts with a candidate.
+- **While GitHub has no release of the tag:** rerun the failed jobs, if every one of them never started.
+- **Once the release exists:** rerun only a `release-install` job, which only reads what is published.
+
+Once every job passes, the release run is a success and counts for promotion. Any other failure, one in a step of a
+rerun job included, is a failed release: a candidate then needs a higher `rc.N`, and a stable release a new version,
+which starts with a candidate.
 
 ## Prepare a fork
 
