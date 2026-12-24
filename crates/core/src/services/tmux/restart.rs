@@ -175,7 +175,10 @@ fn relaunch(
                     Err(failure) => failed.push(format!("{label}: {}", failure.message)),
                 }
             }
-            Err(failure) => failed.push(format!("{label}: {failure}")),
+            Err(failure) => failed.push(format!(
+                "{label}: {}",
+                failure.with_steps(scope.name.as_str())
+            )),
         }
     }
 }

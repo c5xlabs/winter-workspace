@@ -487,8 +487,13 @@ fn settle_service(
         return Ok(());
     }
     for attempt in 1..=retries {
-        let terminated = terminate(table, call.host, pane.server, &[pane.pid])
-            .map_err(|failure| format!("could not stop it for a retry: {failure}"))?;
+        let terminated =
+            terminate(table, call.host, pane.server, &[pane.pid]).map_err(|failure| {
+                format!(
+                    "could not stop it for a retry: {}",
+                    failure.with_steps(name.as_str())
+                )
+            })?;
         for warning in terminated.warnings() {
             diagnostics::notice(call.diagnostics.err, &warning);
         }

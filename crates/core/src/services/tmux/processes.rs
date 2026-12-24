@@ -166,6 +166,10 @@ impl ProcessTable for OsProcessTable<'_> {
         else {
             return Ok(None);
         };
+        if read.foreign {
+            // Another user's process is read without its start.
+            return Ok(None);
+        }
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |since| since.as_secs());
@@ -258,6 +262,18 @@ impl TerminationFailure {
     /// Whether the failure came before any signal, so that nothing was stopped and the session can stay.
     pub fn signalled_nothing(&self) -> bool {
         !matches!(self, Self::Inspection(_))
+    }
+
+    /// The failure and, when nothing was signalled, how to stop the processes of `session` by hand.
+    pub(super) fn with_steps(&self, session: &str) -> String {
+        if self.signalled_nothing() {
+            format!(
+                "{self}; the session {session} was left as it is: stop the panes' processes by hand, then \
+                 `tmux -L winter kill-session -t '={session}:'`"
+            )
+        } else {
+            self.to_string()
+        }
     }
 }
 

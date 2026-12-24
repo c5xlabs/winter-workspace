@@ -81,6 +81,11 @@ fn errno() -> i32 {
     std::io::Error::last_os_error().raw_os_error().unwrap_or(0)
 }
 
+fn clear_errno() {
+    // SAFETY: `__error` answers the calling thread's errno, which is always writable.
+    unsafe { *libc::__error() = 0 };
+}
+
 /// The libproc interfaces of this system.
 pub struct Libproc;
 
@@ -91,14 +96,16 @@ impl VersionedProcesses for Libproc {
                 call: "proc_signal_with_audittoken",
             });
         }
-        // This process is always readable, so its reading proves the structure's size.
-        match identity(std::process::id())? {
-            Some(_) => Ok(()),
-            None => Err(NativeError::Call {
+        // This process is always readable, so its reading proves the structure's size, and listing its children
+        // proves the listing answers.
+        let me = std::process::id();
+        if identity(me)?.is_none() {
+            return Err(NativeError::Call {
                 call: "proc_pidinfo",
                 code: libc::ESRCH,
-            }),
+            });
         }
+        child_pids(me).map(|_| ())
     }
 
     fn identity(&self, pid: u32) -> Result<Option<ProcessIdentity>, NativeError> {
@@ -161,6 +168,8 @@ pub fn identity(pid: u32) -> Result<Option<ProcessIdentity>, NativeError> {
         return match errno() {
             // A process that is gone, or a zombie libproc no longer describes.
             libc::ESRCH | 0 => Ok(None),
+            // The kernel describes another user's process only in short.
+            libc::EPERM => foreign(pid),
             code => Err(NativeError::Call {
                 call: "proc_pidinfo",
                 code,
@@ -183,6 +192,50 @@ pub fn identity(pid: u32) -> Result<Option<ProcessIdentity>, NativeError> {
         start: info.pbsd.pbi_start_tvsec,
         unique_id: info.p_uniqidentifier.p_uniqueid,
         pid_version: info.p_uniqidentifier.p_idversion as u32,
+        foreign: false,
+    }))
+}
+
+/// The short reading of another user's `pid`, or `None` when it is gone.
+fn foreign(pid: u32) -> Result<Option<ProcessIdentity>, NativeError> {
+    let mut info = MaybeUninit::<libc::proc_bsdshortinfo>::zeroed();
+    let expected = size_of::<libc::proc_bsdshortinfo>();
+    // SAFETY: the buffer is writable for `expected` bytes, and the kernel writes at most that many.
+    let got = unsafe {
+        libc::proc_pidinfo(
+            pid as libc::c_int,
+            libc::PROC_PIDT_SHORTBSDINFO,
+            0,
+            info.as_mut_ptr().cast(),
+            expected as libc::c_int,
+        )
+    };
+    if got <= 0 {
+        return match errno() {
+            libc::ESRCH | 0 => Ok(None),
+            code => Err(NativeError::Call {
+                call: "proc_pidinfo",
+                code,
+            }),
+        };
+    }
+    if got as usize != expected {
+        return Err(NativeError::Size {
+            call: "proc_pidinfo",
+            got: got as usize,
+            expected,
+        });
+    }
+    // SAFETY: the kernel filled all `expected` bytes, and any bit pattern is valid for these integer fields.
+    let info = unsafe { info.assume_init() };
+    Ok(Some(ProcessIdentity {
+        pid: info.pbsi_pid,
+        ppid: info.pbsi_ppid,
+        uid: info.pbsi_uid,
+        start: 0,
+        unique_id: 0,
+        pid_version: 0,
+        foreign: true,
     }))
 }
 
@@ -192,11 +245,13 @@ pub fn child_pids(pid: u32) -> Result<Vec<u32>, NativeError> {
     loop {
         let mut pids = vec![0 as libc::pid_t; capacity];
         let bytes = (capacity * size_of::<libc::pid_t>()) as libc::c_int;
+        clear_errno();
         // SAFETY: the buffer is writable for `bytes` bytes.
         let got = unsafe {
             libc::proc_listchildpids(pid as libc::pid_t, pids.as_mut_ptr().cast(), bytes)
         };
-        if got < 0 {
+        // libproc answers a failed listing with 0 and errno set, which no listing of no children sets.
+        if got < 0 || (got == 0 && errno() != 0) {
             return Err(NativeError::Call {
                 call: "proc_listchildpids",
                 code: errno(),
