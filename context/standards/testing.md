@@ -193,11 +193,11 @@ in-memory host.
 
 `crates/core/tests/service_tmux_real.rs` alone runs a real tmux, found at `/usr/bin/tmux` or `/bin/tmux`, and is
 skipped, saying so, when there is none. Its stand-in `tmux` in the tree runs that tmux on a socket in the tree with a
-configuration of the tree, whose pane shell is a script of the tree that sleeps two seconds and then runs `/bin/sh`;
-the user's default server is never reached. The test kills its server on every way out, as the fixture drops. Its
-stand-in `pgrep` and `ps` report no pane child. `up` reads the links of `/proc/<pid>/fd`, read-only, for the real pane
-pids; no assertion depends on what it finds. A real deadline bounds the
-wait for the pane's file, which is fixture readiness, not the clock of the behaviour under test.
+configuration of the tree, whose pane shell is a script of the tree that sleeps two seconds and then runs `/bin/sh`; the
+user's default server is never reached. The test kills its server on every way out, as the fixture drops. Its stand-in
+`pgrep` and `ps` report no pane child. `up` reads the links of `/proc/<pid>/fd`, read-only, for the real pane pids; no
+assertion depends on what it finds. A real deadline bounds the wait for the pane's file, which is fixture readiness, not
+the clock of the behaviour under test.
 
 ## What a test never does
 
