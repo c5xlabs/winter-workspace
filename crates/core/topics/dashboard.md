@@ -115,6 +115,11 @@ It refuses Docker lifecycle actions on scope-specific clients and existing conta
 running tmux workloads. Those name-based operations cannot guarantee they will reach the displayed instance. The
 service commands remain available for explicit provider operations from the shell.
 
+`U` starts every service of the selected service's environment, as `%program% service up <env>` does. It never acts on
+the workspace's own services or on a second environment. It is refused when the state or the owner of any service of the
+environment cannot be verified, when a Docker client is selected for the environment alone, and when the services differ
+from those shown by the time it would act.
+
 Only one repository operation, reconciliation, or service lifecycle action can run at a time. A second request is
 refused. Switching tabs does not release the running operation.
 
@@ -436,6 +441,7 @@ The footer shows a label when the screen exposes that action as a native binding
 | `copy.repository_address` | Workspace, Environment, Repository | `yr` | none |
 | `copy.service_address` | Services | `yu` | none |
 | `copy.log` | Services | `yl` | none |
+| `services.start_all` | Services | `U` | none |
 
 `agent_matrix.setup` runs `%program% setup`, which can change the workspace.
 Keybindings whose ids start with `plugin.` bind plugin actions; see [Plugin action keys](#plugin-action-keys).
