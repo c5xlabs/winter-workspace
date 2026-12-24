@@ -166,11 +166,7 @@ fn unsupported(name: &SessionName, failure: &TerminationFailure) -> ProviderFail
     ProviderFailure {
         kind: crate::services::provider::ProviderFailureKind::Other,
         exit: 1,
-        message: format!(
-            "{failure}; the session {0} was left as it is: stop the panes' processes by hand, then \
-             `tmux -L winter kill-session -t '={0}:'`",
-            name.as_str()
-        ),
+        message: failure.with_steps(name.as_str()),
     }
 }
 

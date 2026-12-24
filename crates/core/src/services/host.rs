@@ -123,6 +123,9 @@ pub struct ProcessIdentity {
     pub start: u64,
     pub unique_id: u64,
     pub pid_version: u32,
+    /// The process belongs to another user, so only its pid, parent, and user could be read: its start, unique
+    /// id, and version are zero, and it is never signalled.
+    pub foreign: bool,
 }
 
 /// What a signal addressed to one pid version did.
