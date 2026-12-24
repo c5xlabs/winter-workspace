@@ -4,6 +4,8 @@
 mod action_session_tests;
 #[path = "agent_session_extra_tests.rs"]
 mod agent_session_extra_tests;
+#[path = "navigation_session_tests.rs"]
+mod navigation_session_tests;
 #[path = "observation_session_tests.rs"]
 mod observation_session_tests;
 

@@ -5,6 +5,7 @@ pub(super) mod badges;
 mod collect;
 mod detail;
 mod inventory;
+mod jumps;
 mod logs;
 mod metrics;
 mod table;
@@ -18,6 +19,8 @@ use ratatui_core::terminal::Frame;
 use ratatui_core::text::{Line, Span};
 use ratatui_widgets::paragraph::{Paragraph, Wrap};
 
+use super::plugin_manifest::Scope;
+use super::selection::FocusIdentity;
 use super::work::{Done, Outcome, Work, WorkKind};
 use super::{
     ActionId, Key, KeyCode, Modifiers, PALETTE, Screen, ScreenKind, Session, Transition,
@@ -487,12 +490,40 @@ impl Screen for Services {
         Transition::Stay
     }
 
-    fn on_action(&mut self, _: ActionId, _: &mut Session<'_>, _: &mut Work<'_, '_>) -> Transition {
+    fn focus_identity(&self) -> FocusIdentity {
+        match self.selected() {
+            Some(row) if row.scope != WORKSPACE_SCOPE => FocusIdentity::Environment {
+                environment: row.scope.clone(),
+            },
+            _ => FocusIdentity::None,
+        }
+    }
+
+    /// No plugin action applies to a service.
+    fn focus_scopes(&self) -> Vec<Scope> {
+        Vec::new()
+    }
+
+    fn reveal_environment(&mut self, name: &str, work: &mut Work<'_, '_>) -> Result<(), String> {
+        self.reveal(name, work)
+    }
+
+    fn on_action(
+        &mut self,
+        action: ActionId,
+        session: &mut Session<'_>,
+        work: &mut Work<'_, '_>,
+    ) -> Transition {
+        if let Some((stop, step)) = action.jump()
+            && let Err(why) = self.jump(stop, step, work)
+        {
+            session.refuse(why);
+        }
         Transition::Stay
     }
 
-    fn handles(&self, _: ActionId) -> bool {
-        false
+    fn handles(&self, action: ActionId) -> bool {
+        action.jump().is_some()
     }
 
     fn takes(&self, key: Key) -> bool {

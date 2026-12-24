@@ -36,6 +36,19 @@ struct Bound {
     sequences: HashMap<Vec<Key>, ActionId>,
 }
 
+/// The keys one action is bound to on a screen.
+struct Resolved {
+    keys: Vec<Key>,
+    id: ActionId,
+    /// Whether it is a default that another binding on the same keys replaces.
+    gives_way: bool,
+}
+
+/// Whether one of the two sequences is the other or starts it, so that both cannot be told apart as typed.
+pub(super) fn overlap(a: &[Key], b: &[Key]) -> bool {
+    a.starts_with(b) || b.starts_with(a)
+}
+
 struct Held {
     screen: ScreenKind,
     keys: Vec<Key>,
@@ -81,11 +94,20 @@ impl Keymap {
 
     fn resolve(&self, screen: ScreenKind, keys: &[Key]) -> Option<ActionId> {
         let bound = self.bindings(screen)?;
-        if keys.len() == 1 {
+        let action = if keys.len() == 1 {
             bound.singles.get(&keys[0]).copied()
         } else {
             bound.sequences.get(keys).copied()
-        }
+        };
+        action.filter(|action| !self.yielded(screen, keys, *action))
+    }
+
+    /// Whether `action`, bound to `keys`, gives way to a plugin binding of the focused area.
+    fn yielded(&self, screen: ScreenKind, keys: &[Key], action: ActionId) -> bool {
+        let area = self.plugin_area(screen);
+        !area.is_empty()
+            && actions::yields(action)
+            && area.iter().any(|(bound, _)| overlap(bound, keys))
     }
 
     #[cfg(test)]
@@ -109,22 +131,23 @@ impl Keymap {
             ScreenKind::Workspace,
             ScreenKind::Worktree,
             ScreenKind::Standalone,
+            ScreenKind::Services,
             ScreenKind::Agents,
         ] {
             let mut messages = Vec::new();
             let mut resolved = Vec::new();
-            // Keep screen-local natives first if a shared jump binding collides.
+            // Keep screen-local natives first if a shared binding collides.
             let local = ACTIONS.iter().filter(|action| action.screen == screen);
-            let jumps = ACTIONS.iter().filter(|action| {
-                matches!(screen, ScreenKind::Worktree | ScreenKind::Agents)
-                    && action.id.focus_key().is_some()
-            });
-            for action in local.chain(jumps) {
+            let shared = ACTIONS
+                .iter()
+                .filter(|action| action.also.contains(&screen));
+            for action in local.chain(shared) {
                 let default = || {
                     spec::parse(action.default, &leader)
                         .expect("registry defaults parse")
                         .keys
                 };
+                let mut configured = false;
                 let keys = match keybindings
                     .bindings
                     .iter()
@@ -135,7 +158,10 @@ impl Keymap {
                     Some((_, value)) => {
                         let text = spec::spec_text(value);
                         match spec::parse(&text, &leader) {
-                            Ok(parsed) => parsed.keys,
+                            Ok(parsed) => {
+                                configured = true;
+                                parsed.keys
+                            }
                             Err(reason) if action.default.is_empty() => {
                                 messages.push(format!("keybindings: action {}: invalid key spec {} ({reason}); left unbound", repr(action.id.0), repr(&text)));
                                 continue;
@@ -147,12 +173,31 @@ impl Keymap {
                         }
                     }
                 };
-                resolved.push((keys, action.id));
+                resolved.push(Resolved {
+                    keys,
+                    id: action.id,
+                    gives_way: action.yields && !configured,
+                });
             }
-            let tokens: HashSet<Key> = resolved
+            let claimed: Vec<Vec<Key>> = resolved
                 .iter()
-                .filter(|(keys, _)| keys.len() > 1)
-                .flat_map(|(keys, _)| keys.iter().copied())
+                .filter(|binding| !binding.gives_way)
+                .map(|binding| binding.keys.clone())
+                .collect();
+            resolved.retain(|binding| {
+                !binding.gives_way || !claimed.iter().any(|keys| overlap(keys, &binding.keys))
+            });
+            // A default that gives way starts with a key nothing else is bound to, so it changes how no single key
+            // is dispatched.
+            let tokens: HashSet<Key> = claimed
+                .iter()
+                .filter(|keys| keys.len() > 1)
+                .flatten()
+                .copied()
+                .collect();
+            let resolved: Vec<(Vec<Key>, ActionId)> = resolved
+                .into_iter()
+                .map(|binding| (binding.keys, binding.id))
                 .collect();
             for (index, (keys, _)) in resolved.iter().enumerate() {
                 if resolved[..index].iter().any(|(earlier, _)| earlier == keys) {
@@ -302,10 +347,11 @@ impl KeyDispatch for Keymap {
             .any(|(seq, _)| seq.len() > candidate.len() && seq.starts_with(&candidate));
         if let Some(bound) = self.bindings(screen) {
             let longer = plugin_longer
-                || bound
-                    .sequences
-                    .keys()
-                    .any(|seq| seq.len() > candidate.len() && seq.starts_with(&candidate));
+                || bound.sequences.iter().any(|(seq, action)| {
+                    seq.len() > candidate.len()
+                        && seq.starts_with(&candidate)
+                        && !self.yielded(screen, seq, *action)
+                });
             if longer {
                 self.held = Some(Held {
                     screen,
@@ -314,8 +360,9 @@ impl KeyDispatch for Keymap {
                 });
                 return Vec::new();
             }
-            if let Some(action) = bound.sequences.get(&candidate) {
-                let action = *action;
+            if candidate.len() > 1
+                && let Some(action) = self.resolve(screen, &candidate)
+            {
                 self.held = None;
                 return vec![Fed::Action(action)];
             }
@@ -424,7 +471,7 @@ impl KeyDispatch for Keymap {
         };
         ACTIONS
             .iter()
-            .filter(|action| action.screen == screen)
+            .filter(|action| action.applies(screen))
             .filter_map(|action| {
                 let label = action.footer?;
                 let (key, _) = bound.natives.iter().find(|(_, id)| *id == action.id)?;
@@ -447,6 +494,7 @@ impl KeyDispatch for Keymap {
             .iter()
             .find(|(candidate, _)| *candidate == key)
             .map(|(_, id)| *id)
+            .filter(|id| !self.yielded(screen, &[key], *id))
     }
 }
 
@@ -799,12 +847,11 @@ mod tests {
                 continue;
             }
             let parsed = keys(action.default);
-            assert_eq!(parsed.len(), 1);
-            assert!(
-                bound(&map, action.screen)
-                    .natives
-                    .contains(&(parsed[0], action.id))
-            );
+            let bound = bound(&map, action.screen);
+            assert!(match parsed.as_slice() {
+                [key] => bound.natives.contains(&(*key, action.id)),
+                keys => bound.sequences.get(keys) == Some(&action.id),
+            });
         }
         assert!(map.reports.iter().all(|(_, messages)| messages.is_empty()));
         assert!(
@@ -812,7 +859,44 @@ mod tests {
                 .iter()
                 .any(|(screen, _)| *screen == ScreenKind::History)
         );
-        assert_eq!(ACTIONS.len(), 24);
+        assert!(map.bound.iter().all(|(_, bound)| bound.singles.is_empty()));
+    }
+
+    #[test]
+    fn a_default_sequence_delays_no_single_key_and_gives_way_to_a_configured_binding() {
+        let screen = ScreenKind::Workspace;
+        let mut map = Keymap::build(&config(&[])).unwrap();
+        for single in ["r", "e", "c", "s", "l"] {
+            assert!(matches!(
+                map.feed(screen, keys(single)[0], Duration::ZERO)[..],
+                [Fed::Key { .. }]
+            ));
+            assert_eq!(map.deadline(), None);
+        }
+        let g = keys("g")[0];
+        assert!(map.feed(screen, g, Duration::ZERO).is_empty());
+        assert_eq!(
+            map.feed(screen, keys("s")[0], Duration::ZERO),
+            [Fed::Action(ActionId("jump.services"))]
+        );
+
+        let mut map = Keymap::build(&config(&[("workspace.refresh", "g")])).unwrap();
+        assert!(map.reports.iter().all(|(_, messages)| messages.is_empty()));
+        assert_eq!(
+            map.feed(screen, g, Duration::ZERO),
+            [Fed::Key {
+                key: g,
+                native: Some(ActionId("workspace.refresh"))
+            }]
+        );
+        // The other screens keep the default.
+        assert!(map.feed(ScreenKind::Services, g, Duration::ZERO).is_empty());
+
+        let moved = Keymap::build(&config(&[("jump.services", "S")])).unwrap();
+        assert_eq!(
+            moved.native(ScreenKind::Worktree, keys("S")[0]),
+            Some(ActionId("jump.services"))
+        );
     }
 
     #[test]

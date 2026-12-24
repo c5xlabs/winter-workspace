@@ -104,6 +104,13 @@ impl Section {
         rows.get(item.index)
     }
 
+    /// Puts the cursor on the item of the inventory row `index`; whether the section has it.
+    pub fn select(&mut self, index: usize) -> bool {
+        let at = self.items.iter().position(|item| item.index == index);
+        self.cursor = at.unwrap_or(self.cursor);
+        at.is_some()
+    }
+
     pub fn rebuild(&mut self, rows: &[Row]) {
         let previous = std::mem::take(&mut self.items);
         for (index, row) in rows.iter().enumerate() {

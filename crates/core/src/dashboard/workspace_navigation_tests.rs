@@ -571,3 +571,41 @@ fn enter_on_each_focus_opens_what_its_identity_names() {
         ));
     });
 }
+
+#[test]
+fn a_change_jump_visits_the_table_and_then_each_environment_whatever_the_layout() {
+    for layout in ["repos-as-rows", "repos-as-columns", "list"] {
+        let rig = Rig::new(layout);
+        rig.programs
+            .dirty
+            .lock()
+            .expect("dirty")
+            .extend(["/ws", "/ws/alpha/docs", "/ws/beta/api"].map(Into::into));
+        run(&rig, |run| {
+            run.open();
+            let names = |run: &Run<'_, '_>| match run.screen.focus_identity() {
+                crate::dashboard::selection::FocusIdentity::Worktree {
+                    environment,
+                    repository,
+                } => format!("{environment}/{repository}"),
+                other => format!("{other:?}"),
+            };
+            run.action("jump.change_next");
+            assert_eq!(names(run), "alpha/docs", "{layout}");
+            run.action("jump.change_next");
+            assert_eq!(names(run), "beta/api", "{layout}");
+            run.action("jump.change_next");
+            assert_eq!(names(run), "beta/api", "{layout}");
+            assert!(
+                run.session
+                    .notices
+                    .open(Duration::ZERO)
+                    .any(|notice| notice.text == "No next repository with changes")
+            );
+            run.action("jump.change_prev");
+            assert_eq!(names(run), "alpha/docs", "{layout}");
+            run.action("jump.change_prev");
+            assert!(names(run).contains("Table"), "{layout}: {}", names(run));
+        });
+    }
+}
