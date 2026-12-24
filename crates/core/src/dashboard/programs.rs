@@ -157,7 +157,7 @@ mod tests {
 
     #[test]
     fn dashboard_topic_limits_match_background() {
-        let topic = crate::topics::find("dashboard", "w").unwrap().text;
+        let topic = crate::topics::find("dashboard").unwrap().text;
         let table = topic
             .split_once("| Program | Deadline | Request | Reply or output |")
             .unwrap()

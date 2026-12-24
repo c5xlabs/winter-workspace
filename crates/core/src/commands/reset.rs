@@ -32,7 +32,7 @@ fn args(command: clap::Command) -> clap::Command {
         parameters(command),
         "tokens",
         &[
-            ("<TARGET>...", "Environment names or <env>/<repo> patterns"),
+            ("<TARGET>...", "Environment names or ENV/REPO patterns"),
             ("<REF>", "The ref to reset to, such as origin/{main}"),
         ],
     )
@@ -50,14 +50,16 @@ fn parameters(command: clap::Command) -> clap::Command {
         .about("Reset worktrees to a ref without changing upstream tracking")
         .override_usage(format!("{path} [OPTIONS] <TARGET>... <REF>"))
         .before_help("To also disconnect an entire environment, see 'help env reset'.")
-        .after_help(format!("Examples:\n  {path} beta 'origin/{{main}}' --hard --dry-run"))
+        .after_help(format!(
+            "Examples:\n  {path} beta 'origin/{{main}}' --hard --dry-run"
+        ))
         .arg(
             Arg::new("tokens")
                 .value_name("TARGET")
                 .required(true)
                 .num_args(1..)
                 .action(ArgAction::Append)
-                .help("Environment names or <env>/<repo> patterns, then a ref such as 'origin/{main}'"),
+                .help("Environment names or ENV/REPO patterns, then a ref such as 'origin/{main}'"),
         )
         .arg(flag("soft", "Move the pointer only"))
         .arg(flag(
@@ -68,6 +70,7 @@ fn parameters(command: clap::Command) -> clap::Command {
             "hard",
             "Move the pointer and reset the index and the tracked files",
         ))
+        .arg(confirm::yes())
         .arg(flag(
             "force",
             "Skip confirmation and the checks for tracked edits and unpushed commits",
@@ -142,6 +145,9 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
     let out = RefCell::new(&mut *cx.out);
     let stdin = &mut *cx.stdin;
     let mut ask = |targets: &[Selected]| {
+        if matches.get_flag("yes") {
+            return Ok(());
+        }
         let mut out = out.borrow_mut();
         output::Results::new(&mut **out).line(&announced(targets))?;
         confirm::confirm(&mut **out, &mut *stdin, "Continue?")

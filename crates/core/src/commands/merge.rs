@@ -58,7 +58,7 @@ fn args(command: clap::Command) -> clap::Command {
         &[
             (
                 "<TARGET>...",
-                "Environment names or <env>/<repo> patterns; none with --standalone",
+                "Environment names or ENV/REPO patterns; none with --standalone",
             ),
             ("<REF>", "The local ref to merge, such as origin/{main}"),
         ],
@@ -70,15 +70,21 @@ fn parameters(command: clap::Command) -> clap::Command {
     let command = command
         .about("Merge a local ref into selected repositories")
         .before_help("'{main}' in REF selects each repository's main branch.")
-        .override_usage(format!("{path} [OPTIONS] <TARGET>... <REF>\n       {path} --standalone [OPTIONS] <REF>"))
-        .after_help(format!("Examples:\n  {path} beta 'origin/{{main}}'\n  {path} --standalone main"))
+        .override_usage(format!(
+            "{path} [OPTIONS] <TARGET>... <REF>\n       {path} --standalone [OPTIONS] <REF>"
+        ))
+        .after_help(format!(
+            "Examples:\n  {path} beta 'origin/{{main}}'\n  {path} --standalone main"
+        ))
         .arg(
             Arg::new("tokens")
                 .value_name("TARGET")
                 .required(true)
                 .num_args(1..)
                 .action(ArgAction::Append)
-                .help("Environment names or <env>/<repo> patterns, then REF; only REF with --standalone"),
+                .help(
+                    "Environment names or ENV/REPO patterns, then REF; only REF with --standalone",
+                ),
         );
     FLAGS.iter().fold(command, |command, &(name, help)| {
         command.arg(

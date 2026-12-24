@@ -10,6 +10,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup toolchain install          # reads rust-toolchain.toml
       - run: cargo fetch --locked
+      - run: python3 scripts/check-cli.py --fetch
       - run: cargo dev gate full
       - run: cargo dev notes check
         if: ${{ !cancelled() }}

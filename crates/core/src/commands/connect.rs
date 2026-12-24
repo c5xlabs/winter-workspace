@@ -24,7 +24,7 @@ fn args(command: clap::Command) -> clap::Command {
         parameters(command),
         "tokens",
         &[
-            ("<TARGET>...", "Environment names or <env>/<repo> patterns"),
+            ("<TARGET>...", "Environment names or ENV/REPO patterns"),
             ("<FEATURE_BRANCH>", "The branch on origin to track"),
         ],
     )
@@ -42,7 +42,7 @@ fn parameters(command: clap::Command) -> clap::Command {
                 .required(true)
                 .num_args(1..)
                 .action(ArgAction::Append)
-                .help("Environment names or <env>/<repo> patterns, then the feature branch"),
+                .help("Environment names or ENV/REPO patterns, then the feature branch"),
         )
         .arg(
             Arg::new("json")

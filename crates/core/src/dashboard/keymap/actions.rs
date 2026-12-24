@@ -217,7 +217,7 @@ mod tests {
 
     #[test]
     fn the_dashboard_topic_tables_every_action_with_its_screen_default_and_label() {
-        let topic = crate::topics::find("dashboard", "w").unwrap().text;
+        let topic = crate::topics::find("dashboard").unwrap().text;
         let (_, section) = topic.split_once("\n## Keybindings\n").unwrap();
         let section = section
             .split_once("\n## ")

@@ -39,7 +39,9 @@ fn args(command: clap::Command) -> clap::Command {
         .before_help(
             "A first argument after '--' names an environment, even one named like a command.",
         )
-        .after_help(format!("Examples:\n  {path} -- clean"))
+        .after_help(format!(
+            "Examples:\n  {path} beta --dry-run\n  {path} -- clean"
+        ))
         .arg(
             Arg::new("patterns")
                 .value_name(PATTERNS)

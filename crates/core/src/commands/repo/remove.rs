@@ -26,13 +26,15 @@ struct Params<'m> {
 }
 
 fn args(command: clap::Command) -> clap::Command {
+    let path = arguments::invocation(&command);
     command
+        .after_help(format!("Examples:\n  {path} project/api"))
         .about("Remove a repository from the workspace configuration")
         .arg(
             Arg::new("target")
                 .value_name(TARGET)
                 .required(true)
-                .help("The repository, as <type>/<name>; the type is project or standalone"),
+                .help("The repository, as TYPE/NAME; the type is project or standalone"),
         )
         .arg(
             Arg::new("local")

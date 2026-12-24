@@ -15,7 +15,9 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
 };
 
 fn args(command: clap::Command) -> clap::Command {
+    let path = arguments::invocation(&command);
     command
+        .after_help(format!("Examples:\n  {path} tools docs"))
         .about("Pin unpinned standalone repositories to their current commits")
         .before_help(
             "Each ref is written to the file declaring the repository, and the lock updated, without\n\

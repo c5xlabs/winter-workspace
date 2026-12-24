@@ -37,7 +37,9 @@ struct Params {
 }
 
 fn args(command: clap::Command) -> clap::Command {
+    let path = arguments::invocation(&command);
     command
+        .after_help(format!("Examples:\n  {path} beta --dry-run"))
         .about("Tear down each feature environment the patterns select")
         .arg(
             Arg::new("patterns")
@@ -46,6 +48,7 @@ fn args(command: clap::Command) -> clap::Command {
                 .action(ArgAction::Append)
                 .help("Feature environment names or globs"),
         )
+        .arg(confirm::yes())
         .arg(
             Arg::new("force")
                 .long("force")
@@ -118,6 +121,9 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
     let out = RefCell::new(&mut *cx.out);
     let stdin = &mut *cx.stdin;
     let mut ask = |names: &[String]| {
+        if matches.get_flag("yes") {
+            return Ok(());
+        }
         let mut out = out.borrow_mut();
         let announced = format!(
             "This will destroy {} environment(s): {}",

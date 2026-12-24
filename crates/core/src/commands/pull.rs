@@ -34,16 +34,16 @@ fn args(command: clap::Command) -> clap::Command {
             .action(ArgAction::SetTrue)
             .help(help)
     };
+    let path = arguments::invocation(&command);
     command
+        .after_help(format!("Examples:\n  {path} beta/api"))
         .about("Fetch and integrate matched project worktrees")
         .arg(
             Arg::new("patterns")
                 .value_name("PATTERNS")
                 .num_args(1..)
                 .action(ArgAction::Append)
-                .help(
-                    "The worktrees to pull, as <env>/<repo> patterns; every one when none is given",
-                ),
+                .help("The worktrees to pull, as ENV/REPO patterns; every one when none is given"),
         )
         .arg(flag("standalone", "Pull the standalone repositories only"))
         .arg(flag(

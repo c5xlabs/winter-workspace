@@ -39,6 +39,7 @@ fn args(command: clap::Command) -> clap::Command {
 fn parameters(command: clap::Command) -> clap::Command {
     let path = arguments::invocation(&command);
     command
+        .after_help(format!("Examples:\n  {path} gamma beta 'origin/{{main}}' --dry-run"))
         .about("Rebase a stack of dependent branches")
         .override_usage(format!("{path} [OPTIONS] <ENV>... <BASE>"))
         .arg(

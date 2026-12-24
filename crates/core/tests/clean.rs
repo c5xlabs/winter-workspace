@@ -68,11 +68,12 @@ fn missing_confirmation_refuses_before_running_any_handler() {
     for args in [
         &["clean", "--json"][..],
         &["clean", "--", "--confirm-clean"],
+        &["clean", "--", "--yes"],
         &["clean", "--name=--confirm-clean"],
     ] {
         let ending = clean(&tree, args).wrote_nothing(2, "unconfirmed provision clean");
         let diagnostic = ending.diagnostic().expect("a diagnostic");
-        assert!(diagnostic.contains("--confirm-clean"), "{diagnostic}");
+        assert!(diagnostic.contains("--yes"), "{diagnostic}");
         assert_eq!(log(&tree), "");
         assert_eq!(snapshot(&tree.workspace_dir()), before);
     }

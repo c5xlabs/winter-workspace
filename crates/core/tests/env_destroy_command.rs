@@ -518,6 +518,18 @@ fn a_removed_provider_layout_warns_once_for_each_environment_and_both_are_destro
 }
 
 #[test]
+fn yes_skips_the_glob_question_but_only_force_removes_dirty_work() {
+    let tree = fixture();
+    let work = path(&tree, "alpha/api/untracked");
+    fs::write(&work, "work\n").expect("an untracked file");
+
+    destroy(&tree, &["a*", "--yes", "--json"], "").events(1, "dirty worktree");
+    assert!(work.is_file());
+    destroy(&tree, &["a*", "--force"], "").assert_success("forced removal");
+    assert!(!work.exists());
+}
+
+#[test]
 fn a_workspace_with_no_active_provider_stops_nothing_and_warns_of_nothing() {
     let tree = fixture();
 

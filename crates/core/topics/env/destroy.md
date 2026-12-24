@@ -29,6 +29,7 @@ input exits 1 with `aborted` and nothing done. One literal name never asks.
 
 ## Options
 
+- `--yes` skips the question but keeps all checks. Use it with `--json` to avoid a text prompt.
 - `--force` does not ask, tears down a worktree that has uncommitted work, or whose nested workspace holds uncommitted
   or unpushed work, gives git its own `--force`, and passes `--force` to the destroy of each nested environment. That
   work is lost.
@@ -44,7 +45,7 @@ input exits 1 with `aborted` and nothing done. One literal name never asks.
   workspace whose services would be stopped, those that bind a service provider (see
   [Nested workspaces](#nested-workspaces)). It runs nothing in a nested workspace beyond the status read.
 - `--json` prints one event per line as it happens. It does not skip the question: when the command asks, the question
-  is plain text ahead of the first event, so pair it with `--force` or `--dry-run`, or name one environment, to read
+  is plain text ahead of the first event, so pair it with `--yes`, `--force` or `--dry-run`, or name one environment, to read
   events alone.
 
 ## Nested workspaces

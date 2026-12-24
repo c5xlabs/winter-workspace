@@ -23,14 +23,16 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
 const EVERY_WORKTREE: &str = "*/*";
 
 fn args(command: clap::Command) -> clap::Command {
+    let path = arguments::invocation(&command);
     command
+        .after_help(format!("Examples:\n  {path} 'beta/*' --staged"))
         .about("Show changes across selected worktrees")
         .arg(
             Arg::new("patterns")
                 .value_name("PATTERNS")
                 .num_args(0..)
                 .action(ArgAction::Append)
-                .help("Patterns of the form <env>/<repo>; every worktree when none is given"),
+                .help("Patterns of the form ENV/REPO; every worktree when none is given"),
         )
         .arg(
             Arg::new("staged")
@@ -42,7 +44,7 @@ fn args(command: clap::Command) -> clap::Command {
             Arg::new("branch")
                 .long("branch")
                 .action(ArgAction::SetTrue)
-                .help("Diff the commits since HEAD left origin/<main>"),
+                .help("Diff the commits since HEAD left the remote main branch"),
         )
         .arg(
             Arg::new("no-headers")

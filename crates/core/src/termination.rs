@@ -182,7 +182,7 @@ pub enum UsageError {
 /// A rule of option combination that a command enforces after parsing.
 #[derive(Debug, thiserror::Error)]
 pub enum UsageRule {
-    #[error("provision clean needs --confirm-clean or --dry-run")]
+    #[error("provision clean needs --yes or --dry-run")]
     UnconfirmedCleanup,
 }
 
@@ -390,22 +390,55 @@ pub enum KeySpecError {
     Unlowerable { name: String, spec: String },
 }
 
+/// Rank local spellings by edit distance, counting a transposition as one edit. Only longer
+/// names admit two edits. Discard length mismatches before comparing unbounded user input.
+pub(crate) fn suggestion<'a>(input: &str, names: impl IntoIterator<Item = &'a str>) -> String {
+    let mut close = Vec::new();
+    for name in names {
+        let limit = if name.trim_start_matches('-').len() >= 6 {
+            2
+        } else {
+            1
+        };
+        if input.len().abs_diff(name.len()) > limit * 4 || input.is_empty() || input == name {
+            continue;
+        }
+        let distance = strsim::osa_distance(input, name);
+        if distance <= limit {
+            close.push((distance, name));
+        }
+    }
+    close.sort_unstable();
+    close.dedup();
+    let names = close
+        .iter()
+        .take(3)
+        .map(|(_, name)| format!("'{name}'"))
+        .collect::<Vec<_>>();
+    if names.is_empty() {
+        String::new()
+    } else {
+        format!("\ntip: did you mean {}?", names.join(" or "))
+    }
+}
+
 /// What the argument parser refused.
 #[derive(Debug, thiserror::Error)]
 pub enum ParseFault {
-    #[error("unknown command '{name}'")]
-    UnknownCommand { name: String },
+    #[error("unknown command '{}'{tip}", .name.escape_debug())]
+    UnknownCommand { name: String, tip: String },
     /// A word after `help` that names a guide rather than a command; `command` prints the guide.
     #[error("unknown command '{name}'; '{command}' prints the guide of that name")]
     GuideTopic { name: String, command: String },
-    #[error("unknown option '{name}'")]
-    UnknownOption { name: String },
+    #[error("unknown option '{}'{tip}", .name.escape_debug())]
+    UnknownOption { name: String, tip: String },
     #[error("missing argument {metavar}")]
     MissingArgument { metavar: String },
     #[error("option '{option}' requires a value")]
     MissingOptionValue { option: String },
-    #[error("invalid value '{value}' for {param}: expected {expected}")]
+    #[error("invalid value '{}' for {param}: expected {expected}{tip}", .value.escape_debug())]
     InvalidValue {
+        tip: String,
         param: String,
         value: String,
         expected: String,
@@ -1926,8 +1959,21 @@ mod tests {
         }
     }
 
+    #[test]
+    fn suggestions_rank_and_limit_distinct_close_names() {
+        assert_eq!(
+            suggestion(
+                "test",
+                ["tents", "text", "rest", "best", "best", "nest", "unrelated"]
+            ),
+            "\ntip: did you mean 'best' or 'nest' or 'rest'?"
+        );
+        assert!(suggestion("unrelated", ["status", "service"]).is_empty());
+    }
+
     fn usage() -> UsageError {
         usage_with(ParseFault::UnknownOption {
+            tip: String::new(),
             name: "--nope".to_owned(),
         })
     }
@@ -1937,12 +1983,14 @@ mod tests {
         vec![
             (
                 ParseFault::UnknownCommand {
+                    tip: String::new(),
                     name: "nope".to_owned(),
                 },
                 "nope",
             ),
             (
                 ParseFault::UnknownOption {
+                    tip: String::new(),
                     name: "--nope".to_owned(),
                 },
                 "--nope",
@@ -1961,6 +2009,7 @@ mod tests {
             ),
             (
                 ParseFault::InvalidValue {
+                    tip: String::new(),
                     param: "--tail".to_owned(),
                     value: "many".to_owned(),
                     expected: "a number".to_owned(),
@@ -3509,7 +3558,7 @@ mod tests {
         assert_eq!(ending.exit_code(), 1);
         assert_eq!(
             ending.diagnostic().as_deref(),
-            Some("error: `env clean --json` needs `--force` or `--dry-run`")
+            Some("error: `env clean --json` needs `--yes`, `--force` or `--dry-run`")
         );
     }
 
@@ -3596,7 +3645,7 @@ mod tests {
         );
         assert_eq!(
             BootstrapError::JsonNeedsForce.to_string(),
-            "`prune --json` needs `--force` or `--dry-run`"
+            "`prune --json` needs `--yes`, `--force` or `--dry-run`"
         );
     }
 
@@ -3926,7 +3975,7 @@ mod tests {
         assert_eq!(
             error.to_string(),
             format!(
-                "{ERROR_MARKER}provision clean needs --confirm-clean or --dry-run\n\
+                "{ERROR_MARKER}provision clean needs --yes or --dry-run\n\
                      Usage: winter-workspace provision clean <PATTERNS>...\n\
                      For help, run 'winter-workspace provision clean --help'."
             )

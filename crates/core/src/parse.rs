@@ -217,13 +217,13 @@ impl Parser {
                 });
             }
             Some(Refused::HelpTarget { name, topic }) => {
-                let found = topic.filter(|id| topics::find(id, self.invoked).is_ok());
+                let found = topic.filter(|id| topics::find(id).is_some());
                 return match found {
                     Some(topic) => {
                         let command = format!("{} context {topic}", self.invoked);
                         self.ended_at(resolved, |_, _| ParseFault::GuideTopic { name, command })
                     }
-                    None => self.ended_at(resolved, |_, _| ParseFault::UnknownCommand { name }),
+                    None => self.ended_at(resolved, |node, _| unknown_command(node, name)),
                 };
             }
             None => {}
@@ -446,7 +446,17 @@ fn root(identity: &Identity) -> clap::Command {
                 .help("Print version"),
         ),
     )
-    .subcommand(clap::Command::new(help::NAME).about(help::ABOUT).hide(true))
+    .subcommand(with_help(
+        clap::Command::new(help::NAME)
+            .about(help::ABOUT)
+            .after_help(format!("Examples:\n  {} help help", identity.invoked))
+            .arg(
+                Arg::new("COMMAND")
+                    .num_args(1..)
+                    .help("Command path to describe"),
+            )
+            .hide(true),
+    ))
 }
 
 /// Gives a node the root's own options. They belong to the root alone, so they are read only before the first
@@ -472,7 +482,7 @@ fn root_options(node: clap::Command) -> clap::Command {
 const LAST_ORDER: usize = 10_000;
 
 /// The options every command shares, by long name, in the order they follow a command's own options.
-const COMMON_OPTIONS: &[&str] = &["dry-run", "yes", "json"];
+const COMMON_OPTIONS: &[&str] = &["since", "until", "force", "dry-run", "yes", "json"];
 
 /// Gives a node its help flags and the shared help layout. The root's `help` command is handled by the
 /// command-path walk.
@@ -541,7 +551,7 @@ fn guided(node: clap::Command, entry: &Entry, program: &str) -> clap::Command {
         _ => entry.path.to_vec(),
     };
     let topic = canonical.join("/");
-    if topics::find(&topic, crate::naming::EXECUTABLE).is_err() {
+    if topics::find(&topic).is_none() {
         return node;
     }
     let pointer = help::guide_pointer(program, &topic);
@@ -696,7 +706,12 @@ fn resolved<'a>(root: &clap::Command, args: &'a [OsString]) -> Resolved<'a> {
         };
         if path.is_empty() {
             before = args.get(..next - 1).unwrap_or_default();
-            if below.get_name() == help::NAME {
+            // Let the help node parse its own options, including misspellings.
+            if below.get_name() == help::NAME
+                && !args
+                    .get(next)
+                    .is_some_and(|word| word.to_string_lossy().starts_with('-'))
+            {
                 return help_target(root, before, args.get(next..).unwrap_or_default());
             }
         }
@@ -724,10 +739,11 @@ fn help_target<'a>(
     let mut rest = args;
     let mut refused = None;
     while let Some((word, tail)) = rest.split_first() {
-        match node
-            .find_subcommand(word)
-            .filter(|below| !path.is_empty() || below.get_name() != help::NAME)
-        {
+        if !path.is_empty() && tail.is_empty() && (word == "-h" || word == "--help") {
+            rest = tail;
+            break;
+        }
+        match node.find_subcommand(word) {
             Some(below) => {
                 path.push(below.get_name().to_owned());
                 node = below;
@@ -886,6 +902,16 @@ fn is_value_of(option: &Arg, token: &str) -> bool {
     option.is_allow_hyphen_values_set() || !token.starts_with('-') || token == "-"
 }
 
+fn unknown_command(node: &clap::Command, name: String) -> ParseFault {
+    let names = node
+        .get_subcommands()
+        // Root help lists its own command separately from the generated command groups.
+        .filter(|cmd| !cmd.is_hide_set() || cmd.get_name() == help::NAME)
+        .map(clap::Command::get_name);
+    let tip = crate::termination::suggestion(&name, names);
+    ParseFault::UnknownCommand { name, tip }
+}
+
 /// Classes what the parser refused.
 ///
 /// `surplus` is `Some` when the fault happened in a command's own arguments, where a stray word is an argument
@@ -900,9 +926,7 @@ fn fault(error: &clap::Error, node: &clap::Command, surplus: Option<Vec<String>>
         _ => String::new(),
     };
     match error.kind() {
-        ErrorKind::InvalidSubcommand => ParseFault::UnknownCommand {
-            name: text(ContextKind::InvalidSubcommand),
-        },
+        ErrorKind::InvalidSubcommand => unknown_command(node, text(ContextKind::InvalidSubcommand)),
         ErrorKind::UnknownArgument => {
             let name = text(ContextKind::InvalidArg);
             let spelled_as_option = name.starts_with('-');
@@ -914,9 +938,19 @@ fn fault(error: &clap::Error, node: &clap::Command, surplus: Option<Vec<String>>
                 {
                     ParseFault::UnexpectedArgument { values }
                 }
-                _ if spelled_as_option => ParseFault::UnknownOption { name },
+                _ if spelled_as_option => {
+                    let options = node
+                        .get_arguments()
+                        .filter(|arg| !arg.is_hide_set())
+                        .filter_map(clap::Arg::get_long)
+                        .map(|long| format!("--{long}"))
+                        .collect::<Vec<_>>();
+                    let tip =
+                        crate::termination::suggestion(&name, options.iter().map(String::as_str));
+                    ParseFault::UnknownOption { name, tip }
+                }
                 Some(_) => ParseFault::UnexpectedArgument { values: vec![name] },
-                None => ParseFault::UnknownCommand { name },
+                None => unknown_command(node, name),
             }
         }
         ErrorKind::MissingRequiredArgument => ParseFault::MissingArgument {
@@ -929,8 +963,10 @@ fn fault(error: &clap::Error, node: &clap::Command, surplus: Option<Vec<String>>
             if value.is_empty() && error.kind() == ErrorKind::InvalidValue {
                 return ParseFault::MissingOptionValue { option: param };
             }
+            let mut tip = String::new();
             let expected = match error.get(ContextKind::ValidValue) {
                 Some(ContextValue::Strings(valid)) if !valid.is_empty() => {
+                    tip = crate::termination::suggestion(&value, valid.iter().map(String::as_str));
                     format!("one of {}", valid.join(", "))
                 }
                 _ => error
@@ -938,6 +974,7 @@ fn fault(error: &clap::Error, node: &clap::Command, surplus: Option<Vec<String>>
                     .map_or_else(|| "a valid value".to_owned(), ToString::to_string),
             };
             ParseFault::InvalidValue {
+                tip,
                 param,
                 value,
                 expected,
@@ -1362,7 +1399,7 @@ mod tests {
 
             assert_eq!(command_path, ["env", "index"], "{args:?}");
             assert!(
-                matches!(&fault, ParseFault::UnknownOption { name } if name == "--bogus"),
+                matches!(&fault, ParseFault::UnknownOption { name, .. } if name == "--bogus"),
                 "{args:?}: {fault:?}"
             );
         }
@@ -1451,7 +1488,7 @@ mod tests {
 
         assert!(command_path.is_empty());
         assert!(
-            matches!(&fault, ParseFault::UnknownCommand { name } if name == "env"),
+            matches!(&fault, ParseFault::UnknownCommand { name, .. } if name == "env"),
             "{fault:?}"
         );
 
@@ -1540,7 +1577,7 @@ mod tests {
 
         assert_eq!(command_path, ["service"]);
         assert!(
-            matches!(&fault, ParseFault::UnknownCommand { name } if name == "nope"),
+            matches!(&fault, ParseFault::UnknownCommand { name, .. } if name == "nope"),
             "{fault:?}"
         );
     }
@@ -1549,7 +1586,7 @@ mod tests {
     fn commands_and_long_options_are_not_matched_by_prefix() {
         let (_, fault) = fault_of(parsed(ENTRIES, &["serv", "up", "alpha"]));
         assert!(
-            matches!(&fault, ParseFault::UnknownCommand { name } if name == "serv"),
+            matches!(&fault, ParseFault::UnknownCommand { name, .. } if name == "serv"),
             "{fault:?}"
         );
 
@@ -1557,7 +1594,7 @@ mod tests {
             fault_of(parsed(ENTRIES, &["service", "up", "alpha", "--tai", "3"]));
         assert_eq!(command_path, ["service", "up"]);
         assert!(
-            matches!(&fault, ParseFault::UnknownOption { name } if name == "--tai"),
+            matches!(&fault, ParseFault::UnknownOption { name, .. } if name == "--tai"),
             "{fault:?}"
         );
     }
@@ -1577,6 +1614,57 @@ mod tests {
             assert_eq!(help_of(ENTRIES, &short), expected, "{short:?}");
             assert_eq!(help_of(ENTRIES, &named), expected, "{named:?}");
             assert_eq!(path_of(&parsed(ENTRIES, &named).stage), path);
+        }
+    }
+
+    #[test]
+    fn help_examples_dispatch_to_the_advertised_command() {
+        for entry in REGISTRY {
+            let mut request = entry.path.to_vec();
+            request.push("--help");
+            let help = help_of(REGISTRY, &request);
+            let Some((_, section)) = help.split_once("\nExamples:\n") else {
+                let arguments = help.split_once("\nArguments:\n").map_or("", |(_, rest)| {
+                    rest.split("\n\n").next().unwrap_or_default()
+                });
+                assert!(!arguments.contains("..."), "{help}");
+                assert!(
+                    arguments
+                        .lines()
+                        .filter(|line| line.starts_with("  <"))
+                        .count()
+                        < 2,
+                    "{help}"
+                );
+                assert!(!help.contains("--dry-run"), "{help}");
+                continue;
+            };
+            let examples: Vec<_> = section
+                .lines()
+                .take_while(|line| !line.is_empty())
+                .collect();
+            assert!((1..=3).contains(&examples.len()), "{help}");
+            if help.contains("--dry-run") {
+                assert!(examples[0].contains("--dry-run"), "{help}");
+            }
+            for line in examples {
+                // Examples quote individual globs and ref templates to prevent shell expansion.
+                let mut words = line.split_whitespace();
+                assert_eq!(words.next(), Some(IDENTITY.invoked), "{line}");
+                let args: Vec<_> = words
+                    .map(|word| {
+                        word.strip_prefix('\'')
+                            .map(|quoted| quoted.strip_suffix('\'').expect("closing quote"))
+                            .unwrap_or(word)
+                    })
+                    .collect();
+                let result = parsed(REGISTRY, &args);
+                assert_eq!(path_of(&result.stage), entry.path, "{line}");
+                assert!(
+                    matches!(result.outcome, Outcome::Dispatch { .. }),
+                    "{line}: {result:?}"
+                );
+            }
         }
     }
 
@@ -1631,7 +1719,7 @@ mod tests {
             assert_eq!(command_path, path, "{args:?}");
             assert_eq!(usage.help_command, hint, "{args:?}");
             assert!(
-                matches!(&fault, ParseFault::UnknownCommand { name } if name == "nope"),
+                matches!(&fault, ParseFault::UnknownCommand { name, .. } if name == "nope"),
                 "{fault:?}"
             );
         }
@@ -1751,6 +1839,18 @@ mod tests {
                     if param.contains("--tail") && value == "many"
             ),
             "{fault:?}"
+        );
+    }
+
+    #[test]
+    fn a_mistyped_choice_suggests_only_a_close_value() {
+        let (_, fault) = fault_of(parsed(
+            ENTRIES,
+            &["service", "up", "alpha", "--mode", "detcahed"],
+        ));
+        assert_eq!(
+            fault.to_string().lines().nth(1),
+            Some("tip: did you mean 'detached'?")
         );
     }
 
@@ -1982,7 +2082,7 @@ mod tests {
         let (command_path, fault) = fault_of(parsed(REGISTRY, &["env", "index", "--bogus"]));
         assert_eq!(command_path, ["env", "index"]);
         assert!(
-            matches!(&fault, ParseFault::UnknownOption { name } if name == "--bogus"),
+            matches!(&fault, ParseFault::UnknownOption { name, .. } if name == "--bogus"),
             "{fault:?}"
         );
     }
@@ -2035,7 +2135,7 @@ mod tests {
             assert!(command_path.is_empty(), "{args:?}");
             assert_eq!(usage.help_command, "winter-workspace --help", "{args:?}");
             assert!(
-                matches!(&fault, ParseFault::UnknownOption { name } if name == "--service-orchestrator"),
+                matches!(&fault, ParseFault::UnknownOption { name, .. } if name == "--service-orchestrator"),
                 "{args:?}: {fault:?}"
             );
         }
@@ -2281,7 +2381,7 @@ mod tests {
 
             assert_eq!(command_path, path, "{args:?}");
             assert!(
-                matches!(&fault, ParseFault::UnknownOption { name: named } if named == name),
+                matches!(&fault, ParseFault::UnknownOption { name: named, .. } if named == name),
                 "{args:?}: {fault:?}"
             );
         }
@@ -2397,13 +2497,13 @@ mod tests {
             &["--source-override", "env", "index", "NAME"],
         ));
         assert!(
-            matches!(&fault, ParseFault::UnknownCommand { name } if name == "index"),
+            matches!(&fault, ParseFault::UnknownCommand { name, .. } if name == "index"),
             "{fault:?}"
         );
 
         let (_, fault) = fault_of(parsed(REGISTRY, &["-vx", "env", "index", "NAME"]));
         assert!(
-            matches!(&fault, ParseFault::UnknownOption { name } if name == "-x"),
+            matches!(&fault, ParseFault::UnknownOption { name, .. } if name == "-x"),
             "{fault:?}"
         );
     }

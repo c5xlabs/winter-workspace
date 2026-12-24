@@ -20,7 +20,9 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
 };
 
 fn args(command: clap::Command) -> clap::Command {
+    let path = arguments::invocation(&command);
     command
+        .after_help(format!("Examples:\n  {path} 'beta/*'"))
         .about("Show Git status across worktrees and repositories")
         .before_help("With --fetch, --json prints the fetch's events before the document.")
         .arg(
@@ -28,9 +30,7 @@ fn args(command: clap::Command) -> clap::Command {
                 .value_name("PATTERNS")
                 .num_args(1..)
                 .action(ArgAction::Append)
-                .help(
-                    "The worktrees to show, as <env>/<repo> patterns; every one when none is given",
-                ),
+                .help("The worktrees to show, as ENV/REPO patterns; every one when none is given"),
         )
         .arg(
             Arg::new("json")

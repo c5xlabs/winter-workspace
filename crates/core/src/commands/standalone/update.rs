@@ -15,7 +15,9 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
 };
 
 fn args(command: clap::Command) -> clap::Command {
+    let path = arguments::invocation(&command);
     command
+        .after_help(format!("Examples:\n  {path} 'winter-*'"))
         .about("Re-resolve the ref pins of standalone repositories")
         .before_help("Each configured ref pin is resolved again and the lock updated.")
         .arg(

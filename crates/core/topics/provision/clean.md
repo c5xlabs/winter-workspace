@@ -3,7 +3,7 @@ id: provision/clean
 title: Run the clean commands of feature envs
 ---
 
-`%program% provision clean <PATTERNS>... --confirm-clean` runs the `clean` command of each handler of the `[provision]` table, for the
+`%program% provision clean <PATTERNS>... --yes` runs the `clean` command of each handler of the `[provision]` table, for the
 feature envs the patterns select. It runs only declared `clean` commands: a handler without one is left out silently,
 and is warned about only when `--name` selects it. See `%program% context env/clean` for removing untracked
 files from worktrees.
@@ -14,8 +14,8 @@ a limit on what it can reach. A failed `clean` command does not hold back the la
 
 A workspace-scope handler is shared by every feature env, so its `clean` runs only under `--name workspace.<name>`;
 without it, a workspace-scope handler that declares `clean` is skipped with a warning. Applying cleanup requires
-`--confirm-clean`; a dry run needs no confirmation. For example, preview cleanup with
-`%program% provision clean alpha --dry-run`, then add `--confirm-clean` in place of `--dry-run` to run it.
+`--yes` (formerly `--confirm-clean`, which still works); a dry run needs no confirmation. For example, preview cleanup with
+`%program% provision clean alpha --dry-run`, then add `--yes` in place of `--dry-run` to run it.
 
 ## Options
 

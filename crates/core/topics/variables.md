@@ -1,0 +1,64 @@
+---
+id: variables
+title: Environment variables and their defaults
+---
+
+## Commands and diagnostics
+
+- `WINTER_LOG_LEVEL` sets the log threshold. The default is `WARNING`; `-v` overrides it with `DEBUG`.
+  Read `%program% context logging` for the accepted levels.
+- `WINTER_GIT_TIMEOUT_S` limits each remote Git call in seconds. The default is 40 seconds.
+- `GIT_SSH_COMMAND` selects the SSH command for Git. If unset, children get
+  `ssh -o ConnectTimeout=10 -o ServerAliveInterval=30 -o ServerAliveCountMax=3`.
+- `PATH` lists directories to search for programs. If unset, the search uses `/bin:/usr/bin`.
+- `HOME` supplies the current user's home for path expansion. If unset, the CLI looks up the user's account.
+- `TMPDIR` selects the scratch directory, including for temporary Git indexes. Unset or empty means `/tmp`.
+- `RUST_BACKTRACE` adds a backtrace to a panic report unless unset or `0`. By default there is no backtrace.
+
+## Launcher and nested workspaces
+
+- `WINTER_INVOKED_AS` supplies the command name in help and messages. The default is `winter-workspace`.
+  Children do not inherit it.
+- `WINTER_INVOCATION_CWD` gives `lint` its starting directory. Unset or empty means the current directory.
+- `WINTER_NESTED_CHAIN` lists enclosing workspace roots, outermost first, separated by `:`. By default the list is
+  empty. Nested calls use it to detect cycles.
+- `VIRTUAL_ENV` identifies the virtual environment to drop from nested calls, including its `bin` directory on
+  `PATH`. If unset, no directory is dropped. Nested calls also clear inherited `WINTER_*` names except
+  `WINTER_LOG_LEVEL` and `WINTER_OTEL_*`, then set their own chain.
+
+## Services
+
+Service providers read `WINTER_PORT_BASE` for feature ports and `WINTER_WORKSPACE_PORT_BASE` for workspace ports
+from the scope's generated environment. These are calculated from workspace configuration, not shell overrides.
+
+- `WSD_UP_POLL_INTERVAL` sets the seconds between Docker readiness checks during `service up`. The service launch
+  environment takes precedence over the caller's value. The default is 2 seconds.
+- `XDG_RUNTIME_DIR` holds the fallback socket when the process-compose socket path is too long. If unset or empty,
+  the CLI tries the first writable directory among `TMPDIR`, `TEMP`, `TMP`, `/tmp`, `/var/tmp`, `/usr/tmp` and the
+  current directory, skipping empty values.
+- `TMUX_TMPDIR` sets the base directory for tmux socket lookup. Unset or empty means `/tmp`.
+- `SHELL` selects the shell for the tmux doctor probe. The default is `/bin/sh`.
+- The tmux server receives `HOME`, `USER`, `LOGNAME`, `SHELL`, `TERM`, `LANG`, `LC_*`, `TMPDIR`, `TMUX_TMPDIR`,
+  `XDG_RUNTIME_DIR`, `SSH_AUTH_SOCK`, `SSH_AGENT_PID`, `SSH_ASKPASS`, `KRB5CCNAME`, `DISPLAY`, `XAUTHORITY`,
+  `WAYLAND_DISPLAY`, `DBUS_SESSION_BUS_ADDRESS` and `__CF_USER_TEXT_ENCODING` only when set. It starts with a fixed
+  `PATH`; login shells rebuild their own.
+
+## Proxies and tracing
+
+- `HTTP_PROXY` and `HTTPS_PROXY` route requests through a proxy, `ALL_PROXY` supplies a fallback for trace export,
+  and `NO_PROXY` lists destinations to bypass. Lowercase `http_proxy`, `https_proxy`, `all_proxy` and `no_proxy`
+  also work. By default there is no configured proxy or bypass list.
+- For tmux health checks, the CLI reads `<scheme>_proxy` for each protocol. Lowercase values take precedence.
+  Setting `REQUEST_METHOD` suppresses `HTTP_PROXY` but still allows `http_proxy`. By default both are considered.
+- `WINTER_OTEL_EXPORTER_OTLP_ENDPOINT` sets the collector URL. Unset or blank means tracing is off.
+  Setting `OTEL_SDK_DISABLED` to `true` disables tracing even with an endpoint; by default it does not. Generic
+  `OTEL_EXPORTER_OTLP_*` settings are ignored.
+- `WINTER_OTEL_EXPORTER_OTLP_HEADERS` adds headers to trace requests. By default there are no extra headers.
+- `OTEL_RESOURCE_ATTRIBUTES` adds resource attributes, none by default. `OTEL_SERVICE_NAME` sets the service name,
+  falling back to the `service.name` attribute and then `winter-workspace`.
+- `TRACEPARENT` supplies the parent trace and sampling decision. Without a valid parent the command starts a new
+  trace. `TRACESTATE` does not select a parent; a propagated child context replaces or clears it.
+- `WINTER_LAUNCH_TIME` gives the span start in nanoseconds since the Unix epoch. Without a valid value the span
+  starts when the CLI creates it.
+
+Read `%program% context tracing` for what the CLI sends and when.

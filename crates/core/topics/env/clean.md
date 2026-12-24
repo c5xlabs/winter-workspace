@@ -25,9 +25,9 @@ pipe included. `n`, an empty line, or the end of input exits 1 with `aborted` an
 What is removed is what is untracked at the removal, so a file created after the listing goes too. The report of the
 run, not the listing, says what was removed.
 
-- `--force` does not ask.
+- `--yes` or `--force` skips the question.
 - `--dry-run` does not ask, lists what would be removed, and removes nothing.
-- `--json` prints one event per line, as below. It cannot ask, so it needs `--force` or `--dry-run`.
+- `--json` prints one event per line, as below. It cannot ask, so it needs `--yes`, `--force` or `--dry-run`.
 
 ## Results and recovery
 

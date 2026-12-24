@@ -48,6 +48,7 @@ A `--hard` reset of more than one worktree prints `This will hard-reset <n> work
 `Continue?` before any check, reading the answer from stdin, a pipe included. `n`, an empty line, or the end of input
 exits 1 with `aborted` and nothing done.
 
+- `--yes` skips the question but keeps all checks. Use it with `--json` to avoid a text prompt.
 - `--force` does not ask, and skips the dirty and abandonment checks. The other two refusals stand.
 - `--dry-run` does not ask, runs every check, and moves nothing. It reports `reset` for a `REF` that passes the checks
   and names no commit, which the real run reports `failed`.

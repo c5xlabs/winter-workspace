@@ -32,7 +32,9 @@ fn flag(name: &'static str, help: &'static str) -> Arg {
 }
 
 fn args(command: clap::Command) -> clap::Command {
+    let path = arguments::invocation(&command);
     command
+        .after_help(format!("Examples:\n  {path} beta --dry-run"))
         .about("Run the configured provisioning cleanup handlers")
         .arg(
             Arg::new("patterns")
@@ -60,10 +62,7 @@ fn args(command: clap::Command) -> clap::Command {
             "no-service-check",
             "Do not check the services a stage requires",
         ))
-        .arg(flag(
-            "confirm-clean",
-            "Confirm that cleanup handlers may run; required unless --dry-run",
-        ))
+        .arg(crate::confirm::yes().alias("confirm-clean"))
         .arg(flag(
             "dry-run",
             "Report what would change, and change nothing",
@@ -73,7 +72,7 @@ fn args(command: clap::Command) -> clap::Command {
 
 fn params(matches: &ArgMatches, invoked: &Invoked) -> Result<Params, Termination> {
     let dry_run = matches.get_flag("dry-run");
-    if !dry_run && !matches.get_flag("confirm-clean") {
+    if !dry_run && !matches.get_flag("yes") {
         return Err(Termination::Usage(Box::new(UsageError::Rule {
             command_path: invoked.path.clone(),
             usage: invoked.usage.clone(),
@@ -161,6 +160,12 @@ mod tests {
 
     #[test]
     fn cleanup_requires_confirmation_unless_it_is_a_dry_run() {
+        assert!(
+            !read(&["alpha", "--yes"])
+                .expect("confirmed")
+                .request
+                .dry_run
+        );
         let ending = read(&["alpha"]).expect_err("confirmation is required");
         assert!(matches!(
             ending,
