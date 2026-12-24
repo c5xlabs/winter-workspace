@@ -70,7 +70,7 @@ fn an_unknown_option_is_a_usage_error() {
     let fault = usage_fault(&["--nope"]);
 
     assert!(
-        matches!(&fault, ParseFault::UnknownOption { name } if name == "--nope"),
+        matches!(&fault, ParseFault::UnknownOption { name, .. } if name == "--nope"),
         "{fault:?}"
     );
 }
@@ -81,7 +81,7 @@ fn a_word_that_names_no_command_is_an_unknown_command() {
         let fault = usage_fault(&[word]);
 
         assert!(
-            matches!(&fault, ParseFault::UnknownCommand { name } if name == word),
+            matches!(&fault, ParseFault::UnknownCommand { name, .. } if name == word),
             "{fault:?}"
         );
     }
@@ -173,7 +173,7 @@ fn help_for_a_guide_names_the_context_command_that_prints_it() {
         let fault = usage_error(args).0;
         if command.is_empty() {
             assert!(
-                matches!(&fault, ParseFault::UnknownCommand { name: found } if found == name),
+                matches!(&fault, ParseFault::UnknownCommand { name: found, .. } if found == name),
                 "{fault:?}"
             );
         } else {
@@ -192,7 +192,7 @@ fn an_abbreviated_long_option_is_a_usage_error() {
         let fault = usage_fault(&[abbreviated]);
 
         assert!(
-            matches!(&fault, ParseFault::UnknownOption { name } if name == abbreviated),
+            matches!(&fault, ParseFault::UnknownOption { name, .. } if name == abbreviated),
             "{fault:?}"
         );
     }
@@ -219,6 +219,47 @@ fn a_fault_at_the_root_carries_the_usage_of_the_root() {
             help.lines().any(|line| line == usage.line),
             "{args:?}: {:?} is no line of\n{help}",
             usage.line
+        );
+    }
+}
+
+#[test]
+fn a_mistyped_command_is_suggested_but_never_run() {
+    let ended = InProcess::new(&["stauts"])
+        .invoked("winter workspace")
+        .run();
+    assert_eq!(ended.stdout, "");
+    assert_eq!(ended.termination.exit_code(), 2);
+    assert_eq!(
+        ended.termination.diagnostic().unwrap(),
+        "error: unknown command 'stauts'\ntip: did you mean 'status'?\nUsage: winter workspace [OPTIONS] <COMMAND>\nFor help, run 'winter workspace --help'."
+    );
+}
+
+#[test]
+fn suggestions_use_the_local_command_options_and_compiled_guides() {
+    for (args, code, name) in [
+        (&["env", "destory"][..], 2, "destroy"),
+        (&["help", "hlep"], 2, "help"),
+        (&["context", "--jsno", "--help"], 2, "--json"),
+        (&["context", "tracign"], 1, "tracing"),
+    ] {
+        let ended = InProcess::new(args).run();
+        assert_eq!(ended.stdout, "");
+        assert_eq!(ended.termination.exit_code(), code);
+        let diagnostic = ended.termination.diagnostic().unwrap();
+        assert!(diagnostic.starts_with("error: "), "{diagnostic}");
+        assert!(
+            diagnostic
+                .lines()
+                .next()
+                .unwrap()
+                .contains(&format!("'{}'", args[1])),
+            "{diagnostic}"
+        );
+        assert_eq!(
+            diagnostic.lines().nth(1).unwrap(),
+            format!("tip: did you mean '{name}'?")
         );
     }
 }
@@ -388,7 +429,7 @@ fn a_fault_before_the_version_or_the_help_is_a_usage_error() {
         let fault = usage_fault(args);
 
         assert!(
-            matches!(&fault, ParseFault::UnknownOption { name } if name == "--bogus"),
+            matches!(&fault, ParseFault::UnknownOption { name, .. } if name == "--bogus"),
             "{args:?}: {fault:?}"
         );
     }
@@ -442,8 +483,7 @@ fn every_command_the_root_help_lists_answers_its_own_help() {
     let listed = listed_commands(&help);
     assert!(!listed.is_empty(), "{help}");
 
-    // `help` reads the words after it as a command path, so `help --help` names no command.
-    for name in listed.into_iter().filter(|name| *name != "help") {
+    for name in listed {
         let ended = InProcess::new(&[name, "--help"]).run();
 
         assert!(
@@ -821,22 +861,40 @@ fn an_invocation_that_ends_at_the_root_announces_no_command() {
 }
 
 #[test]
-fn a_help_flag_after_help_names_no_command() {
-    for args in [
-        &["help", "-h"][..],
-        &["help", "--help"],
-        &["help", "env", "--help"],
-    ] {
-        let ended = InProcess::new(args).run();
-
-        assert!(
-            matches!(
-                &ended.termination,
-                Termination::Usage(usage) if format!("{usage:?}").contains("UnknownCommand")
-            ),
-            "{args:?}: {:?}",
-            ended.termination
-        );
-        assert_eq!(ended.termination.exit_code(), 2, "{args:?}");
+fn help_describes_itself_in_all_three_forms() {
+    let named = InProcess::new(&["help", "help"]).run();
+    named.assert_success("help help");
+    assert!(
+        named
+            .stdout
+            .contains("Usage: winter-workspace help [COMMAND]...")
+    );
+    for flag in ["-h", "--help"] {
+        let ended = InProcess::new(&["help", flag]).run();
+        ended.assert_success(flag);
+        assert_eq!(ended.stdout, named.stdout);
     }
+}
+
+#[test]
+fn a_trailing_help_flag_keeps_the_named_target() {
+    let named = InProcess::new(&["help", "env", "create", "--help"]).run();
+    named.assert_success("help env create --help");
+    assert_eq!(
+        named.stdout,
+        InProcess::new(&["env", "create", "--help"]).run().stdout
+    );
+}
+
+#[test]
+fn help_suggests_its_own_option() {
+    let ended = InProcess::new(&["help", "--hlep"]).run();
+    let Termination::Usage(error) = ended.wrote_nothing(2, "help --hlep") else {
+        panic!("expected a usage error");
+    };
+    let UsageError::Parse { fault, usage, .. } = *error else {
+        panic!("expected a parse fault");
+    };
+    assert!(matches!(fault, ParseFault::UnknownOption { tip, .. } if tip.contains("--help")));
+    assert_eq!(usage.help_command, "winter-workspace help --help");
 }

@@ -23,7 +23,9 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
 };
 
 fn args(command: clap::Command) -> clap::Command {
+    let path = arguments::invocation(&command);
     command
+        .after_help(format!("Examples:\n  {path} beta/api --tail 50"))
         .about("Print the logs of matched services")
         .arg(
             Arg::new("patterns")
@@ -31,7 +33,7 @@ fn args(command: clap::Command) -> clap::Command {
                 .required(true)
                 .num_args(1..)
                 .action(ArgAction::Append)
-                .help("The services whose logs to print, as <scope>/<service> patterns"),
+                .help("The services whose logs to print, as SCOPE/SERVICE patterns"),
         )
         .arg(
             Arg::new("tail")

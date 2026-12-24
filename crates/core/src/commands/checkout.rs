@@ -22,7 +22,9 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
 };
 
 fn args(command: clap::Command) -> clap::Command {
+    let path = arguments::invocation(&command);
     command
+        .after_help(format!("Examples:\n  {path} beta feature/search"))
         .about("Move unpinned worktrees to a feature branch and track it")
         .arg(
             Arg::new("env")

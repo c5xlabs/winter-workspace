@@ -37,5 +37,6 @@ guidance or `%program% context context` for how to read and cite topics.
 - Read `%program% context dashboard` for the terminal overview and its shortcuts.
 - Read `%program% context lint` to run checks over projects, environments, or changed files.
 - Read `%program% context exit-codes` for what each exit code and an interrupt mean.
+- Read `%program% context variables` for the environment variables the CLI reads and their defaults.
 - Read `%program% context logging` for log records and the `-v` and `WINTER_LOG_LEVEL` switches.
 - Read `%program% context tracing` for what a command sends when tracing is on.

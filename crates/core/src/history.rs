@@ -24,8 +24,8 @@ pub enum HistoryError {
     /// `reset` was given more than one of its mode flags.
     #[error("`reset` takes at most one of `--soft`, `--mixed`, and `--hard`")]
     ResetModes,
-    /// `env clean --json` was given neither `--force` nor `--dry-run`, so it could not ask before removing.
-    #[error("`env clean --json` needs `--force` or `--dry-run`")]
+    /// `env clean --json` was given no confirmation or `--dry-run`, so it could not ask before removing.
+    #[error("`env clean --json` needs `--yes`, `--force` or `--dry-run`")]
     JsonNeedsForce,
     /// `checkout` was given a feature branch that is no branch name.
     #[error("feature branch {} is not a valid branch name: {fault}", repr(.name))]

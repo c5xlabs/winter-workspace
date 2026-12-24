@@ -20,14 +20,16 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
 };
 
 fn args(command: clap::Command) -> clap::Command {
+    let path = arguments::invocation(&command);
     command
+        .after_help(format!("Examples:\n  {path} beta/api beta/web"))
         .about("Fetch remote refs and fast-forward source checkouts")
         .arg(
             Arg::new("patterns")
                 .value_name("PATTERNS")
                 .num_args(1..)
                 .action(ArgAction::Append)
-                .help("The worktrees to fetch for, as <env>/<repo> patterns; every one when none is given"),
+                .help("The worktrees to fetch for, as ENV/REPO patterns; every one when none is given"),
         )
         .arg(
             Arg::new("standalone")

@@ -23,30 +23,23 @@ include!(concat!(env!("OUT_DIR"), "/topics.rs"));
 /// A request for a topic that the map does not hold.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ContextError {
-    #[error("no topic {id:?}; `{program} context topics` lists every topic")]
+    #[error("unknown guide '{}'; `{program} context topics` lists every topic{}\n{}\nFor help, run '{}'.", .id.escape_debug(), crate::termination::suggestion(.id, TOPICS.iter().map(|topic| topic.id.0)), .usage.line, .usage.help_command)]
     UnknownTopic {
         id: String,
         /// The name the program was invoked as.
         program: &'static str,
+        usage: crate::termination::Usage,
     },
 }
 
 /// The topic served when no id is asked for.
 pub(crate) fn root() -> &'static Topic {
-    find("root", crate::naming::EXECUTABLE)
-        .unwrap_or_else(|_| unreachable!("the build requires the topic `root`"))
+    find("root").unwrap_or_else(|| unreachable!("the build requires the topic `root`"))
 }
 
-/// The topic whose id is exactly `id`: the whole string, with no normalisation and no near match. The refusal of
-/// an unknown id names the program `program`.
-pub(crate) fn find(id: &str, program: &'static str) -> Result<&'static Topic, ContextError> {
-    TOPICS
-        .iter()
-        .find(|topic| topic.id.0 == id)
-        .ok_or_else(|| ContextError::UnknownTopic {
-            id: id.to_owned(),
-            program,
-        })
+/// Only an exact id selects a guide. Suggestions belong to the diagnostic alone.
+pub(crate) fn find(id: &str) -> Option<&'static Topic> {
+    TOPICS.iter().find(|topic| topic.id.0 == id)
 }
 
 /// The eager safety text: the body of the topic whose id is `safety`, byte for byte, the program's name a token.
@@ -62,7 +55,7 @@ pub fn safety_text(program: &str) -> String {
 /// The first fenced block of `language` under the dashboard topic's personal plugin heading.
 #[cfg(test)]
 pub(crate) fn dashboard_plugin_example(language: &str) -> &'static str {
-    let topic = find("dashboard", "w").unwrap().text;
+    let topic = find("dashboard").unwrap().text;
     let (_, section) = topic.split_once("\n### A personal plugin\n").unwrap();
     let (_, block) = section.split_once(&format!("\n```{language}\n")).unwrap();
     block.split_once("\n```\n").unwrap().0
@@ -71,7 +64,7 @@ pub(crate) fn dashboard_plugin_example(language: &str) -> &'static str {
 /// The first fenced block of `language` in the dashboard topic's linked observer example.
 #[cfg(test)]
 pub(crate) fn dashboard_gitlab_example(language: &str) -> &'static str {
-    let topic = find("dashboard", "w").unwrap().text;
+    let topic = find("dashboard").unwrap().text;
     let (_, section) = topic
         .split_once("\n### A GitLab-style observer and action\n")
         .unwrap();
@@ -106,14 +99,14 @@ mod tests {
     fn every_reference_of_every_topic_resolves() {
         for topic in TOPICS {
             for next in topic.next {
-                assert!(find(next.0, "w").is_ok(), "{} -> {}", topic.id.0, next.0);
+                assert!(find(next.0).is_some(), "{} -> {}", topic.id.0, next.0);
             }
         }
     }
 
     #[test]
     fn find_matches_the_whole_id_only() {
-        assert_eq!(find("safety", "w").unwrap().id.0, "safety");
+        assert_eq!(find("safety").unwrap().id.0, "safety");
         for id in [
             "Context",
             "ROOT",
@@ -122,13 +115,7 @@ mod tests {
             "",
             "workspace/context",
         ] {
-            assert_eq!(
-                find(id, "w").unwrap_err(),
-                ContextError::UnknownTopic {
-                    id: id.to_owned(),
-                    program: "w"
-                }
-            );
+            assert!(find(id).is_none(), "{id}");
         }
         assert_eq!(root().id.0, "root");
     }

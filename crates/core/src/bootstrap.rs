@@ -124,7 +124,7 @@ pub enum BootstrapError {
         /// The name the program was invoked as.
         program: &'static str,
     },
-    #[error("`prune --json` needs `--force` or `--dry-run`")]
+    #[error("`prune --json` needs `--yes`, `--force` or `--dry-run`")]
     JsonNeedsForce,
     #[error(
         "'workspace' is a reserved service scope and cannot be used as a feature environment name"

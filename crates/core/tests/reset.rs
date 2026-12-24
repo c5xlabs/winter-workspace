@@ -256,6 +256,7 @@ fn a_hard_reset_refuses_dirt_and_unpushed_commits_moving_nothing_until_forced() 
     let web = fixture.head("alpha/web");
     let args = ["alpha/api", "alpha/web", "HEAD", "--hard", "--json"];
 
+    let yes = fixture.answering(&[&args[..], &["--yes"]].concat(), "");
     let events = fixture.answering(&args, "y\n");
     let (prompt, events_text) = events
         .stdout
@@ -266,6 +267,8 @@ fn a_hard_reset_refuses_dirt_and_unpushed_commits_moving_nothing_until_forced() 
         "This will hard-reset 2 worktree(s): alpha/api, alpha/web\n"
     );
     assert_eq!(events.termination.exit_code(), 1);
+    assert_eq!(yes.termination.exit_code(), 1);
+    assert_eq!(yes.stdout, events_text);
     assert_eq!(
         parsed(events_text),
         [

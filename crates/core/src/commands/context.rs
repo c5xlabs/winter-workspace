@@ -27,12 +27,14 @@ struct Params {
 }
 
 fn args(command: clap::Command) -> clap::Command {
+    let path = arguments::invocation(&command);
     command
+        .after_help(format!("Examples:\n  {path} env/create"))
         .about("Read built-in guides by topic")
         .arg(
             Arg::new(TOPIC)
                 .value_name(TOPIC)
-                .help("The id of the topic, as `context topics` lists it"),
+                .help("Topic ID as listed by 'context topics'"),
         )
         .arg(
             Arg::new("json")
@@ -54,13 +56,19 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
         Ok(params) => params,
         Err(termination) => return termination,
     };
-    let found = match &params.topic {
-        None => Ok(topics::root()),
-        Some(id) => topics::find(id, cx.identity.invoked),
-    };
-    let topic = match found {
-        Ok(topic) => topic,
-        Err(error) => return Termination::Command(Box::new(CommandError::Context(error))),
+    let topic = match params.topic {
+        None => topics::root(),
+        Some(id) => {
+            let Some(topic) = topics::find(&id) else {
+                let error = topics::ContextError::UnknownTopic {
+                    id,
+                    program: cx.identity.invoked,
+                    usage: cx.invoked.usage.clone(),
+                };
+                return Termination::Command(Box::new(CommandError::Context(error)));
+            };
+            topic
+        }
     };
     if params.json {
         output::document(cx.out, &document(topic, cx.identity.invoked))
@@ -69,11 +77,13 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
     }
 }
 
-/// The title, a blank line, and the text as served with the program named `program`, then a line break unless the
-/// text ends with one.
+/// Print the index as plain rows and each guide as Markdown.
 fn text(topic: &Topic, program: &str) -> String {
+    if topic.id.0 == "topics" {
+        return naming::render(topic.text, program).into_owned();
+    }
     let mut printed = format!(
-        "{}\n\n{}",
+        "# {}\n\n{}",
         naming::render(topic.title, program),
         naming::render(topic.text, program)
     );
@@ -138,8 +148,8 @@ mod tests {
 
     #[test]
     fn a_text_without_a_final_line_break_gains_one_and_one_with_it_gains_none() {
-        assert_eq!(text(&topic_with("body"), "w"), "Title\n\nbody\n");
-        assert_eq!(text(&topic_with("body\n"), "w"), "Title\n\nbody\n");
+        assert_eq!(text(&topic_with("body"), "w"), "# Title\n\nbody\n");
+        assert_eq!(text(&topic_with("body\n"), "w"), "# Title\n\nbody\n");
     }
 
     #[test]
@@ -148,7 +158,7 @@ mod tests {
 
         assert_eq!(
             text(&topic, "winter workspace"),
-            "Title\n\nRun `winter workspace setup`.\n"
+            "# Title\n\nRun `winter workspace setup`.\n"
         );
         assert_eq!(
             document(&topic, "w w")["text"],

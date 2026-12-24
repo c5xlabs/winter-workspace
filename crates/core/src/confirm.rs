@@ -4,6 +4,14 @@ use std::io::{BufRead, Write};
 
 use crate::termination::Termination;
 
+/// Answer the command's question without relaxing its checks.
+pub(crate) fn yes() -> clap::Arg {
+    clap::Arg::new("yes")
+        .long("yes")
+        .action(clap::ArgAction::SetTrue)
+        .help("Skip the confirmation prompt")
+}
+
 /// What follows the question: the answers, with the default, no, in upper case.
 const DEFAULT_NO: &str = " [y/N]: ";
 

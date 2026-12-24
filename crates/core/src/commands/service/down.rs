@@ -16,14 +16,18 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
 };
 
 fn args(command: clap::Command) -> clap::Command {
-    command.about("Stop services in the matched scopes").arg(
-        Arg::new("patterns")
-            .value_name("PATTERNS")
-            .required(true)
-            .num_args(1..)
-            .action(ArgAction::Append)
-            .help("The services to stop, as <scope>/<service> patterns"),
-    )
+    let path = arguments::invocation(&command);
+    command
+        .after_help(format!("Examples:\n  {path} 'beta/*'"))
+        .about("Stop services in the matched scopes")
+        .arg(
+            Arg::new("patterns")
+                .value_name("PATTERNS")
+                .required(true)
+                .num_args(1..)
+                .action(ArgAction::Append)
+                .help("The services to stop, as SCOPE/SERVICE patterns"),
+        )
 }
 
 /// What the arguments ask for.

@@ -11,7 +11,7 @@ use crate::step::Step;
 pub enum Gate {
     /// Formatting, lints, and the workspace's tests.
     Slice,
-    /// The slice gate and the recorded scenarios.
+    /// The slice gate, recorded scenarios and executable CLI conformance.
     Full,
 }
 
@@ -25,7 +25,7 @@ impl Gate {
     }
 }
 
-/// The steps of `gate`, in the order they run. Every step's program is `cargo`. Pure but for listing the
+/// The steps of `gate`, in the order they run. Pure but for listing the
 /// commands directory under `repository_root`, which the format step names file by file.
 pub fn plan(gate: Gate, cargo: &Path, repository_root: &Path) -> Vec<Step> {
     let cargo_step = |name, args: &[&str]| Step {
@@ -67,6 +67,16 @@ pub fn plan(gate: Gate, cargo: &Path, repository_root: &Path) -> Vec<Step> {
                 "scenarios",
             ],
         ));
+        steps.push(Step {
+            name: "cli-conformance",
+            program: "python3".into(),
+            args: vec![
+                repository_root
+                    .join("scripts/check-cli.py")
+                    .into_os_string(),
+                cargo.into(),
+            ],
+        });
     }
     steps
 }
@@ -126,7 +136,7 @@ mod tests {
     }
 
     #[test]
-    fn the_full_gate_adds_the_scenarios() {
+    fn the_full_gate_adds_the_scenarios_and_checks_the_cli() {
         let mut expected = slice_steps();
         expected.push(step(
             "scenarios",
@@ -143,6 +153,11 @@ mod tests {
             ],
         ));
 
+        expected.push(Step {
+            name: "cli-conformance",
+            program: "python3".into(),
+            args: vec!["/repository/scripts/check-cli.py".into(), CARGO.into()],
+        });
         assert_eq!(
             plan(Gate::Full, Path::new(CARGO), Path::new(ROOT)),
             expected
@@ -155,7 +170,11 @@ mod tests {
 
         for gate in [Gate::Slice, Gate::Full] {
             for step in plan(gate, cargo, Path::new(ROOT)) {
-                assert_eq!(step.program, cargo, "{}", step.name);
+                if step.name == "cli-conformance" {
+                    assert_eq!(step.args.last().unwrap(), cargo);
+                } else {
+                    assert_eq!(step.program, cargo, "{}", step.name);
+                }
             }
         }
     }

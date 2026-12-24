@@ -200,9 +200,10 @@ const TOPIC_FILE_EXTRA_NAMES: [&str; 2] = ["std::fs", "std::env"];
 /// notices job, which bootstraps the pinned renderer and checks the notices with it, then the pull-request job
 /// that judges the range, then the dist job, which bootstraps the pinned distribution tool, plans the assets and
 /// builds the native archive, and runs it, then the format job, which bootstraps the pinned formatter and checks with it.
-const WORKFLOW_RUNS: [&str; 24] = [
+const WORKFLOW_RUNS: [&str; 25] = [
     "rustup toolchain install",
     "cargo fetch --locked",
+    "python3 scripts/check-cli.py --fetch",
     "cargo dev gate full",
     "cargo dev notes check",
     "rustup toolchain install",
@@ -1860,6 +1861,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup toolchain install          # reads rust-toolchain.toml
       - run: cargo fetch --locked
+      - run: python3 scripts/check-cli.py --fetch
       - run: cargo dev gate full
       - run: cargo dev notes check
   notices:
@@ -2790,14 +2792,14 @@ fn run(cx: &mut Context<'_>) -> Termination {
             violations,
             [Violation::WorkflowLine {
                 key: "run:",
-                line: 67,
+                line: 68,
                 found: "cargo publish".to_owned(),
                 expected: None,
             }]
         );
         assert_eq!(
             rendered(&violations),
-            ["workflow line 67: `run: cargo publish` where no further `run:` line is expected"]
+            ["workflow line 68: `run: cargo publish` where no further `run:` line is expected"]
         );
     }
 
@@ -2815,7 +2817,7 @@ fn run(cx: &mut Context<'_>) -> Termination {
             [
                 Violation::WorkflowLine {
                     key: "run:",
-                    line: 10,
+                    line: 11,
                     found: "cargo dev gate slice".to_owned(),
                     expected: Some("cargo dev gate full"),
                 },
@@ -2857,7 +2859,7 @@ fn run(cx: &mut Context<'_>) -> Termination {
             workflow(&text),
             [Violation::WorkflowLine {
                 key: "uses:",
-                line: 67,
+                line: 68,
                 found: "actions/cache@v5".to_owned(),
                 expected: None,
             }]
@@ -2890,6 +2892,7 @@ steps:
   - name: toolchain
     run: rustup toolchain install
   - run: cargo fetch --locked
+  - run: python3 scripts/check-cli.py --fetch
   - run: cargo dev gate full
   - run: cargo dev notes check
   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -2900,7 +2903,7 @@ steps:
     run: cargo dev notices check
 ";
 
-        assert_eq!(workflow_lines(text, "run:", &WORKFLOW_RUNS[..8]), []);
+        assert_eq!(workflow_lines(text, "run:", &WORKFLOW_RUNS[..9]), []);
         assert_eq!(workflow_lines(text, "uses:", &WORKFLOW_USES[..2]), []);
     }
 

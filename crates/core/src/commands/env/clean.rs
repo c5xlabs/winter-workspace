@@ -31,17 +31,20 @@ fn args(command: clap::Command) -> clap::Command {
             .action(ArgAction::SetTrue)
             .help(help)
     };
+    let path = arguments::invocation(&command);
     command
+        .after_help(format!("Examples:\n  {path} 'beta/*' --dry-run"))
         .about("Remove untracked files and directories from matched worktrees")
-        .before_help("--json needs --force or --dry-run.")
+        .before_help("--json needs --yes, --force or --dry-run.")
         .arg(
             Arg::new("patterns")
                 .value_name("PATTERNS")
                 .required(true)
                 .num_args(1..)
                 .action(ArgAction::Append)
-                .help("One or more <env>/<repo> patterns"),
+                .help("One or more ENV/REPO patterns"),
         )
+        .arg(confirm::yes())
         .arg(flag("force", "Remove without asking"))
         .arg(flag(
             "dry-run",
@@ -69,7 +72,7 @@ fn params(matches: &ArgMatches) -> Result<Params, Termination> {
         .collect();
     let patterns = targets::parse_all(&typed.iter().collect::<Vec<_>>())
         .map_err(|error| refused(error.into()))?;
-    let force = matches.get_flag("force");
+    let force = matches.get_flag("yes") || matches.get_flag("force");
     let dry_run = matches.get_flag("dry-run");
     let json = matches.get_flag("json");
     if json && !force && !dry_run {
@@ -339,7 +342,7 @@ mod tests {
             refused(&["alpha", "--json"]),
             CommandError::History(HistoryError::JsonNeedsForce)
         ));
-        for flag in ["--force", "--dry-run"] {
+        for flag in ["--yes", "--force", "--dry-run"] {
             assert!(read(&["alpha", "--json", flag]).is_ok(), "{flag}");
         }
     }

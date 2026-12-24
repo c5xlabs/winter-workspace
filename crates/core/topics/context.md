@@ -5,8 +5,8 @@ title: The context command
 
 `%program% context` prints the root of this version's guidance, and `%program% context <TOPIC>` prints one
 topic; `%program% context topics` lists every topic with its title. A TOPIC is an id matched exactly, as in
-`env/index`; an id that no topic holds ends the command with an error and prints nothing on stdout. The command reads no
-workspace and no file, so it runs the same in any directory.
+`env/index`; an unknown id exits 1 and prints nothing on stdout. A close match appears as a suggestion on stderr.
+The command reads no workspace and no file, so it runs the same in any directory.
 
 Commands in the guidance, help, and messages name the program as it was invoked: the launcher sets
 `WINTER_INVOKED_AS`, as in `winter workspace`, and without it they name the `winter-workspace` executable. Only that

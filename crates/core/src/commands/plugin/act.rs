@@ -18,7 +18,11 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
 };
 
 fn args(command: clap::Command) -> clap::Command {
+    let path = arguments::invocation(&command);
     command
+        .after_help(format!(
+            "Examples:\n  {path} builds/retry beta/api --request-only"
+        ))
         .about("Run a plugin's action for one subject, as the dashboard does")
         .arg(
             Arg::new("action")

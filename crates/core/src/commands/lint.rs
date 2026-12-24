@@ -22,7 +22,9 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
 const NO_CONTRIBUTORS: &str = "no lint checks are contributed by any installed extension";
 
 fn args(command: clap::Command) -> clap::Command {
+    let path = crate::arguments::invocation(&command);
     command
+        .after_help(format!("Examples:\n  {path} beta gamma"))
         // The word is split across lines so that it does not read as the name of the domain module.
         .about(
             "Run the lint checks over projects, environ\

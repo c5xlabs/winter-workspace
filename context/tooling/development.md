@@ -17,7 +17,11 @@ Fetch the dependencies once per checkout, and again whenever `Cargo.lock` change
 cargo fetch --locked
 ```
 
-Only the toolchain install, this fetch, the [release tool bootstrap](#third-party-notices), the
+The full gate also needs Python 3.11 or later. Run `python3 scripts/check-cli.py --fetch` once per checkout and whenever
+the commit or SHA-256 pin in `scripts/check-cli.py` changes. It downloads `scripts/cli-conformance.py` from
+`c5xlabs/winter` into `.tools/` after checking its digest. Update both pins together.
+
+Only the toolchain install, these fetches, the [release tool bootstrap](#third-party-notices), the
 [release tag check](#release-tag-check), the [published release check](#published-release-check), the
 [package smoke](#package-smoke)'s image pulls, the [clean install check](#clean-install-check) and the
 [release page edit](#release-page) use the network. The gates run offline.
@@ -32,14 +36,15 @@ cargo dev gate full
 ```
 
 `cargo dev` is a Cargo alias, in `.cargo/config.toml`, for the development driver in `crates/dev/`. A gate runs its
-steps in order, each as one Cargo process:
+steps in order:
 
-| Step        | Gate        | What it runs                                                                   |
-| ----------- | ----------- | ------------------------------------------------------------------------------ |
-| `fmt`       | slice, full | rustfmt in check mode over the whole workspace                                 |
-| `clippy`    | slice, full | Clippy over every package, target, and feature, with every warning denied      |
-| `test`      | slice, full | The tests of every package, except the scenarios target                        |
-| `scenarios` | full        | The recorded scenarios, as [scenarios.md](../verification/scenarios.md) has it |
+| Step              | Gate        | What it runs                                                                   |
+| ----------------- | ----------- | ------------------------------------------------------------------------------ |
+| `fmt`             | slice, full | rustfmt in check mode over the whole workspace                                 |
+| `clippy`          | slice, full | Clippy over every package, target, and feature, with every warning denied      |
+| `test`            | slice, full | The tests of every package, except the scenarios target                        |
+| `scenarios`       | full        | The recorded scenarios, as [scenarios.md](../verification/scenarios.md) has it |
+| `cli-conformance` | full        | Verify the pinned checker, build the binary with Cargo and check its CLI       |
 
 Every step runs even when an earlier one failed, so one run reports everything that is wrong. A step that runs past 15
 minutes has its process group killed and fails. A gate changes no tracked file and uses no network. CI,
@@ -352,7 +357,7 @@ the isolated CI tap or temporary launcher homes. A local build is never what `wi
 
 `dprint.json` configures the formatting of Markdown, JSON and TOML, and pins each plugin by digest. CI's `format` job
 checks every file it covers with the pinned `dprint`, which the [bootstrap](#third-party-notices) installs as
-`.tools/bin/dprint`; no gate runs it, so the gates need nothing beyond the pinned toolchain. Format before committing:
+`.tools/bin/dprint`; no gate runs it, so the gates need no release tools. Format before committing:
 
 ```bash
 .tools/bin/dprint fmt

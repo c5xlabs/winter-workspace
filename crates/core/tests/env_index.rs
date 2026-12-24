@@ -686,7 +686,7 @@ fn an_unknown_command_under_env_carries_the_usage_of_env() {
 
     assert_eq!(command_path, ["env"]);
     assert!(
-        matches!(&fault, ParseFault::UnknownCommand { name } if name == "nope"),
+        matches!(&fault, ParseFault::UnknownCommand { name, .. } if name == "nope"),
         "{fault:?}"
     );
     assert_usage_of(&usage, &["env", "--help"]);
@@ -698,7 +698,7 @@ fn an_unknown_option_of_env_index_carries_the_usage_of_env_index() {
 
     assert_eq!(command_path, ["env", "index"]);
     assert!(
-        matches!(&fault, ParseFault::UnknownOption { name } if name == "--bogus"),
+        matches!(&fault, ParseFault::UnknownOption { name, .. } if name == "--bogus"),
         "{fault:?}"
     );
     assert_usage_of(&usage, &["env", "index", "--help"]);
@@ -812,7 +812,7 @@ fn a_root_option_after_the_command_name_is_a_usage_error_of_env_index() {
 
         assert_eq!(command_path, ["env", "index"], "{args:?}");
         assert!(
-            matches!(&fault, ParseFault::UnknownOption { name: named } if named == name),
+            matches!(&fault, ParseFault::UnknownOption { name: named, .. } if named == name),
             "{args:?}: {fault:?}"
         );
         assert_usage_of(&usage, &["env", "index", "--help"]);
@@ -829,7 +829,7 @@ fn the_removed_orchestrator_option_is_a_usage_error_that_prints_nothing() {
         usage_parts(ended, "--service-orchestrator X env index alpha");
     assert!(command_path.is_empty(), "{command_path:?}");
     assert!(
-        matches!(&fault, ParseFault::UnknownOption { name } if name == "--service-orchestrator"),
+        matches!(&fault, ParseFault::UnknownOption { name, .. } if name == "--service-orchestrator"),
         "{fault:?}"
     );
     assert_usage_of(&usage, &["--help"]);
@@ -937,7 +937,7 @@ fn a_fault_before_the_help_of_env_index_is_a_usage_error() {
 
     assert_eq!(command_path, ["env", "index"]);
     assert!(
-        matches!(&fault, ParseFault::UnknownOption { name } if name == "--bogus"),
+        matches!(&fault, ParseFault::UnknownOption { name, .. } if name == "--bogus"),
         "{fault:?}"
     );
     assert_usage_of(&usage, &["env", "index", "--help"]);

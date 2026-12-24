@@ -506,7 +506,7 @@ fn a_bad_envelope_or_a_failed_program_is_a_batch_error_with_no_item_outcome() {
 }
 #[test]
 fn dashboard_topic_tones_match_parser() {
-    let topic = crate::topics::find("dashboard", "w").unwrap().text;
+    let topic = crate::topics::find("dashboard").unwrap().text;
     let table = topic.split_once("| Tone | Use |").unwrap().1;
     let names: Vec<_> = table
         .lines()

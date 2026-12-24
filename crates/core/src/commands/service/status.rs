@@ -16,14 +16,16 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
 };
 
 fn args(command: clap::Command) -> clap::Command {
+    let path = arguments::invocation(&command);
     command
+        .after_help(format!("Examples:\n  {path} 'beta/*'"))
         .about("Report the state of matched services")
         .arg(
             Arg::new("patterns")
                 .value_name("PATTERNS")
                 .num_args(1..)
                 .action(ArgAction::Append)
-                .help("The services to report, as <scope>/<service> patterns; every one when none is given"),
+                .help("The services to report, as SCOPE/SERVICE patterns; every one when none is given"),
         )
         .arg(
             Arg::new("json")

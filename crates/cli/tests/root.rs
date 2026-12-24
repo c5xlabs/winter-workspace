@@ -103,7 +103,7 @@ fn provision_clean_refuses_a_missing_confirmation_and_points_to_its_own_help() {
 
     assert_eq!(stdout, "");
     assert!(
-        stderr.contains("provision clean needs --confirm-clean or --dry-run"),
+        stderr.contains("provision clean needs --yes or --dry-run"),
         "{stderr}"
     );
     assert!(
@@ -304,7 +304,7 @@ fn a_command_that_needs_a_workspace_exits_1_with_nothing_on_stdout_outside_any_w
 fn context_prints_the_root_with_no_workspace_and_an_unknown_topic_fails_on_stderr_alone() {
     let (stdout, stderr, exit) = run(&["context"]);
 
-    assert!(stdout.starts_with("Workspace guidance\n\n"), "{stdout}");
+    assert!(stdout.starts_with("# Workspace guidance\n\n"), "{stdout}");
     assert_eq!(stderr, "");
     assert_eq!(exit, Exit::Code(0));
 

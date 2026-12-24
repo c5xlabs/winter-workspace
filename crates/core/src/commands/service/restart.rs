@@ -16,14 +16,18 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
 };
 
 fn args(command: clap::Command) -> clap::Command {
-    command.about("Restart matched services").arg(
-        Arg::new("patterns")
-            .value_name("PATTERNS")
-            .required(true)
-            .num_args(1..)
-            .action(ArgAction::Append)
-            .help("The services to restart, as <scope>/<service> patterns"),
-    )
+    let path = arguments::invocation(&command);
+    command
+        .after_help(format!("Examples:\n  {path} beta/api"))
+        .about("Restart matched services")
+        .arg(
+            Arg::new("patterns")
+                .value_name("PATTERNS")
+                .required(true)
+                .num_args(1..)
+                .action(ArgAction::Append)
+                .help("The services to restart, as SCOPE/SERVICE patterns"),
+        )
 }
 
 fn params(matches: &ArgMatches) -> Result<Vec<String>, Termination> {

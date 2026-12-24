@@ -575,6 +575,7 @@ mod tests {
                 help_command: "winter-workspace env index --help".to_owned(),
             },
             fault: ParseFault::UnknownOption {
+                tip: String::new(),
                 name: "--nope".to_owned(),
             },
         }))

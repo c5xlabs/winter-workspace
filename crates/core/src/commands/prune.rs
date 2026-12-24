@@ -21,15 +21,18 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
 };
 
 fn args(command: clap::Command) -> clap::Command {
+    let path = crate::arguments::invocation(&command);
     command
+        .after_help(format!("Examples:\n  {path} --dry-run"))
         .about("Remove obsolete managed checkouts, links and agent files")
-        .before_help("--json needs --force or --dry-run.")
+        .before_help("--json needs --yes, --force or --dry-run.")
         .arg(
             Arg::new("dry-run")
                 .long("dry-run")
                 .action(ArgAction::SetTrue)
                 .help("Report what would change, and change nothing"),
         )
+        .arg(confirm::yes())
         .arg(
             Arg::new("force")
                 .long("force")
@@ -47,7 +50,7 @@ fn args(command: clap::Command) -> clap::Command {
 fn request(matches: &ArgMatches) -> Request {
     Request {
         dry_run: matches.get_flag("dry-run"),
-        force: matches.get_flag("force"),
+        force: matches.get_flag("yes") || matches.get_flag("force"),
         json: matches.get_flag("json"),
     }
 }
@@ -213,7 +216,7 @@ mod tests {
     }
 
     #[test]
-    fn the_three_options_are_read_and_nothing_else_is_accepted() {
+    fn the_options_are_read_and_nothing_else_is_accepted() {
         args(clap::Command::new("prune")).debug_assert();
         let none = Request {
             dry_run: false,
@@ -236,12 +239,14 @@ mod tests {
                 ..none
             }
         );
-        for arguments in [&["old"][..], &["--yes"][..]] {
-            assert_eq!(
-                parsed(arguments).expect_err("unsupported form").kind(),
-                clap::error::ErrorKind::UnknownArgument
-            );
-        }
+        assert_eq!(
+            request(&parsed(&["--yes", "--json"]).expect("confirmed JSON")),
+            request(&parsed(&["--force", "--json"]).expect("forced JSON"))
+        );
+        assert_eq!(
+            parsed(&["old"]).expect_err("unsupported form").kind(),
+            clap::error::ErrorKind::UnknownArgument
+        );
     }
 
     fn orphan(

@@ -44,7 +44,11 @@ fn text(id: &'static str, long: &'static str, help: &'static str) -> Arg {
 }
 
 fn args(command: clap::Command) -> clap::Command {
+    let path = arguments::invocation(&command);
     command
+        .after_help(format!(
+            "Examples:\n  {path} https://github.com/c5xlabs/winter.git"
+        ))
         .about("Add a repository to the workspace configuration")
         .arg(
             Arg::new("url")

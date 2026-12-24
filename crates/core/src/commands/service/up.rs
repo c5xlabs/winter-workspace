@@ -18,13 +18,15 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
 };
 
 fn args(command: clap::Command) -> clap::Command {
+    let path = arguments::invocation(&command);
     command
+        .after_help(format!("Examples:\n  {path} beta/api --wait"))
         .about("Launch services in the matched scopes")
         .before_help(
-            "Plain `up` launches the services and promises no more: it exits 0 even when a service dies\n\
-             right after its launch. `--wait` confirms that every selected service is running and none is\n\
-             unhealthy; a tmux service with an empty `cmd` and a process-compose process that ended with\n\
-             exit code 0 are not meant to keep running and pass while stopped. With tmux, a repeated `up`\n\
+            "Plain 'up' launches the services and promises no more: it exits 0 even when a service dies\n\
+             right after its launch. '--wait' confirms that every selected service is running and none is\n\
+             unhealthy; a tmux service with an empty 'cmd' and a process-compose process that ended with\n\
+             exit code 0 are not meant to keep running and pass while stopped. With tmux, a repeated 'up'\n\
              of a scope whose session runs relaunches the selected services that are stopped and leaves the\n\
              running ones alone.",
         )
@@ -34,7 +36,7 @@ fn args(command: clap::Command) -> clap::Command {
                 .required(true)
                 .num_args(1..)
                 .action(ArgAction::Append)
-                .help("The services to start, as <scope>/<service> patterns"),
+                .help("The services to start, as SCOPE/SERVICE patterns"),
         )
         .arg(
             Arg::new("wait")

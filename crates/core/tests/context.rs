@@ -23,7 +23,7 @@ fn no_topic_prints_the_title_of_the_root_a_blank_line_and_the_served_text() {
     let stdout = printed(&[]);
 
     let body = stdout
-        .strip_prefix("Workspace guidance\n\n")
+        .strip_prefix("# Workspace guidance\n\n")
         .expect("the title of root, then a blank line");
     assert!(body.starts_with(&safety_text("winter-workspace")), "{body}");
     assert!(body.ends_with('\n') && !body.ends_with("\n\n"));
@@ -33,22 +33,50 @@ fn no_topic_prints_the_title_of_the_root_a_blank_line_and_the_served_text() {
 fn the_topics_topic_prints_the_generated_listing() {
     let stdout = printed(&["topics"]);
 
-    assert!(stdout.starts_with("Workspace topics\n\n"), "{stdout}");
-    assert!(
-        stdout.contains("- `winter-workspace context context` — "),
-        "{stdout}"
-    );
-    assert!(
-        stdout.contains("- `winter-workspace context topics` — "),
-        "{stdout}"
-    );
+    assert!(stdout.contains("winter-workspace context context  The context command"));
+    for row in stdout.lines() {
+        let (command, title) = row.split_once("  ").expect("command and title");
+        let id = command
+            .strip_prefix("winter-workspace context ")
+            .expect("topic command");
+        assert!(
+            printed(&[id]).starts_with(&format!("# {title}\n\n")),
+            "{row}"
+        );
+    }
+}
+
+#[test]
+fn variables_is_discoverable_and_links_to_logging_and_tracing() {
+    let command = "`winter-workspace context variables`";
+    assert!(printed(&[]).contains(command));
+    assert!(printed(&["topics"]).contains("winter-workspace context variables  "));
+
+    let guide = InProcess::new(&["context", "variables", "--json"])
+        .run()
+        .document("variables");
+    assert_eq!(guide["next"], serde_json::json!(["logging", "tracing"]));
+    let text = guide["text"].as_str().expect("guide body");
+    for name in [
+        "WINTER_LOG_LEVEL",
+        "WINTER_GIT_TIMEOUT_S",
+        "WINTER_INVOKED_AS",
+        "WINTER_INVOCATION_CWD",
+        "WINTER_NESTED_CHAIN",
+        "WSD_UP_POLL_INTERVAL",
+        "WINTER_OTEL_EXPORTER_OTLP_ENDPOINT",
+        "WINTER_OTEL_EXPORTER_OTLP_HEADERS",
+        "WINTER_LAUNCH_TIME",
+    ] {
+        assert!(text.contains(name), "missing {name}");
+    }
 }
 
 #[test]
 fn the_context_topic_prints_only_itself() {
     let stdout = printed(&["context"]);
 
-    assert!(stdout.starts_with("The context command\n\n"), "{stdout}");
+    assert!(stdout.starts_with("# The context command\n\n"), "{stdout}");
     assert!(stdout.contains("winter:/workspace/<id>"), "{stdout}");
     assert!(!stdout.contains("Workspace safety"), "{stdout}");
 }
@@ -60,7 +88,7 @@ fn a_text_that_ends_with_a_line_break_is_followed_by_no_second_one() {
     assert_eq!(
         stdout,
         format!(
-            "Workspace safety rules\n\n{}",
+            "# Workspace safety rules\n\n{}",
             safety_text("winter-workspace")
         )
     );
@@ -71,7 +99,10 @@ fn a_text_that_ends_with_a_line_break_is_followed_by_no_second_one() {
 fn the_dashboard_topic_names_what_the_next_refresh_and_what_a_restart_reads() {
     let stdout = printed(&["dashboard"]);
 
-    assert!(stdout.starts_with("The terminal dashboard\n\n"), "{stdout}");
+    assert!(
+        stdout.starts_with("# The terminal dashboard\n\n"),
+        "{stdout}"
+    );
     assert!(
         stdout.contains("`[keybindings]` can change those actions"),
         "{stdout}"
@@ -186,7 +217,7 @@ fn json_is_one_document_whose_text_is_the_served_text_and_whose_next_is_the_refe
     let human = printed(&[]);
     assert_eq!(
         human,
-        format!("Workspace guidance\n\n{}", root["text"].as_str().unwrap())
+        format!("# Workspace guidance\n\n{}", root["text"].as_str().unwrap())
     );
 }
 
@@ -224,7 +255,7 @@ fn an_unknown_topic_ends_as_a_context_error_with_nothing_on_stdout() {
                 panic!("{args:?}: not a context error");
             };
             assert_eq!(named, id);
-            assert!(message.contains(&format!("{id:?}")), "{message}");
+            assert!(message.contains(&format!("'{id}'")), "{message}");
             assert!(
                 message.contains("`winter-workspace context topics`"),
                 "{message}"

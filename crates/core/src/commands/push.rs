@@ -23,16 +23,16 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
 };
 
 fn args(command: clap::Command) -> clap::Command {
+    let path = arguments::invocation(&command);
     command
+        .after_help(format!("Examples:\n  {path} beta/api"))
         .about("Push commits to each worktree's upstream branch")
         .arg(
             Arg::new("patterns")
                 .value_name("PATTERNS")
                 .num_args(1..)
                 .action(ArgAction::Append)
-                .help(
-                    "The worktrees to push, as <env>/<repo> patterns; every one when none is given",
-                ),
+                .help("The worktrees to push, as ENV/REPO patterns; every one when none is given"),
         )
         .arg(
             Arg::new("standalone")

@@ -19,7 +19,9 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
 };
 
 fn args(command: clap::Command) -> clap::Command {
+    let path = arguments::invocation(&command);
     command
+        .after_help(format!("Examples:\n  {path} beta/api"))
         .about("Remove upstream tracking without moving worktrees")
         .arg(
             Arg::new("patterns")
@@ -27,7 +29,7 @@ fn args(command: clap::Command) -> clap::Command {
                 .required(true)
                 .num_args(1..)
                 .action(ArgAction::Append)
-                .help("One or more <env>/<repo> patterns"),
+                .help("One or more ENV/REPO patterns"),
         )
         .arg(
             Arg::new("json")
