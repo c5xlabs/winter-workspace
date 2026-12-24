@@ -14,6 +14,7 @@ use ratatui_widgets::paragraph::Paragraph;
 use ratatui_widgets::table::TableState;
 
 use super::collect::{self, EnvState, Environment, Read, TargetFailure, cause, environment};
+use super::copy::{Checkout, Location, Subject};
 use super::decorate;
 use super::history::{self, Cause, Failure, capture};
 use super::keys::{ActionId, Step, Stop};
@@ -164,6 +165,20 @@ impl Screen for StandaloneDetail {
             name: self.name.clone(),
             kind: self.target,
         }
+    }
+
+    fn subject(&self) -> Option<Subject> {
+        let detail = self.detail.as_ref()?;
+        Some(Subject::checkout(
+            Location::Listed {
+                kind: self.target,
+                name: self.name.clone(),
+            },
+            Checkout {
+                name: self.name.clone(),
+                branch: Read::Ok(detail.branch.clone()),
+            },
+        ))
     }
 
     fn snapshot(&self) -> Option<Snapshot<'_>> {
@@ -998,6 +1013,15 @@ impl Screen for WorktreeDetail {
                 environment: self.env.clone(),
             },
         }
+    }
+
+    fn subject(&self) -> Option<Subject> {
+        self.header.as_ref()?;
+        let root = &self.launch.root;
+        Some(match self.rows.get(self.cursor) {
+            Some((name, read)) => Subject::worktree(root, &self.env, Checkout::probed(name, read)),
+            None => Subject::environment(root, &self.env),
+        })
     }
 
     fn snapshot(&self) -> Option<Snapshot<'_>> {

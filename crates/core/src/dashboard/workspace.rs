@@ -19,6 +19,7 @@ use super::widgets::{
 use ratatui_widgets::table::{Cell, Row, Table, TableState};
 
 use super::collect::{self, EnvState, Environment, Following, Overview, Project, Read};
+use super::copy::Subject;
 use super::decorate;
 use super::detail::{StandaloneDetail, WorktreeDetail};
 use super::history::{Cause, Failure, capture};
@@ -924,6 +925,10 @@ impl Screen for WorkspaceScreen {
             workspace: &o.workspace,
             environments: &o.environments,
         })
+    }
+
+    fn subject(&self) -> Option<Subject> {
+        self.copied()
     }
 
     fn reveal_environment(&mut self, name: &str, _: &mut Work<'_, '_>) -> Result<(), String> {

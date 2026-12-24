@@ -3,6 +3,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use super::copy::What;
 use super::detail::WorktreeDetail;
 use super::keys::ActionId;
 use super::selection::FocusIdentity;
@@ -13,8 +14,7 @@ use super::{Dashboard, Notice, ScreenKind, Session, Severity, Transition, next_s
 const LASTS: Duration = Duration::from_secs(4);
 
 impl Session<'_> {
-    /// Says why a key did nothing. A notice that is still shown is renewed, so that a repeated key does not fill
-    /// the screen.
+    /// Says why a key did nothing.
     pub(super) fn refuse(&mut self, text: impl Into<String>) {
         let notice = Notice {
             hidden_on: None,
@@ -23,8 +23,14 @@ impl Session<'_> {
             text: text.into(),
             batch: None,
         };
+        self.renew(notice, LASTS);
+    }
+
+    /// Shows `notice` for `lasts`. One of the same words that is still shown gives way, so that a repeated key does
+    /// not fill the screen.
+    pub(super) fn renew(&mut self, notice: Notice, lasts: Duration) {
         self.notices.held.retain(|(_, held)| *held != notice);
-        self.notices.notify(self.clock.monotonic(), notice, LASTS);
+        self.notices.notify(self.clock.monotonic(), notice, lasts);
     }
 }
 
@@ -35,6 +41,7 @@ impl Dashboard<'_, '_, '_> {
             return Transition::Stay;
         };
         let done = match action.0 {
+            _ if let Some(what) = What::of(action) => self.copy(what),
             "jump.services" => self.open_services(),
             "jump.environment" => self.open_environment(),
             _ => return top.on_action(action, &mut self.session, &mut self.work),

@@ -448,6 +448,9 @@ struct Events {
     lent: Mutex<Vec<Vec<u8>>>,
     /// The address of the interrupts and the grace of each terminal launch.
     interrupts: Mutex<Vec<(usize, Duration)>>,
+    /// The clipboard programs that take a text, and each command line with the text it took.
+    clipboards: Vec<&'static str>,
+    given: Mutex<Vec<(String, String)>>,
 }
 
 /// What one exchange was handed.
@@ -554,6 +557,27 @@ fn assert_isolated(call: &Call<'_>) {
     );
 }
 impl RunPrograms for Git<'_> {
+    fn run_input(
+        &self,
+        call: &Call<'_>,
+        bytes: &[u8],
+        _: Option<crate::programs::InputAck<'_>>,
+    ) -> io::Result<Finished> {
+        assert_eq!(call.program, Program::Shell);
+        let line = call.args[0].to_string_lossy().into_owned();
+        let takes = |program: &&str| line.starts_with(program);
+        let taken = self.events.clipboards.iter().any(takes);
+        if taken {
+            let text = String::from_utf8(bytes.to_vec()).expect("text");
+            locked(&self.events.given).push((line, text));
+        }
+        Ok(Finished {
+            exit: Exit::Code(if taken { 0 } else { 127 }),
+            stdout: Vec::new(),
+            stderr: Vec::new(),
+        })
+    }
+
     fn exchange(&self, exchange: &Exchange<'_>) -> Exchanged {
         let text = |word: &std::ffi::OsStr| word.to_string_lossy().into_owned();
         locked(&self.events.exchanged).push(Sent {
@@ -673,6 +697,10 @@ impl RunPrograms for Git<'_> {
             Some("rev-list") if args.iter().any(|arg| arg == "--left-right") => "0\t0\n",
             Some("rev-list") => "0\n",
             Some("symbolic-ref") => "refs/heads/main\n",
+            Some("rev-parse") if args.len() == 2 => "0123abcd\n",
+            Some("config") if args.iter().any(|arg| arg == "remote.origin.url") => {
+                "git@example.test:team/api.git\n"
+            }
             Some("config") if args.iter().any(|arg| arg.ends_with(".remote")) => "origin\n",
             Some("config") => "refs/heads/main\n",
             Some("log") => "subject\n",
@@ -727,6 +755,8 @@ struct Seen {
     snap_buffers: Vec<Buffer>,
     timeouts: Vec<Duration>,
     opened: bool,
+    /// The text the terminal was asked to put on its clipboard, in order.
+    copied: Vec<String>,
     /// The cells of each draw, in order.
     drawn: Vec<usize>,
     /// How many draws had been made at each reclaim.
@@ -829,6 +859,11 @@ impl Terminal for Scripted<'_, '_> {
             seen.screens.push(screen.clone());
             seen.screen = screen;
         }
+        Ok(())
+    }
+
+    fn copy(&mut self, text: &str) -> io::Result<()> {
+        locked(&self.opener.seen).copied.push(text.to_owned());
         Ok(())
     }
 

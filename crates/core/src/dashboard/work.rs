@@ -61,6 +61,7 @@ pub(crate) enum WorkKind {
     DockerStats,
     Init,
     Repository,
+    Copy,
     /// A deliberate plugin action's one-shot child, held to its own slot.
     PluginAction,
     /// One chunk of an observer's read series, among the shared read slots.
@@ -144,6 +145,8 @@ pub(crate) enum Outcome {
     /// A matrix load, or `None` when cancelled before reading.
     Matrix(Option<Result<crate::agent_cells::Tables, crate::termination::ConfigError>>),
     Services(super::services::Update),
+    /// How a copy went.
+    Copied(super::copy::Copied),
     /// How a background plugin action ended.
     PluginAction(Box<super::action::Report>),
     /// What one chunk of an observer's read series said.
@@ -161,6 +164,7 @@ impl Outcome {
             }
             Outcome::Matrix(_)
             | Outcome::Services(_)
+            | Outcome::Copied(_)
             | Outcome::PluginAction(_)
             | Outcome::Observed(_) => {}
             Outcome::Init(_)
@@ -796,6 +800,7 @@ mod tests {
             | Outcome::Standalone(_)
             | Outcome::Matrix(_)
             | Outcome::Repository(_)
+            | Outcome::Copied(_)
             | Outcome::PluginAction(_)
             | Outcome::Observed(_)
             | Outcome::Services(_) => 0,

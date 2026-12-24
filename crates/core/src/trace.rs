@@ -266,6 +266,7 @@ pub(crate) mod roots {
     pub const LOAD_REPO_DETAIL: &str = "dashboard load repo detail";
     pub const LOAD_AGENT_MATRIX: &str = "dashboard load agent matrix";
     pub const SETUP: &str = "dashboard setup";
+    pub const COPY: &str = "dashboard copy";
     pub const PLUGIN_ACTION: &str = "dashboard plugin action";
     pub const PLUGIN_OBSERVATION: &str = "dashboard plugin observation";
 }

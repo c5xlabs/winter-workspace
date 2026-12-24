@@ -1,10 +1,13 @@
-//! Moving the overview's cursor straight to a repository with changes or to a named environment.
+//! Where the overview's cursor is, whatever the layout: moving it straight to a repository with changes or to a named
+//! environment, and what a copy takes from there.
 
 use super::{Focus, WorkspaceScreen, env_cell};
 use crate::config_model::DashboardLayout;
 use crate::dashboard::collect::{Overview, Read};
+use crate::dashboard::copy::{Checkout, Location, Subject};
 use crate::dashboard::keys::{Step, Stop};
 use crate::status::Probed;
+use crate::workspace_files::PROJECTS_DIR;
 
 /// Where the cursor is, in the order a jump visits: the table's rows, then each environment's repositories,
 /// whatever the layout draws as rows. The label of an environment comes before its repositories, and a label
@@ -41,6 +44,53 @@ impl WorkspaceScreen {
             environment,
             repository,
         }
+    }
+
+    /// What the cursor names for a copy. The label of a repository is its source checkout.
+    pub(super) fn copied(&self) -> Option<Subject> {
+        let o = self.overview()?;
+        let root = &o.workspace.root;
+        Some(match self.place(o) {
+            Place::Row(row) => {
+                let row = o.table.get(row)?;
+                let location = Location::Listed {
+                    kind: row.kind,
+                    name: row.name.clone(),
+                };
+                let branch = match &row.state {
+                    Read::Ok(read) => Read::Ok(read.branch.clone()),
+                    Read::Absent => Read::Absent,
+                    Read::Unreadable => Read::Unreadable,
+                };
+                Subject::checkout(
+                    location,
+                    Checkout {
+                        name: row.name.clone(),
+                        branch,
+                    },
+                )
+            }
+            Place::Grid {
+                environment,
+                repository,
+            } => {
+                let environment = environment.and_then(|i| o.environments.get(i));
+                let project = repository.and_then(|i| Some((i, o.projects.get(i)?)));
+                match (environment, project) {
+                    (Some(env), Some((i, project))) => Subject::worktree(
+                        root,
+                        &env.name,
+                        Checkout::probed(&project.name, env_cell(env, i)),
+                    ),
+                    (Some(env), None) => Subject::environment(root, &env.name),
+                    (None, Some((_, project))) => Subject::checkout(
+                        Location::At(root.join(PROJECTS_DIR).join(&project.name)),
+                        Checkout::probed(&project.name, &project.source),
+                    ),
+                    (None, None) => return None,
+                }
+            }
+        })
     }
 
     /// Puts the cursor on `environment`, on `repository` of it when one is given and otherwise on what the

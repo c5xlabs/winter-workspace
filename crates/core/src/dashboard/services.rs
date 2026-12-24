@@ -19,6 +19,7 @@ use ratatui_core::terminal::Frame;
 use ratatui_core::text::{Line, Span};
 use ratatui_widgets::paragraph::{Paragraph, Wrap};
 
+use super::copy::{Location, Served, Subject};
 use super::plugin_manifest::Scope;
 use super::selection::FocusIdentity;
 use super::work::{Done, Outcome, Work, WorkKind};
@@ -502,6 +503,29 @@ impl Screen for Services {
     /// No plugin action applies to a service.
     fn focus_scopes(&self) -> Vec<Scope> {
         Vec::new()
+    }
+
+    fn subject(&self) -> Option<Subject> {
+        let row = self.selected()?;
+        let root = &self.data.root;
+        let place = if row.scope == WORKSPACE_SCOPE {
+            Subject {
+                location: Location::At(root.clone()),
+                environment: None,
+                checkout: None,
+                service: None,
+            }
+        } else {
+            Subject::environment(root, &row.scope)
+        };
+        Some(Subject {
+            service: Some(Served {
+                name: row.status.name.clone(),
+                port: row.status.ports.first().copied(),
+                log: self.detail.as_ref().map(detail::Detail::shown_log),
+            }),
+            ..place
+        })
     }
 
     fn reveal_environment(&mut self, name: &str, work: &mut Work<'_, '_>) -> Result<(), String> {
