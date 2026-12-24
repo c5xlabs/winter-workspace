@@ -27,6 +27,67 @@ impl ActionId {
     }
 }
 
+/// What a jump moves the focus between.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Stop {
+    /// A repository with changes.
+    Change,
+    /// A service that failed.
+    Failure,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Step {
+    Previous,
+    Next,
+}
+
+impl Step {
+    /// The next of `stops`, which ascend, before or after `from`. There is none past either end.
+    pub(crate) fn from<T: PartialOrd>(
+        self,
+        from: &T,
+        stops: impl DoubleEndedIterator<Item = T>,
+    ) -> Option<T> {
+        let mut stops = stops;
+        match self {
+            Self::Previous => stops.rfind(|stop| stop < from),
+            Self::Next => stops.find(|stop| stop > from),
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Previous => "previous",
+            Self::Next => "next",
+        }
+    }
+}
+
+impl Stop {
+    /// What says that a jump found nowhere to go.
+    pub(crate) fn none(self, step: Step) -> String {
+        let what = match self {
+            Self::Change => "repository with changes",
+            Self::Failure => "failed service",
+        };
+        format!("No {} {what}", step.name())
+    }
+}
+
+impl ActionId {
+    /// The jump the action is, if it is one.
+    pub(crate) fn jump(self) -> Option<(Stop, Step)> {
+        Some(match self.0 {
+            "jump.change_prev" => (Stop::Change, Step::Previous),
+            "jump.change_next" => (Stop::Change, Step::Next),
+            "jump.failure_prev" => (Stop::Failure, Step::Previous),
+            "jump.failure_next" => (Stop::Failure, Step::Next),
+            _ => return None,
+        })
+    }
+}
+
 /// An opaque reference to one enabled plugin action of the session. The session resolves its labels; the keymap
 /// only hands it back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -182,7 +243,7 @@ mod tests {
     }
 
     #[test]
-    fn no_default_is_a_sequence_and_nothing_is_reported() {
+    fn no_default_single_key_waits_and_nothing_is_reported() {
         let mut keys = default_test_keymap();
         let mut notices = Notices::default();
         for key in [plain('r'), plain('x'), ENTER] {

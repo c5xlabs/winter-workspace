@@ -5,9 +5,28 @@ use crate::dashboard::{ScreenKind, keys::ActionId};
 pub(crate) struct Action {
     pub id: ActionId,
     pub screen: ScreenKind,
+    /// The other screens the binding applies on, after the bindings of their own.
+    pub also: &'static [ScreenKind],
     /// Empty for actions available only through an explicit user binding.
     pub default: &'static str,
     pub footer: Option<&'static str>,
+    /// Whether the binding gives way where another claims its keys: any plugin action's, and at its default keys
+    /// also one the configuration sets.
+    pub yields: bool,
+}
+
+impl Action {
+    /// Whether the binding applies on `screen`.
+    pub(crate) fn applies(&self, screen: ScreenKind) -> bool {
+        self.screen == screen || self.also.contains(&screen)
+    }
+}
+
+/// Whether the binding of `id` gives way to a plugin's on the same keys.
+pub(crate) fn yields(id: ActionId) -> bool {
+    ACTIONS
+        .iter()
+        .any(|action| action.id == id && action.yields)
 }
 
 pub(crate) const EXTENSION_PREFIX: &str = "plugin.";
@@ -21,12 +40,33 @@ const fn action(
     Action {
         id: ActionId(id),
         screen,
+        also: &[],
         default,
         footer,
+        yields: false,
     }
 }
 
-use ScreenKind::{Agents, Standalone, Workspace, Worktree};
+/// An action of several screens that gives way to the bindings of plugins.
+const fn shared(id: &'static str, screens: &'static [ScreenKind], default: &'static str) -> Action {
+    let [screen, also @ ..] = screens else {
+        panic!("an action applies on a screen");
+    };
+    Action {
+        also,
+        yields: true,
+        ..action(id, *screen, default, None)
+    }
+}
+
+const fn jump(id: &'static str, default: &'static str) -> Action {
+    Action {
+        also: &[Worktree, Agents],
+        ..action(id, Workspace, default, None)
+    }
+}
+
+use ScreenKind::{Agents, Services, Standalone, Workspace, Worktree};
 pub(crate) const ACTIONS: &[Action] = &[
     action("workspace.refresh", Workspace, "r", Some("Refresh")),
     action("workspace.fetch_all", Workspace, "F", Some("Fetch all")),
@@ -43,8 +83,8 @@ pub(crate) const ACTIONS: &[Action] = &[
     action("workspace.open_agent_matrix", Workspace, "", None),
     action("app.quit", Workspace, "q", Some("Quit")),
     action("worktree.open_detail", Workspace, "<enter>", None),
-    action("workspace.jump_prev", Workspace, "<C-k>", None),
-    action("workspace.jump_next", Workspace, "<C-j>", None),
+    jump("workspace.jump_prev", "<C-k>"),
+    jump("workspace.jump_next", "<C-j>"),
     action("worktree.refresh", Worktree, "r", Some("Refresh")),
     action("worktree.open_log", Worktree, "", None),
     action("worktree.back", Worktree, "q", Some("Back")),
@@ -57,6 +97,12 @@ pub(crate) const ACTIONS: &[Action] = &[
     action("standalone.back", Standalone, "q", Some("Back")),
     action("agent_matrix.refresh", Agents, "r", Some("Refresh")),
     action("agent_matrix.setup", Agents, "I", Some("setup")),
+    shared("jump.change_prev", &[Workspace, Worktree], "[c"),
+    shared("jump.change_next", &[Workspace, Worktree], "]c"),
+    shared("jump.failure_prev", &[Services], "[f"),
+    shared("jump.failure_next", &[Services], "]f"),
+    shared("jump.services", &[Workspace, Worktree], "gs"),
+    shared("jump.environment", &[Services], "ge"),
 ];
 
 #[cfg(test)]
@@ -96,6 +142,12 @@ mod tests {
             ("standalone.back", Standalone, "q", Some("Back")),
             ("agent_matrix.refresh", Agents, "r", Some("Refresh")),
             ("agent_matrix.setup", Agents, "I", Some("setup")),
+            ("jump.change_prev", Workspace, "[c", None),
+            ("jump.change_next", Workspace, "]c", None),
+            ("jump.failure_prev", Services, "[f", None),
+            ("jump.failure_next", Services, "]f", None),
+            ("jump.services", Workspace, "gs", None),
+            ("jump.environment", Services, "ge", None),
         ];
         let actual: Vec<_> = ACTIONS
             .iter()
@@ -109,6 +161,26 @@ mod tests {
                 "{}",
                 action.id.0
             );
+        }
+    }
+
+    #[test]
+    fn the_defaults_of_a_screen_never_claim_the_same_keys() {
+        let leader = parse_leader("\\").unwrap();
+        for screen in [Workspace, Worktree, Standalone, Services, Agents] {
+            let bound: Vec<_> = ACTIONS
+                .iter()
+                .filter(|action| action.applies(screen) && !action.default.is_empty())
+                .map(|action| (action.id.0, parse(action.default, &leader).unwrap().keys))
+                .collect();
+            for (id, keys) in &bound {
+                for (other, longer) in &bound {
+                    assert!(
+                        id == other || !longer.starts_with(keys),
+                        "{id} and {other} on {screen:?}"
+                    );
+                }
+            }
         }
     }
 
@@ -129,20 +201,22 @@ mod tests {
         let expected: Vec<Vec<String>> = ACTIONS
             .iter()
             .map(|action| {
-                let screen = match action.screen {
+                let name = |screen: &ScreenKind| match screen {
                     Workspace => "Workspace",
                     Worktree => "Environment",
                     Standalone => "Repository",
                     Agents => "Agent view",
-                    crate::dashboard::ScreenKind::History
-                    | crate::dashboard::ScreenKind::Services
-                    | crate::dashboard::ScreenKind::Winter => {
-                        unreachable!("no action is bound there")
-                    }
+                    Services => "Services",
+                    ScreenKind::History => "Diagnostics",
+                    ScreenKind::Winter => unreachable!("no action is bound there"),
                 };
+                let screens: Vec<&str> = std::iter::once(&action.screen)
+                    .chain(action.also)
+                    .map(name)
+                    .collect();
                 vec![
                     format!("`{}`", action.id.0),
-                    screen.to_owned(),
+                    screens.join(", "),
                     format!("`{}`", action.default),
                     action.footer.unwrap_or("none").to_owned(),
                 ]

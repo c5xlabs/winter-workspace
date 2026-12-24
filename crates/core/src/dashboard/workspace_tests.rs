@@ -44,6 +44,8 @@ const PROJECTS: &str = "main_branch = \"main\"\n\
 #[derive(Default)]
 struct Git {
     broken: AtomicBool,
+    /// The checkouts with an uncommitted file.
+    dirty: std::sync::Mutex<Vec<std::path::PathBuf>>,
 }
 
 impl RunPrograms for Git {
@@ -59,10 +61,20 @@ impl RunPrograms for Git {
                 stderr: b"broken".to_vec(),
             });
         }
+        let dirty = self
+            .dirty
+            .lock()
+            .expect("dirty")
+            .iter()
+            .any(|path| path == call.cwd);
         let stdout = match args.first().map(|a| a.as_ref()) {
+            Some("status") if dirty => {
+                "# branch.oid abc\0# branch.head topic\0# branch.upstream origin/topic\0# branch.ab +0 -0\0? new\0"
+            }
             Some("status") => {
                 "# branch.oid abc\0# branch.head topic\0# branch.upstream origin/topic\0# branch.ab +0 -0\0"
             }
+            Some("ls-files") if dirty => "new\0",
             Some("rev-list") if args.iter().any(|a| a == "--left-right") => "0\t0\n",
             Some("rev-list") => "0\n",
             Some("symbolic-ref") => "refs/heads/main\n",

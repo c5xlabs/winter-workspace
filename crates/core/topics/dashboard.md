@@ -13,11 +13,25 @@ Use `1` for Repositories, `2` for Services, `3` for Agent Matrix, `4` for Diagno
 Ctrl+1 through Ctrl+5 also switch tabs on terminals that report those chords. The footer shows the current screen's
 main keys. Ctrl+C and Ctrl+Q quit from every screen.
 The action keys below are defaults; `[keybindings]` can change those actions. On each screen, a single-key action
-binding is native only when its key occurs nowhere in that screen's resolved multi-key bindings. Screen navigation
+binding is native only when its key occurs nowhere in the multi-key bindings configured for that screen. Screen navigation
 takes precedence over a conflicting native binding when the screen uses that key. If the key occurs anywhere in a
 multi-key binding, including a non-prefix position, the single-key action is instead dispatched before screen navigation.
 Sequence prefixes are also matched before screen keys and can intercept a navigation key.
 A numeric tab shortcut runs only if the current screen and keymap leave the key unhandled.
+
+The keys of this table are the defaults that go from place to place. Each stops at the last one, and a notice says when
+there is nowhere to go.
+
+| Keys | Where | Moves to |
+| ---- | ----- | -------- |
+| `[c`, `]c` | Workspace, Environment | the previous or next repository with uncommitted files or commits its main branch lacks; a standalone repository's commits are compared with its upstream |
+| `[f`, `]f` | Services | the previous or next failed service |
+| `gs` | Workspace, Environment | the services of the environment under the cursor |
+| `ge` | Services | the environment of the selected service |
+
+A service has failed when it cannot be observed, when it runs and its health check fails, or when its pane, process, or
+container is still there but its program has ended, unless it is declared to end. A service that was stopped or never
+started has not failed.
 
 ### Workspace
 
@@ -361,7 +375,7 @@ workspace overview and in environment detail; repository detail shows none yet.
 
 ## Keybindings
 
-`[keybindings]` rebinds the actions below. The two `workspace.jump_*` bindings also apply in Environment detail.
+`[keybindings]` rebinds the actions below. A binding applies on each screen named.
 The footer shows a label when the screen exposes that action as a native binding.
 
 | Action | Screen | Default | Footer |
@@ -376,8 +390,8 @@ The footer shows a label when the screen exposes that action as a native binding
 | `workspace.open_agent_matrix` | Workspace | `` | none |
 | `app.quit` | Workspace | `q` | Quit |
 | `worktree.open_detail` | Workspace | `<enter>` | none |
-| `workspace.jump_prev` | Workspace | `<C-k>` | none |
-| `workspace.jump_next` | Workspace | `<C-j>` | none |
+| `workspace.jump_prev` | Workspace, Environment, Agent view | `<C-k>` | none |
+| `workspace.jump_next` | Workspace, Environment, Agent view | `<C-j>` | none |
 | `worktree.refresh` | Environment | `r` | Refresh |
 | `worktree.open_log` | Environment | `` | none |
 | `worktree.back` | Environment | `q` | Back |
@@ -390,6 +404,12 @@ The footer shows a label when the screen exposes that action as a native binding
 | `standalone.back` | Repository | `q` | Back |
 | `agent_matrix.refresh` | Agent view | `r` | Refresh |
 | `agent_matrix.setup` | Agent view | `I` | setup |
+| `jump.change_prev` | Workspace, Environment | `[c` | none |
+| `jump.change_next` | Workspace, Environment | `]c` | none |
+| `jump.failure_prev` | Services | `[f` | none |
+| `jump.failure_next` | Services | `]f` | none |
+| `jump.services` | Workspace, Environment | `gs` | none |
+| `jump.environment` | Services | `ge` | none |
 
 `agent_matrix.setup` runs `%program% setup`, which can change the workspace.
 Keybindings whose ids start with `plugin.` bind plugin actions; see [Plugin action keys](#plugin-action-keys).
@@ -467,9 +487,12 @@ A key works where the focus is: the action runs at the most specific of its decl
 | Root, product, harness, or repository-only label | workspace |
 | Loading, or any other tab | none |
 
-Native keys always win. A plugin key is refused when it holds Ctrl+C or Ctrl+Q, starts with a tab key (`1` to `5`),
+Native keys win, except those of the actions below `agent_matrix.setup` in the table under
+[Keybindings](#keybindings): where a plugin key equals, starts, or extends one of those, the plugin key works and the
+native one does not, for as long as the plugin action applies to what has the focus. A key you configure for another
+action also replaces such an action's default, unreported. A plugin key is refused when it holds Ctrl+C or Ctrl+Q, starts with a tab key (`1` to `5`),
 Enter, Esc, Tab, an arrow, Page Up or Down, Home or End (or `h`, `j`, `k`, `l` on the overview), or equals, starts, or
-extends a native binding of that screen. A refused or invalid override is reported and the declared key is tried; a
+extends any other native binding of that screen. A refused or invalid override is reported and the declared key is tried; a
 refused or invalid declared key leaves the action unbound there. When two plugin actions bind the same keys where both
 apply, both ids are reported and neither works there; elsewhere each keeps its key. A `plugin.` id that names no
 enabled action is reported and ignored.

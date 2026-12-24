@@ -3,7 +3,8 @@
 //!
 //! A binding is compiled per area a focus can be in, never per screen alone: an action is active in an area when
 //! its declared scopes meet that area's scope chain. Fixed exits, tab navigation, screen-owned keys and the resolved
-//! native bindings always win; a plugin key that would shadow one of them, or be a prefix of one, is refused. Two
+//! native bindings win; a plugin key that would shadow one of them, or be a prefix of one, is refused. A native action
+//! that yields is the exception: a plugin key on its keys takes them in that area, and nothing is reported. Two
 //! plugin actions binding the same keys in an area are both left out of that area only.
 
 use std::collections::HashMap;
@@ -18,7 +19,8 @@ use crate::dashboard::terminal::{Key, KeyCode, Modifiers};
 use crate::dashboard::{ScreenKind, quits};
 use crate::termination::repr;
 
-use super::actions::EXTENSION_PREFIX;
+use super::actions::{EXTENSION_PREFIX, yields};
+use super::overlap;
 use super::spec;
 
 /// One enabled plugin action as the session knows it.
@@ -399,7 +401,7 @@ fn refusal(screen: ScreenKind, keys: &[Key], natives: &[(Vec<Key>, ActionId)]) -
     }
     natives
         .iter()
-        .find(|(native, _)| native.starts_with(keys) || keys.starts_with(native))
+        .find(|(native, action)| !yields(*action) && overlap(native, keys))
         .map(|(native, action)| {
             format!(
                 "conflicts with {} bound to {}",

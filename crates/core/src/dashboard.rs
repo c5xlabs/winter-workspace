@@ -48,6 +48,7 @@ pub(crate) mod detail;
 pub(crate) mod history;
 pub(crate) mod keymap;
 pub(crate) mod keys;
+mod navigate;
 mod observation;
 mod observers;
 pub(crate) mod plugin_manifest;
@@ -526,7 +527,7 @@ impl Dashboard<'_, '_, '_> {
             };
             let transition = match item {
                 _ if moved => continue,
-                Fed::Action(action) => top.on_action(action, &mut self.session, &mut self.work),
+                Fed::Action(action) => self.perform(action),
                 Fed::Plugin(handle) => {
                     action::start(
                         &mut self.session,
@@ -603,7 +604,7 @@ impl Dashboard<'_, '_, '_> {
                     continue;
                 }
                 Fed::Action(_) | Fed::Plugin(_) if moved => continue,
-                Fed::Action(action) => top.on_action(action, &mut self.session, &mut self.work),
+                Fed::Action(action) => self.perform(action),
                 Fed::Plugin(handle) => {
                     // A plugin action follows no cursor: it resolves against the focus the key was fed in.
                     if Focus::of(top.as_ref()) == focus {
@@ -627,9 +628,7 @@ impl Dashboard<'_, '_, '_> {
                     match top.on_key(key, &mut self.session, &mut self.work) {
                         Some(transition) => transition,
                         None => match native {
-                            Some(action) => {
-                                top.on_action(action, &mut self.session, &mut self.work)
-                            }
+                            Some(action) => self.perform(action),
                             None => Tab::shortcut(key).map_or(Transition::Stay, Transition::Select),
                         },
                     }
@@ -937,6 +936,11 @@ pub(crate) trait Screen {
     /// The accepted snapshot the focus was read from, or none while the screen shows none.
     fn snapshot(&self) -> Option<selection::Snapshot<'_>> {
         None
+    }
+
+    /// Puts the focus on the environment `name`, or answers why the screen cannot.
+    fn reveal_environment(&mut self, name: &str, _: &mut Work<'_, '_>) -> Result<(), String> {
+        Err(format!("This screen does not show {name}"))
     }
 
     /// The generation of the snapshot the focus was read from; it changes whenever the screen accepts a new one.

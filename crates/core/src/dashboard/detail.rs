@@ -16,7 +16,7 @@ use ratatui_widgets::table::TableState;
 use super::collect::{self, EnvState, Environment, Read, TargetFailure, cause, environment};
 use super::decorate;
 use super::history::{self, Cause, Failure, capture};
-use super::keys::ActionId;
+use super::keys::{ActionId, Step, Stop};
 use super::observers::Observers;
 use super::plugins::PluginRegistry;
 use super::selection::{FocusIdentity, Snapshot};
@@ -24,6 +24,7 @@ use super::terminal::{Key, KeyCode, Modifiers};
 use super::text::one_line;
 use super::widgets::{clip, draw_scrollbar, reserve_scrollbar};
 use super::work::{Done, Outcome, Work, WorkKind, WorkerPorts};
+use super::workspace::jumps::changed;
 use super::workspace::{
     Poll, branch_label, cell, env_title, refresh_status, repo_table, spinner_frame,
 };
@@ -799,6 +800,22 @@ impl WorktreeDetail {
         }
     }
 
+    /// Moves the cursor to the next repository with changes, or says that there is none.
+    fn jump(&mut self, stop: Stop, step: Step, session: &mut Session<'_>, work: &mut Work<'_, '_>) {
+        let to = step.from(
+            &self.cursor,
+            self.rows
+                .iter()
+                .enumerate()
+                .filter(|(_, (_, read))| stop == Stop::Change && changed(read))
+                .map(|(row, _)| row),
+        );
+        match to {
+            Some(row) => self.move_to(row, work),
+            None => session.refuse(stop.none(step)),
+        }
+    }
+
     fn scroll_table_to(&mut self, to: usize) {
         self.table_scroll = to.min(self.max_table_scroll());
     }
@@ -1076,6 +1093,10 @@ impl Screen for WorktreeDetail {
         if let Some(key) = action.focus_key() {
             return self.on_key(key, session, work).unwrap_or(Transition::Stay);
         }
+        if let Some((stop, step)) = action.jump() {
+            self.jump(stop, step, session, work);
+            return Transition::Stay;
+        }
         match action.0 {
             "worktree.refresh" => self.start_refresh(work, session.clock.monotonic()),
             "worktree.open_log" => return Transition::Select(super::Tab::Diagnostics),
@@ -1159,6 +1180,7 @@ impl Screen for WorktreeDetail {
         ]
         .contains(&action.0)
             || action.focus_key().is_some()
+            || action.jump().is_some()
     }
 
     fn on_done(

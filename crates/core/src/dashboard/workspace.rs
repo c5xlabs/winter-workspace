@@ -36,6 +36,7 @@ use crate::status::Probed;
 use crate::trace::roots;
 use time::OffsetDateTime;
 
+pub(super) mod jumps;
 pub(super) mod operations;
 mod snow;
 pub(super) use snow::Snow;
@@ -925,6 +926,10 @@ impl Screen for WorkspaceScreen {
         })
     }
 
+    fn reveal_environment(&mut self, name: &str, _: &mut Work<'_, '_>) -> Result<(), String> {
+        self.reveal(name)
+    }
+
     fn focus_generation(&self) -> u64 {
         self.generation
     }
@@ -1189,6 +1194,12 @@ impl Screen for WorkspaceScreen {
         if let Some(key) = action.focus_key() {
             return self.on_key(key, session, work).unwrap_or(Transition::Stay);
         }
+        if let Some((stop, step)) = action.jump() {
+            if let Err(why) = self.jump(stop, step) {
+                session.refuse(why);
+            }
+            return Transition::Stay;
+        }
         if let Some(operation) = operations::Operation::from_action(action) {
             self.start_operation(operation, session, work);
             return Transition::Stay;
@@ -1326,7 +1337,7 @@ impl Screen for WorkspaceScreen {
     }
 
     fn handles(&self, action: ActionId) -> bool {
-        if operations::Operation::from_action(action).is_some() {
+        if operations::Operation::from_action(action).is_some() || action.jump().is_some() {
             return true;
         }
         matches!(
