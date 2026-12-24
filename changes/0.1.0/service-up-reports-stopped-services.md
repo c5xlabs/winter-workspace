@@ -12,6 +12,8 @@ process-compose daemon stays up after its last process ends, until `service down
 
 ## Upgrade
 
-`--wait` now requires each selected service to be running, apart from a tmux service with an empty `cmd` and a
-process-compose process that ended with exit code 0: give a service that is expected to stop one of those forms, or
-leave it out of the waited patterns. The first `service up` after the upgrade restarts the process-compose services.
+Breaking: `winter workspace service up --wait` now requires each selected service to be running, apart from a tmux
+service with an empty `cmd` and a process-compose process that ended with exit code 0: give a service that is expected
+to stop one of those forms, or leave it out of the waited patterns. The first `service up` of an environment after the
+upgrade restarts its running process-compose services, and the shared ones, because each one loads its variables through
+the version that started it.
