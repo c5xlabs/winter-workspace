@@ -481,7 +481,12 @@ fn settle_service(
         table
             .children(pane.pid)
             .map(|children| !children.is_empty() || holds(host, service, pane))
-            .map_err(|error| format!("could not tell whether its pane is busy: {error}"))
+            .map_err(|error| {
+                format!(
+                    "could not tell whether its pane is busy: {}",
+                    error.with_steps(name.as_str())
+                )
+            })
     };
     if up(table)? {
         return Ok(());

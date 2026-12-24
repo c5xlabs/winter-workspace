@@ -267,12 +267,27 @@ impl TerminationFailure {
     /// The failure and, when nothing was signalled, how to stop the processes of `session` by hand.
     pub(super) fn with_steps(&self, session: &str) -> String {
         if self.signalled_nothing() {
-            format!(
-                "{self}; the session {session} was left as it is: stop the panes' processes by hand, then \
-                 `tmux -L winter kill-session -t '={session}:'`"
-            )
+            format!("{self}; {}", by_hand(session))
         } else {
             self.to_string()
+        }
+    }
+}
+
+/// How to stop the processes of `session` by hand, once Workspace has left it as it is.
+pub(super) fn by_hand(session: &str) -> String {
+    format!(
+        "the session {session} was left as it is: stop the panes' processes by hand, then \
+         `tmux -L winter kill-session -t '={session}:'`"
+    )
+}
+
+impl ProcessError {
+    /// The error and, for a native interface that failed, how to stop the processes of `session` by hand.
+    pub(super) fn with_steps(&self, session: &str) -> String {
+        match self {
+            Self::Native(_) => format!("{self}; {}", by_hand(session)),
+            _ => self.to_string(),
         }
     }
 }
@@ -518,6 +533,29 @@ mod tests {
             ]
         ));
         assert_eq!(signals(&host).len(), 6, "the other signals are still sent");
+    }
+
+    #[test]
+    fn a_native_read_failure_carries_the_by_hand_steps_and_a_program_failure_does_not() {
+        let native = ProcessError::Native(
+            "proc_pidinfo answered 136 bytes where 192 were expected".to_owned(),
+        );
+        let message = native.with_steps("winter-alpha");
+        assert!(
+            message.starts_with("proc_pidinfo answered 136 bytes"),
+            "{message}"
+        );
+        assert!(message.contains("by hand"), "{message}");
+        assert!(
+            message.contains("kill-session -t '=winter-alpha:'"),
+            "{message}"
+        );
+
+        let missing = ProcessError::Missing { program: "pgrep" };
+        assert_eq!(
+            missing.with_steps("winter-alpha"),
+            "pgrep not found on PATH"
+        );
     }
 
     #[test]

@@ -207,6 +207,11 @@ run the `tmux` on `PATH` with `-f /dev/null` on a socket in a directory of their
 socket name, never the user's default server, and kill that server and remove the directory as the fixture drops. A real
 deadline bounds only the wait for the fixture's processes to appear or end.
 
+`crates/core/tests/service_tmux_real_macos.rs` also runs only on macOS, in the same job. As the
+[real tmux exception](#real-tmux-exception) does, it runs the tmux it finds, Homebrew's or the system's, on a socket in
+its tree through a `tmux` of the tree, and kills that server as the fixture drops. It runs `service up`, `down`, and
+`restart` in process, and asks only whether the pids its services wrote and the panes' shells still run.
+
 ## What a test never does
 
 Every test of the library, the binary, and the support package runs inside its isolated tree and reaches nothing outside

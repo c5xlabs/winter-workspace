@@ -108,6 +108,8 @@ A module `x` is `x.rs`, with its children in `x/`. The architecture test fails o
 - `crates/core/src/libproc.rs` — the macOS libproc calls: `proc_pidinfo`, `proc_listchildpids`, `proc_pidfdinfo`, the
   `dlsym` lookup of `proc_signal_with_audittoken` and its call, and the reads of the structures they fill, each checked
   against its declared size first.
+- `crates/core/tests/service_tmux_real_macos.rs` — the `kill(pid, 0)` that asks whether a process of its fixture still
+  runs.
 - `crates/core/src/programs.rs` — the `pre_exec` hooks of the two children it starts for a caller that supplies the
   descriptors: the one that makes an exchange's child the leader of a new session, and the terminal launch's, which maps
   the request descriptor to 3, marks every descriptor above it close-on-exec with `close_range(2)` or a bounded
