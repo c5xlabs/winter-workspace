@@ -111,14 +111,8 @@ The split is `announce`, the job that creates the release.
 
 One failure may be rerun instead: a `release-install` job that never started because GitHub had no machine for it. It
 has no steps, and its annotation says that the job was not acquired by a runner. The job only reads what is published,
-so rerun that one job:
-
-```bash
-gh run rerun --repo <owner/repo> --job <job-id>
-```
-
-Once it passes, the release run is a success and counts for promotion. Any other failure, one in a step of that job
-included, is a failed release.
+so rerun that one job from the run's page on GitHub. Once it passes, the release run is a success and counts for
+promotion. Any other failure, one in a step of that job included, is a failed release.
 
 A failed candidate needs a higher `rc.N`. A failed stable release needs a new version, which starts with a candidate.
 
