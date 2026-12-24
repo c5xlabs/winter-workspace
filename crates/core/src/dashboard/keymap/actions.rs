@@ -114,6 +114,7 @@ pub(crate) const ACTIONS: &[Action] = &[
     shared("copy.repository_address", CHECKOUTS, "yr"),
     shared("copy.service_address", &[Services], "yu"),
     shared("copy.log", &[Services], "yl"),
+    shared("services.start_all", &[Services], "U"),
 ];
 
 /// The screens that show a checkout.
@@ -172,6 +173,7 @@ mod tests {
             ("copy.repository_address", Workspace, "yr", None),
             ("copy.service_address", Services, "yu", None),
             ("copy.log", Services, "yl", None),
+            ("services.start_all", Services, "U", None),
         ];
         let actual: Vec<_> = ACTIONS
             .iter()

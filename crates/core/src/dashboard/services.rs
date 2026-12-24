@@ -9,6 +9,7 @@ mod jumps;
 mod logs;
 mod metrics;
 mod table;
+mod whole;
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -171,6 +172,8 @@ impl Row {
     }
 }
 
+const BUSY: &str = "Wait for the current workspace operation to finish";
+
 enum Phase {
     Idle,
     Reading,
@@ -288,8 +291,65 @@ impl Services {
         }
     }
 
+    /// Whether the services shown are those last observed, and nothing is under way.
+    fn settled(&self) -> bool {
+        !self.stale && matches!(self.phase, Phase::Idle) && !self.due.is_zero()
+    }
+
+    /// Shows `progress` while a worker acts on the services `acted` picks. Only a fresh status can admit them for
+    /// sampling again, even if their handles survive.
+    fn act(&mut self, progress: String, acted: impl Fn(&Row) -> bool, work: &mut Work<'_, '_>) {
+        self.phase = Phase::Acting(progress);
+        if let Some(detail) = &mut self.detail {
+            detail.stop(self.id, work);
+        }
+        for row in self.data.rows.iter_mut().filter(|row| acted(row)) {
+            row.sampling_suspended = true;
+            row.usage = None;
+            row.sample_at = None;
+            row.pid = None;
+        }
+        self.metrics.reconcile(self.id, &self.data, work);
+        self.rebuild();
+    }
+
+    /// Says in the page why a key did nothing, unless an action is under way there.
+    fn warn(&mut self, now: Duration, why: &str) {
+        if !matches!(self.phase, Phase::Acting(_)) {
+            self.feedback = Some((
+                now + Duration::from_secs(2),
+                Line::styled(format!(" {why}"), Style::new().fg(Color::Yellow)),
+            ));
+        }
+    }
+
+    /// What is to be done to every service of the selected one's environment, or why nothing can be.
+    fn whole(&self, session: &Session<'_>, work: &Work<'_, '_>) -> Result<whole::Whole, String> {
+        if session.busy(work) {
+            return Err(BUSY.to_owned());
+        }
+        if !self.settled() || session.clock.monotonic() >= self.due {
+            return Err("Service status is being read; try again".to_owned());
+        }
+        let row = self
+            .selected()
+            .ok_or_else(|| "Select a service of an environment".to_owned())?;
+        whole::Whole::start(&self.data, &row.scope)
+    }
+
+    fn start_all(&mut self, session: &Session<'_>, work: &mut Work<'_, '_>) {
+        match self.whole(session, work) {
+            Ok(whole) => {
+                let scope = whole.scope().to_owned();
+                let progress = whole.begin(self.id, work);
+                self.act(progress, |row| row.scope == scope, work);
+            }
+            Err(why) => self.warn(session.clock.monotonic(), &why),
+        }
+    }
+
     fn action(&self) -> Option<actions::Action> {
-        if self.stale || !matches!(self.phase, Phase::Idle) || self.due.is_zero() {
+        if !self.settled() {
             return None;
         }
         actions::Action::available(&self.data, self.selected()?)
@@ -538,7 +598,9 @@ impl Screen for Services {
         session: &mut Session<'_>,
         work: &mut Work<'_, '_>,
     ) -> Transition {
-        if let Some((stop, step)) = action.jump()
+        if action.0 == "services.start_all" {
+            self.start_all(session, work);
+        } else if let Some((stop, step)) = action.jump()
             && let Err(why) = self.jump(stop, step, work)
         {
             session.refuse(why);
@@ -547,7 +609,7 @@ impl Screen for Services {
     }
 
     fn handles(&self, action: ActionId) -> bool {
-        action.jump().is_some()
+        action.jump().is_some() || action.0 == "services.start_all"
     }
 
     fn takes(&self, key: Key) -> bool {
@@ -629,39 +691,16 @@ impl Screen for Services {
                     && let Some(row) = self.selected()
                 {
                     let progress = action.start(self.id, &self.data, row, work);
-                    let index = self
-                        .data
-                        .rows
-                        .iter()
-                        .position(|item| std::ptr::eq(item, row));
-                    self.phase = Phase::Acting(progress);
-                    if let Some(detail) = &mut self.detail {
-                        detail.stop(self.id, work);
-                    }
-                    if let Some(index) = index {
-                        // Only a fresh status can re-admit this instance, even if its handle survives.
-                        self.data.rows[index].sampling_suspended = true;
-                        self.data.rows[index].usage = None;
-                        self.data.rows[index].sample_at = None;
-                        self.data.rows[index].pid = None;
-                        self.metrics.reconcile(self.id, &self.data, work);
-                        self.rebuild();
-                    }
-                } else if !matches!(self.phase, Phase::Acting(_)) {
-                    self.feedback = Some((
-                        now + Duration::from_secs(2),
-                        Line::styled(
-                            if busy {
-                                " Wait for the current workspace operation to finish".to_owned()
-                            } else {
-                                format!(
-                                    " {} unavailable · check service state and selection",
-                                    action.label()
-                                )
-                            },
-                            Style::new().fg(Color::Yellow),
-                        ),
-                    ));
+                    let address = inventory::Address::of(row);
+                    self.act(progress, |row| address.matches(row), work);
+                } else if busy {
+                    self.warn(now, BUSY);
+                } else {
+                    let label = action.label();
+                    self.warn(
+                        now,
+                        &format!("{label} unavailable · check service state and selection"),
+                    );
                 }
             }
             code => {

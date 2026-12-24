@@ -127,7 +127,7 @@ impl Row {
     }
 }
 
-fn literal(value: &str) -> bool {
+pub(super) fn literal(value: &str) -> bool {
     !value.is_empty()
         && !is_glob(value)
         && value.trim() == value

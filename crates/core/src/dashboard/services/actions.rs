@@ -14,11 +14,11 @@ use crate::diagnostics::Diagnostics;
 use crate::process::Interrupts;
 use crate::scope_env::{Consumer, launch_environment};
 use crate::services::dispatch::{
-    CellResult, DispatchPorts, Dispatched, PerDispatch, ScopeEnvs, Verb, declared_scope, dispatch,
-    dispatch_with,
+    CellOutcome, CellResult, DispatchPorts, Dispatched, PerDispatch, ScopeEnvs, Verb,
+    declared_scope, dispatch, dispatch_with,
 };
 use crate::services::restart::{Restarted, restart};
-use crate::services::{self, ReadDeclared};
+use crate::services::{self, ProviderIndex, ReadDeclared};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Action {
@@ -95,7 +95,7 @@ impl Action {
             move |ports, _| {
                 let result = request.execute(ports, &target);
                 Outcome::Services(Update::Action(Completion {
-                    action: self,
+                    label: self.label(),
                     target,
                     result,
                 }))
@@ -111,7 +111,7 @@ struct Request {
 }
 
 #[derive(Debug, thiserror::Error)]
-enum Failure {
+pub(super) enum Failure {
     #[error(transparent)]
     Verification(#[from] collect::VerificationError),
     #[error("Workspace, declaration or observed service changed; refresh and try again")]
@@ -184,34 +184,15 @@ impl Request {
                         budget: Duration::from_secs(120),
                     }
                 };
-                let dispatched = if address.backend == super::Backend::Docker {
-                    let registry =
-                        crate::state_registry::read_in_order(ports.files, &workspace.root)
-                            .map_err(|_| Failure::Environment)?;
-                    let mut scopes = PerDispatch::new(registry.into_iter().collect());
-                    let launch = scopes
-                        .get(&ports, diag, &address.scope, Consumer::Launch)
-                        .as_ref()
-                        .map_err(|_| Failure::Environment)?;
-                    if ClientRoute::observed(address.backend, &launch_environment(launch))
-                        != ClientRoute::Invocation
-                    {
-                        return Err(Failure::ScopedDocker);
-                    }
-                    if (worker.cancelled)() {
-                        return Err(Failure::Changed);
-                    }
-                    dispatch_with(&ports, diag, &index, verb, &patterns, &mut scopes)
-                } else {
-                    dispatch(&ports, diag, &index, verb, &patterns)
-                };
-                let Dispatched::Ran {
-                    cells,
-                    interrupted: false,
-                } = dispatched.map_err(|_| Failure::Refused)?
-                else {
-                    return Err(Failure::Refused);
-                };
+                let cells = run(
+                    worker,
+                    &ports,
+                    diag,
+                    &index,
+                    verb,
+                    &address.scope,
+                    &patterns,
+                )?;
                 let [cell] = cells.as_slice() else {
                     return Err(Failure::Refused);
                 };
@@ -221,14 +202,7 @@ impl Request {
                 {
                     return Err(Failure::Refused);
                 }
-                match &cell.result {
-                    CellResult::Ok => {}
-                    CellResult::NotMade => return Err(Failure::Refused),
-                    CellResult::Scope(_) => return Err(Failure::Environment),
-                    CellResult::Failed(error) => {
-                        return Err(Failure::Provider(address.backend.name(), error.exit));
-                    }
-                }
+                succeeded(cell)?;
             }
             Action::Restart => {
                 let Restarted::Ran {
@@ -253,15 +227,70 @@ impl Request {
     }
 }
 
+/// Dispatches `verb` to `patterns` of the environment or workspace `scope`, over the providers of `ports`, and
+/// answers every call it was to make. Docker is refused where the scope selects a client of its own.
+pub(super) fn run(
+    worker: &WorkerPorts<'_>,
+    ports: &DispatchPorts<'_>,
+    diag: &mut Diagnostics<'_>,
+    index: &ProviderIndex<'_>,
+    verb: Verb,
+    scope: &str,
+    patterns: &[String],
+) -> Result<Vec<CellOutcome>, Failure> {
+    let docker = index
+        .entries
+        .iter()
+        .any(|entry| entry.provider.backend() == super::Backend::Docker);
+    let dispatched = if docker {
+        let registry = crate::state_registry::read_in_order(ports.files, &ports.workspace.root)
+            .map_err(|_| Failure::Environment)?;
+        let mut scopes = PerDispatch::new(registry.into_iter().collect());
+        let launch = scopes
+            .get(ports, diag, scope, Consumer::Launch)
+            .as_ref()
+            .map_err(|_| Failure::Environment)?;
+        if ClientRoute::observed(super::Backend::Docker, &launch_environment(launch))
+            != ClientRoute::Invocation
+        {
+            return Err(Failure::ScopedDocker);
+        }
+        if (worker.cancelled)() {
+            return Err(Failure::Changed);
+        }
+        dispatch_with(ports, diag, index, verb, patterns, &mut scopes)
+    } else {
+        dispatch(ports, diag, index, verb, patterns)
+    };
+    match dispatched.map_err(|_| Failure::Refused)? {
+        Dispatched::Ran {
+            cells,
+            interrupted: false,
+        } => Ok(cells),
+        _ => Err(Failure::Refused),
+    }
+}
+
+pub(super) fn succeeded(cell: &CellOutcome) -> Result<(), Failure> {
+    match &cell.result {
+        CellResult::Ok => Ok(()),
+        CellResult::NotMade => Err(Failure::Refused),
+        CellResult::Scope(_) => Err(Failure::Environment),
+        CellResult::Failed(error) => Err(Failure::Provider(cell.backend.name(), error.exit)),
+    }
+}
+
+/// How an action on one service, or on all of an environment, went.
 pub(crate) struct Completion {
-    action: Action,
-    target: String,
-    result: Result<(), Failure>,
+    /// The action, as the footer names it.
+    pub(super) label: &'static str,
+    pub(super) target: String,
+    pub(super) result: Result<(), Failure>,
 }
 
 impl Completion {
     pub(super) fn report(self, session: &mut Session<'_>) -> Line<'static> {
-        let summary = format!("{} {}", self.action.label(), clean(&self.target));
+        let summary = format!("{} {}", self.label, clean(&self.target));
         match self.result {
             Ok(()) => Line::styled(
                 format!(" {summary} · request accepted; refreshing status"),
