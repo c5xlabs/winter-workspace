@@ -7,6 +7,7 @@
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
 use super::SOCKET;
@@ -18,7 +19,8 @@ use super::processes::{OsProcessTable, ProcessError, ProcessTable, terminate};
 use super::selection::{Selected, declared_in, select_target};
 use crate::diagnostics;
 use crate::files::LockGuard;
-use crate::programs::{Exit, Group, Program};
+use crate::process::Interrupts;
+use crate::programs::{Exit, Group, Program, RunPrograms};
 use crate::scope_env::{LaunchEnvironment, WORKSPACE_SCOPE};
 use crate::services::provider::{Invocation, ProviderFailure, Target, helper_call};
 
@@ -556,7 +558,7 @@ fn wait_for_dependencies(
         };
         let deadline = call.host.monotonic() + budget;
         loop {
-            let ready = poll_ready(call, &pattern)?;
+            let ready = watched_poll(call, client, name, scope, &pattern)?;
             if call.interrupts.pending() {
                 return Ok(false);
             }
@@ -589,21 +591,63 @@ fn wait_for_dependencies(
     Ok(true)
 }
 
+/// [`poll_ready`] while the session is looked at every [`STOP_POLL`] beside it: once the session is no longer this
+/// workspace's, or an interrupt is pending, the read is ended at once rather than when a slow health probe of the
+/// dependency returns. The caller then looks at the interrupt and the session itself.
+fn watched_poll(
+    call: &Invocation<'_, '_>,
+    client: &TmuxClient<'_>,
+    name: &SessionName,
+    scope: &str,
+    pattern: &str,
+) -> Result<bool, ProviderFailure> {
+    let ended = Interrupts::new();
+    let interrupts = call.interrupts;
+    // The read runs under `ended`, so the invocation's own interrupt is held here for as long as it runs, as the
+    // read would otherwise hold it.
+    interrupts.defer();
+    let (done, watching) = mpsc::channel::<()>();
+    let ready = std::thread::scope(|threads| {
+        let ended = &ended;
+        threads.spawn(move || {
+            while let Err(RecvTimeoutError::Timeout) = watching.recv_timeout(STOP_POLL) {
+                let gone = !matches!(client.ownership(name, scope), Ok(Ownership::Owned));
+                if interrupts.pending() || gone {
+                    ended.note();
+                    return;
+                }
+            }
+        });
+        let ready = poll_ready(call.programs, call.root, ended, pattern);
+        drop(done);
+        ready
+    });
+    interrupts.release();
+    ready
+}
+
 /// One `winter-workspace service status <pattern> --json` read: whether the service of `pattern` is ready. A read that
 /// cannot be started is a failure; one that ends otherwise than with a status document naming the service is
 /// not ready.
-fn poll_ready(call: &Invocation<'_, '_>, pattern: &str) -> Result<bool, ProviderFailure> {
+fn poll_ready(
+    programs: &dyn RunPrograms,
+    root: &Path,
+    interrupts: &Interrupts,
+    pattern: &str,
+) -> Result<bool, ProviderFailure> {
     let args = [
         OsStr::new("service"),
         OsStr::new("status"),
         OsStr::new(pattern),
         OsStr::new("--json"),
     ];
-    let mut poll = helper_call(&args, call.root);
+    let mut poll = helper_call(&args, root);
     poll.program = Program::Workspace;
-    poll.group = Group::Shared;
-    poll.interrupts = Some(call.interrupts);
-    let finished = call.programs.run(&poll).map_err(|error| {
+    // In a group of its own, so that ending the read also ends the health probe it runs; an interrupt of the
+    // terminal reaches it through `interrupts`.
+    poll.group = Group::Own;
+    poll.interrupts = Some(interrupts);
+    let finished = programs.run(&poll).map_err(|error| {
         refusal(format!(
             "could not start `winter-workspace service status {pattern} --json` to wait for dependency {pattern}: {error}"
         ))
@@ -921,6 +965,10 @@ mod tests {
         /// Answers taken in turn per pattern, the last one repeating; they take precedence.
         sequences: Mutex<Vec<(&'static str, std::collections::VecDeque<Finished>)>>,
         calls: Mutex<Vec<Recorded>>,
+        /// A status read that hangs until it is interrupted, the session gone from its start, as when `down`
+        /// stops the scope while a slow health probe of the dependency runs.
+        hanging: bool,
+        gone: std::sync::atomic::AtomicBool,
     }
 
     impl Script {
@@ -986,6 +1034,22 @@ mod tests {
                 interruptible: call.interrupts.is_some(),
                 null_stdin: matches!(call.stdin, Stdin::Null),
             });
+            if self.hanging && line.contains("service status") {
+                self.gone.store(true, std::sync::atomic::Ordering::SeqCst);
+                // Nothing is ever sent: each wait is a bounded pause of 10 ms, 1000 of them at most.
+                let (_keep, never) = std::sync::mpsc::channel::<()>();
+                let mut left = 1000;
+                while !call.interrupts.is_some_and(Interrupts::pending) {
+                    assert!(left > 0, "the status read was never ended");
+                    left -= 1;
+                    let _ = never.recv_timeout(Duration::from_millis(10));
+                }
+                return Ok(ended(-1, "killed"));
+            }
+            if self.gone.load(std::sync::atomic::Ordering::SeqCst) && line.contains("list-sessions")
+            {
+                return Ok(done(""));
+            }
             for (pattern, queue) in self.sequences.lock().expect("sequences").iter_mut() {
                 if line.contains(*pattern) {
                     let next = if queue.len() > 1 {
@@ -1307,7 +1371,7 @@ mod tests {
         assert_eq!(poll.program, "winter-workspace");
         assert_eq!(poll.line, "service status alpha/db --json");
         assert_eq!(poll.cwd, "/ws");
-        assert!(poll.shared && poll.interruptible && poll.null_stdin);
+        assert!(!poll.shared && poll.interruptible && poll.null_stdin);
     }
 
     #[test]
@@ -1340,6 +1404,30 @@ mod tests {
         assert!(!programs.ran("kill-session"));
         // The stop is seen within the pause between two polls of the dependency, not at its end.
         assert!(started.host.monotonic() < DEPENDENCY_POLL);
+    }
+
+    #[test]
+    fn a_session_stopped_while_the_status_of_a_dependency_is_read_ends_that_read() {
+        let programs = Script {
+            hanging: true,
+            ..serving("")
+        };
+        let started = start_budget(host(), &programs, &declared(), Duration::from_secs(30));
+
+        assert_eq!(
+            started.answer,
+            Err(refusal(
+                "alpha: was stopped while service 'api' waited for dependency alpha/db; nothing more was launched; \
+                 sent: db, web; not sent: api"
+                    .to_owned()
+            ))
+        );
+        assert!(
+            programs
+                .sent()
+                .iter()
+                .all(|line| !line.contains("/api.launch"))
+        );
     }
 
     #[test]
