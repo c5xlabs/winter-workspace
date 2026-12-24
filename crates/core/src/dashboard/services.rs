@@ -31,6 +31,7 @@ use super::{
 use crate::scope_env::WORKSPACE_SCOPE;
 use crate::services::provider::{Backend, Health, ServiceStatus, State};
 use table::Section;
+use whole::Change;
 
 const INTERVAL: Duration = Duration::from_secs(5);
 const HEADERS: [&str; 8] = [
@@ -193,6 +194,8 @@ pub(super) struct Services {
     due: Duration,
     stale: bool,
     feedback: Option<(Duration, Line<'static>)>,
+    /// What is to be stopped once the user agrees. No status is read meanwhile, so what is asked about is what is shown.
+    asked: Option<whole::Whole>,
 }
 
 impl Services {
@@ -210,6 +213,7 @@ impl Services {
             due: Duration::ZERO,
             stale: false,
             feedback: None,
+            asked: None,
         }
     }
 
@@ -279,6 +283,7 @@ impl Services {
 
     fn poll_status(&mut self, now: Duration, work: &mut Work<'_, '_>) {
         if matches!(self.phase, Phase::Idle)
+            && self.asked.is_none()
             && (work.take_service_refresh_request() || now >= self.due)
         {
             self.phase = Phase::Reading;
@@ -323,8 +328,13 @@ impl Services {
         }
     }
 
-    /// What is to be done to every service of the selected one's environment, or why nothing can be.
-    fn whole(&self, session: &Session<'_>, work: &Work<'_, '_>) -> Result<whole::Whole, String> {
+    /// What `change` is to do to every service of the selected one's environment, or why it cannot.
+    fn whole(
+        &self,
+        change: Change,
+        session: &Session<'_>,
+        work: &Work<'_, '_>,
+    ) -> Result<whole::Whole, String> {
         if session.busy(work) {
             return Err(BUSY.to_owned());
         }
@@ -334,18 +344,49 @@ impl Services {
         let row = self
             .selected()
             .ok_or_else(|| "Select a service of an environment".to_owned())?;
-        whole::Whole::start(&self.data, &row.scope)
+        whole::Whole::new(&self.data, &row.scope, change)
     }
 
     fn start_all(&mut self, session: &Session<'_>, work: &mut Work<'_, '_>) {
-        match self.whole(session, work) {
-            Ok(whole) => {
-                let scope = whole.scope().to_owned();
-                let progress = whole.begin(self.id, work);
-                self.act(progress, |row| row.scope == scope, work);
-            }
+        match self.whole(Change::Start, session, work) {
+            Ok(whole) => self.change_all(whole, work),
             Err(why) => self.warn(session.clock.monotonic(), &why),
         }
+    }
+
+    /// Asks before the services are stopped, once they could be.
+    fn ask_to_stop_all(&mut self, session: &Session<'_>, work: &Work<'_, '_>) {
+        match self.whole(Change::Stop, session, work) {
+            Ok(whole) => self.asked = Some(whole),
+            Err(why) => self.warn(session.clock.monotonic(), &why),
+        }
+    }
+
+    /// Takes the answer to the question: `y` stops the services, and any other key leaves them.
+    fn answer(
+        &mut self,
+        whole: whole::Whole,
+        key: Key,
+        session: &Session<'_>,
+        work: &mut Work<'_, '_>,
+    ) {
+        let now = session.clock.monotonic();
+        if key.code != KeyCode::Char('y') || key.modifiers != Modifiers::default() {
+            self.warn(
+                now,
+                &format!("The services of {} were left alone", whole.scope()),
+            );
+        } else if session.busy(work) {
+            self.warn(now, BUSY);
+        } else {
+            self.change_all(whole, work);
+        }
+    }
+
+    fn change_all(&mut self, whole: whole::Whole, work: &mut Work<'_, '_>) {
+        let scope = whole.scope().to_owned();
+        let progress = whole.begin(self.id, work);
+        self.act(progress, |row| row.scope == scope, work);
     }
 
     fn action(&self) -> Option<actions::Action> {
@@ -403,6 +444,15 @@ impl Screen for Services {
             return;
         }
         let now = session.clock.monotonic();
+        let question = self.asked.as_ref().map(|whole| {
+            Line::styled(
+                format!(
+                    " Stop every service of {}? Press y to stop them",
+                    clean(whole.scope())
+                ),
+                Style::new().fg(Color::Yellow).add_modifier(Modifier::BOLD),
+            )
+        });
         let feedback = match &self.phase {
             Phase::Acting(text) => Some(Line::styled(text.clone(), PALETTE.accent())),
             _ => self
@@ -411,6 +461,7 @@ impl Screen for Services {
                 .filter(|(until, _)| now < *until)
                 .map(|(_, line)| line.clone()),
         };
+        let feedback = question.or(feedback);
         if let Some(detail) = &mut self.detail {
             detail.draw(
                 frame,
@@ -600,6 +651,8 @@ impl Screen for Services {
     ) -> Transition {
         if action.0 == "services.start_all" {
             self.start_all(session, work);
+        } else if action.0 == "services.stop_all" {
+            self.ask_to_stop_all(session, work);
         } else if let Some((stop, step)) = action.jump()
             && let Err(why) = self.jump(stop, step, work)
         {
@@ -609,7 +662,7 @@ impl Screen for Services {
     }
 
     fn handles(&self, action: ActionId) -> bool {
-        action.jump().is_some() || action.0 == "services.start_all"
+        action.jump().is_some() || matches!(action.0, "services.start_all" | "services.stop_all")
     }
 
     fn takes(&self, key: Key) -> bool {
@@ -653,6 +706,10 @@ impl Screen for Services {
         session: &mut Session<'_>,
         work: &mut Work<'_, '_>,
     ) -> Option<Transition> {
+        if let Some(asked) = self.asked.take() {
+            self.answer(asked, key, session, work);
+            return Some(Transition::Stay);
+        }
         if !self.takes(key) {
             return None;
         }
@@ -712,11 +769,21 @@ impl Screen for Services {
         Some(Transition::Stay)
     }
 
+    fn asks(&self) -> bool {
+        self.asked.is_some()
+    }
+
     fn own_footer(&self) -> Vec<(Key, String, &'static str)> {
         let plain = |code| Key {
             code,
             modifiers: Modifiers::default(),
         };
+        if self.asks() {
+            return vec![
+                (plain(KeyCode::Char('y')), "y".into(), "Stop them"),
+                (plain(KeyCode::Esc), "any other key".into(), "Leave them"),
+            ];
+        }
         let mut entries = if self.detail.is_some() {
             vec![
                 (plain(KeyCode::Esc), "Esc/q".into(), "Back"),

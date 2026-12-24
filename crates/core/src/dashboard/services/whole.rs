@@ -1,5 +1,5 @@
-//! Starting every service of one environment, which is always named: never the workspace's own services, and never
-//! those of several environments.
+//! Starting or stopping every service of one environment, which is always named: never the workspace's own services,
+//! and never those of several environments.
 
 use std::time::Duration;
 
@@ -14,8 +14,15 @@ use crate::process::Interrupts;
 use crate::services::dispatch::{DispatchPorts, Verb};
 use crate::services::{self, ReadDeclared};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Change {
+    Start,
+    Stop,
+}
+
 /// The services of one environment as they were observed, which must still hold when the worker acts.
 pub(super) struct Whole {
+    change: Change,
     root: std::path::PathBuf,
     scope: String,
     services: Vec<(Address, Instance)>,
@@ -45,19 +52,29 @@ fn observed(data: &Snapshot, scope: &str) -> Result<Vec<(Address, Instance)>, St
 }
 
 impl Whole {
-    /// The services of the environment `scope`, all of which are to be started, or why they are not.
-    pub(super) fn start(data: &Snapshot, scope: &str) -> Result<Self, String> {
+    /// The services of the environment `scope`, all of which are to be changed, or why they are not.
+    pub(super) fn new(data: &Snapshot, scope: &str, change: Change) -> Result<Self, String> {
         if scope == WORKSPACE_SCOPE || !literal(scope) {
             return Err("Select a service of an environment".to_owned());
         }
         let services = observed(data, scope)?;
-        let startable = |row: &Row| {
-            row.scope == scope && row.declared && !row.utility && row.status.state != State::Running
+        let running = |row: &Row| row.status.state == State::Running;
+        let left = |row: &Row| {
+            row.scope == scope
+                && match change {
+                    Change::Start => row.declared && !row.utility && !running(row),
+                    // What ended by itself can still hold a container, a pane, or a log.
+                    Change::Stop => running(row) || row.status.handle.is_some(),
+                }
         };
-        if !data.rows.iter().any(startable) {
-            return Err(format!("Every service of {scope} is running"));
+        if !data.rows.iter().any(left) {
+            return Err(match change {
+                Change::Start => format!("Every service of {scope} is running"),
+                Change::Stop => format!("No service of {scope} is running"),
+            });
         }
         Ok(Self {
+            change,
             root: data.root.clone(),
             scope: scope.to_owned(),
             services,
@@ -70,7 +87,11 @@ impl Whole {
 
     /// Starts the worker, and answers the words shown while it runs.
     pub(super) fn begin(self, id: u64, work: &mut Work<'_, '_>) -> String {
-        let progress = format!(" Starting every service of {}…", clean(&self.scope));
+        let (verb, label) = match self.change {
+            Change::Start => ("Starting", "Up all of"),
+            Change::Stop => ("Stopping", "Down all of"),
+        };
+        let progress = format!(" {verb} every service of {}…", clean(&self.scope));
         work.start(
             id,
             WorkKind::ServiceAction,
@@ -78,7 +99,7 @@ impl Whole {
             move |ports, _| {
                 let result = self.execute(ports);
                 Outcome::Services(Update::Action(Completion {
-                    label: "Up all of",
+                    label,
                     target: self.scope,
                     result,
                 }))
@@ -123,8 +144,11 @@ impl Whole {
         };
         let active = services::active(&ports).map_err(|_| Failure::Unverified)?;
         let index = services::declared_index(&ports, diag, &active, ReadDeclared::Always);
-        let verb = Verb::Up {
-            budget: Duration::from_secs(120),
+        let verb = match self.change {
+            Change::Start => Verb::Up {
+                budget: Duration::from_secs(120),
+            },
+            Change::Stop => Verb::Down,
         };
         let cells = run(worker, &ports, diag, &index, verb, &self.scope, &patterns)?;
         if cells.is_empty() || cells.iter().any(|cell| cell.target.scope != self.scope) {
@@ -237,7 +261,7 @@ mod tests {
     }
 
     fn start(data: &Snapshot, scope: &str) -> Whole {
-        Whole::start(data, scope).unwrap_or_else(|why| panic!("{why}"))
+        Whole::new(data, scope, Change::Start).unwrap_or_else(|why| panic!("{why}"))
     }
 
     #[test]
@@ -251,6 +275,32 @@ mod tests {
         for line in made.iter() {
             assert!(line.contains(" up ") && !line.contains("beta"), "{line}");
         }
+    }
+
+    #[test]
+    fn every_service_of_the_one_environment_is_stopped() {
+        let docker = Docker::default();
+        *docker.running.lock().expect("running") = true;
+        with(&docker, |worker, data| {
+            let stop =
+                Whole::new(&data, "alpha", Change::Stop).unwrap_or_else(|why| panic!("{why}"));
+            stop.execute(worker).expect("stopped");
+        });
+        let made = docker.made.lock().expect("made");
+        assert!(!made.is_empty());
+        for line in made.iter() {
+            assert!(line.contains(" down") && !line.contains("beta"), "{line}");
+        }
+    }
+
+    #[test]
+    fn what_is_not_running_is_not_stopped() {
+        with(&Docker::default(), |_, data| {
+            assert_eq!(
+                Whole::new(&data, "alpha", Change::Stop).err().as_deref(),
+                Some("No service of alpha is running")
+            );
+        });
     }
 
     #[test]
@@ -279,7 +329,7 @@ mod tests {
     #[test]
     fn only_a_named_environment_whose_services_are_all_known_is_acted_on() {
         with(&Docker::default(), |_, mut data| {
-            let why = |data: &Snapshot, scope: &str| Whole::start(data, scope).err();
+            let why = |data: &Snapshot, scope: &str| Whole::new(data, scope, Change::Start).err();
             for scope in [WORKSPACE_SCOPE, "", "*", "alpha/api", "-x"] {
                 assert_eq!(
                     why(&data, scope).as_deref(),

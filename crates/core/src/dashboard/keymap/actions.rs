@@ -115,6 +115,7 @@ pub(crate) const ACTIONS: &[Action] = &[
     shared("copy.service_address", &[Services], "yu"),
     shared("copy.log", &[Services], "yl"),
     shared("services.start_all", &[Services], "U"),
+    shared("services.stop_all", &[Services], "X"),
     shared("jump.top", EVERYWHERE, "gg"),
     shared("jump.bottom", EVERYWHERE, "G"),
 ];
@@ -179,6 +180,7 @@ mod tests {
             ("copy.service_address", Services, "yu", None),
             ("copy.log", Services, "yl", None),
             ("services.start_all", Services, "U", None),
+            ("services.stop_all", Services, "X", None),
             ("jump.top", Workspace, "gg", None),
             ("jump.bottom", Workspace, "G", None),
         ];

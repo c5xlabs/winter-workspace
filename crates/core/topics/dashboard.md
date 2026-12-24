@@ -121,6 +121,10 @@ the workspace's own services or on a second environment. It is refused when the 
 environment cannot be verified, when a Docker client is selected for the environment alone, and when the services differ
 from those shown by the time it would act.
 
+`X` stops every service of that environment, as `%program% service down <env>` does, under the same conditions. It asks
+first: `y` stops them, and any other key leaves them alone. Unlike `d` and `R`, it also reaches running tmux services
+and existing containers, since it ends all of the environment's services rather than one of them.
+
 Only one repository operation, reconciliation, or service lifecycle action can run at a time. A second request is
 refused. Switching tabs does not release the running operation.
 
@@ -443,6 +447,7 @@ The footer shows a label when the screen exposes that action as a native binding
 | `copy.service_address` | Services | `yu` | none |
 | `copy.log` | Services | `yl` | none |
 | `services.start_all` | Services | `U` | none |
+| `services.stop_all` | Services | `X` | none |
 | `jump.top` | Workspace, Environment, Repository, Services, Agent view, Diagnostics | `gg` | none |
 | `jump.bottom` | Workspace, Environment, Repository, Services, Agent view, Diagnostics | `G` | none |
 

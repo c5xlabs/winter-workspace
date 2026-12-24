@@ -206,3 +206,80 @@ fn the_ends_of_what_has_the_focus_are_reached_on_each_screen() {
     ran.success();
     assert_eq!(ran.seen.copied, ["/ws/beta", "/ws/alpha"]);
 }
+
+/// Presses `U` and `X` on services that cannot be observed, which are never acted on.
+#[test]
+fn services_that_cannot_be_verified_are_neither_started_nor_stopped_together() {
+    let rig = served();
+    let mut steps = vec![Step::Wait(WORKSPACE), press('2'), Step::Wait("beta/api")];
+    for key in ['U', 'X'] {
+        steps.extend([
+            press(key),
+            Step::Wait("alpha/api cannot be verified"),
+            Step::Pass(Duration::from_secs(3)),
+        ]);
+    }
+    steps.push(Step::Key(ctrl('q')));
+    rig.run(steps).success();
+    assert!(!rig.events.programs().contains(&Program::Workspace));
+}
+
+/// A session on the Services page of `alpha` and `beta`, whose service runs in docker, that ends with `keys` answered
+/// by `said`.
+fn asked_to_stop<'r>(rig: &'r Rig, answer: Step<'r>, said: &'static str) -> Ran {
+    let steps = vec![
+        Step::Wait(WORKSPACE),
+        press('2'),
+        Step::Wait("beta/api"),
+        press('G'),
+        press('X'),
+        Step::Wait("Stop every service of beta? Press y to stop them"),
+        // Nothing is read while the question stands, so it stays about what is shown.
+        Step::Pass(Duration::from_secs(20)),
+        Step::Snap,
+        answer,
+        Step::Wait(said),
+        Step::Key(ctrl('q')),
+    ];
+    let ran = rig.run(steps);
+    ran.success();
+    ran
+}
+
+fn in_docker() -> Rig {
+    use crate::services::host::ProviderHost;
+    let rig = Rig::over(
+        MemoryFiles::default()
+            .with("/ws/.winter/config.toml", CONFIG.as_bytes())
+            .with("/ws/.winter/state.toml", b"[env_index]\nalpha = 1\nbeta = 2\n")
+            .with(
+                "/ws/.winter/config/service-docker/config.toml",
+                b"environment_compose_file = 'env.yml'\n[[service]]\nname = 'api'\nscope = 'project'\n",
+            ),
+    );
+    let folder = Path::new("/ws/.winter/config/service-docker");
+    rig.host.create_dir_all(folder, 0o755).expect("a folder");
+    rig.host
+        .replace(&folder.join("env.yml"), b"")
+        .expect("a file");
+    rig
+}
+
+#[test]
+fn only_y_stops_the_services_and_only_those_of_the_environment_asked_about() {
+    let rig = in_docker();
+    let ran = asked_to_stop(&rig, press('y'), "Down all of beta · request accepted");
+    assert!(ran.seen.snaps[0].contains("y Stop them  any other key Leave them"));
+    let made = locked(&rig.events.docker);
+    assert_eq!(made.len(), 1, "{made:?}");
+    assert!(made[0].contains(" -p winter-beta ") && made[0].contains(" down"));
+}
+
+#[test]
+fn any_other_key_leaves_the_services_and_does_nothing_else() {
+    for answer in [press('q'), press('1'), press('X'), press('Y'), enter()] {
+        let rig = in_docker();
+        asked_to_stop(&rig, answer, "The services of beta were left alone");
+        assert!(locked(&rig.events.docker).is_empty());
+    }
+}

@@ -589,6 +589,12 @@ impl Dashboard<'_, '_, '_> {
         let Some(top) = self.stack.get_mut(self.active) else {
             return;
         };
+        if top.asks() {
+            if let Some(transition) = top.on_key(key, &mut self.session, &mut self.work) {
+                self.apply(transition);
+            }
+            return;
+        }
         let focus = Focus::of(top.as_ref());
         self.keys.focus(&focus);
         if self.keys.deadline().is_none()
@@ -729,7 +735,12 @@ impl Dashboard<'_, '_, '_> {
             draw_footer(frame, &owned(footer(top.as_ref(), &[])), None);
             return;
         }
-        let mut entries = owned(footer(top.as_ref(), &self.keys.natives(top.kind())));
+        let natives = if top.asks() {
+            Vec::new()
+        } else {
+            self.keys.natives(top.kind())
+        };
+        let mut entries = owned(footer(top.as_ref(), &natives));
         entries.extend(
             self.keys
                 .plugin_footer(top.kind())
@@ -953,6 +964,11 @@ pub(crate) trait Screen {
     /// Puts the focus on the environment `name`, or answers why the screen cannot.
     fn reveal_environment(&mut self, name: &str, _: &mut Work<'_, '_>) -> Result<(), String> {
         Err(format!("This screen does not show {name}"))
+    }
+
+    /// Whether the screen waits for the answer to a question, which the next key is, whatever it is bound to.
+    fn asks(&self) -> bool {
+        false
     }
 
     /// What the focus names, for the keys that copy it.
