@@ -451,6 +451,8 @@ struct Events {
     /// The clipboard programs that take a text, and each command line with the text it took.
     clipboards: Vec<&'static str>,
     given: Mutex<Vec<(String, String)>>,
+    /// Each docker call that changes something. Until there is one, docker shows a running `api` everywhere.
+    docker: Mutex<Vec<String>>,
 }
 
 /// What one exchange was handed.
@@ -650,6 +652,18 @@ impl RunPrograms for Git<'_> {
         Ok(Exit::Code(0))
     }
 
+    fn stream_until(
+        &self,
+        call: &Call<'_>,
+        _: &(dyn Fn() -> bool + Sync),
+        _: &mut dyn FnMut(&[u8]),
+    ) -> io::Result<crate::programs::Ended> {
+        let line: Vec<_> = call.args.iter().map(|arg| arg.to_string_lossy()).collect();
+        assert_eq!(line[0], "docker");
+        locked(&self.events.docker).push(line.join(" "));
+        Ok(crate::programs::Ended::Exit(Exit::Code(0)))
+    }
+
     fn run(&self, call: &Call<'_>) -> io::Result<Finished> {
         if self.hold_runs.load(Ordering::SeqCst) {
             self.gate.pass();
@@ -697,6 +711,9 @@ impl RunPrograms for Git<'_> {
             Some("rev-list") if args.iter().any(|arg| arg == "--left-right") => "0\t0\n",
             Some("rev-list") => "0\n",
             Some("symbolic-ref") => "refs/heads/main\n",
+            Some("docker") if args[1] == "compose" && locked(&self.events.docker).is_empty() => {
+                "{\"Service\":\"api\",\"ID\":\"one\",\"State\":\"running\"}\n"
+            }
             Some("rev-parse") if args.len() == 2 => "0123abcd\n",
             Some("config") if args.iter().any(|arg| arg == "remote.origin.url") => {
                 "git@example.test:team/api.git\n"
