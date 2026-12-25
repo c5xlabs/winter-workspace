@@ -421,3 +421,80 @@ fn repository_and_ref_typos_suggest_the_complete_argument_without_acting() {
     let preview = run(&["reset", "alpha", "{main}", "--hard", "--dry-run"]);
     assert_eq!(preview.exit, Exit::Code(0), "{preview:?}");
 }
+
+#[test]
+fn lookup_typos_suggest_only_values_in_the_selected_scope_or_catalog() {
+    let tree = TempTree::new().unwrap();
+    let shared = "[[project_repository]]\nurl = 'https://fixture.invalid/web.git'\n";
+    let local = "[[project_repository]]\nname = 'wet'\nurl = 'https://fixture.invalid/other.git'\n";
+    let workspace = WorkspaceBuilder::new(&tree)
+        .config(shared)
+        .local_config(local)
+        .state("[env_index]\nalpha = 1\n")
+        .build()
+        .unwrap();
+    let run = |args: &[&str]| {
+        let mut invocation = tree.invocation(Path::new(env!("CARGO_BIN_EXE_winter-workspace")));
+        invocation.cwd = workspace.root.clone();
+        invocation.args = args.iter().map(Into::into).collect();
+        invoke(invocation).unwrap()
+    };
+    for (args, typed, expected) in [
+        (
+            &["env", "export", "workspcae"][..],
+            "workspcae",
+            Some("workspace"),
+        ),
+        (&["env", "export", "aplha"], "aplha", Some("alpha")),
+        (&["env", "export", "missing"], "missing", None),
+        (
+            &["repo", "remove", "project/wei"],
+            "project/wei",
+            Some("project/web"),
+        ),
+        (
+            &["repo", "remove", "project/wei", "--local"],
+            "project/wei",
+            Some("project/wet"),
+        ),
+        (
+            &["repo", "remove", "standalone/wei"],
+            "standalone/wei",
+            None,
+        ),
+        (
+            &["repo", "remove", "project/missing"],
+            "project/missing",
+            None,
+        ),
+    ] {
+        let output = run(args);
+        assert_eq!(output.exit, Exit::Code(1), "{output:?}");
+        assert!(output.stdout.is_empty());
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        let mut lines = stderr.lines();
+        let first = lines.next().unwrap();
+        assert!(
+            first.starts_with("error: ") && first.contains(&format!("'{typed}'")),
+            "{stderr}"
+        );
+        assert_eq!(
+            lines.collect::<Vec<_>>(),
+            expected
+                .map(|value| format!("tip: did you mean '{value}'?"))
+                .into_iter()
+                .collect::<Vec<_>>(),
+            "{stderr}"
+        );
+    }
+    for (file, text) in [("config.toml", shared), ("config.local.toml", local)] {
+        assert_eq!(
+            std::fs::read_to_string(workspace.root.join(".winter").join(file)).unwrap(),
+            text
+        );
+    }
+    for scope in ["workspace", "alpha"] {
+        let output = run(&["env", "export", scope]);
+        assert_eq!(output.exit, Exit::Code(0), "{output:?}");
+    }
+}

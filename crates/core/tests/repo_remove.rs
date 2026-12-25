@@ -174,7 +174,7 @@ fn absent_repository_keys_are_not_found_in_either_file() {
             }
             let (error, _) = catalog_error(&root, &args);
             assert!(
-                matches!(&error, CatalogError::NotFound { kind: actual, name }
+                matches!(&error, CatalogError::NotFound { kind: actual, name, .. }
                 if *actual == kind && name == "x"),
                 "{error:?}"
             );
@@ -453,7 +453,7 @@ fn a_name_no_block_has_is_not_found_and_changes_no_file() {
     assert!(
         matches!(
             &error,
-            CatalogError::NotFound { kind: RepositoryKind::Project, name } if name == "nope"
+            CatalogError::NotFound { kind: RepositoryKind::Project, name, .. } if name == "nope"
         ),
         "{error:?}"
     );
@@ -472,7 +472,7 @@ fn a_target_is_split_at_its_first_slash_so_the_name_may_hold_one() {
     assert!(
         matches!(
             &error,
-            CatalogError::NotFound { kind: RepositoryKind::Project, name } if name == "api/web"
+            CatalogError::NotFound { kind: RepositoryKind::Project, name, .. } if name == "api/web"
         ),
         "{error:?}"
     );
@@ -490,7 +490,7 @@ fn a_block_of_the_other_array_is_not_found() {
     assert!(
         matches!(
             &error,
-            CatalogError::NotFound { kind: RepositoryKind::Standalone, name } if name == "web"
+            CatalogError::NotFound { kind: RepositoryKind::Standalone, name, .. } if name == "web"
         ),
         "{error:?}"
     );
@@ -535,7 +535,7 @@ fn the_local_flag_without_a_local_file_is_not_found_and_creates_nothing() {
     assert!(
         matches!(
             &error,
-            CatalogError::NotFound { kind: RepositoryKind::Project, name } if name == "api"
+            CatalogError::NotFound { kind: RepositoryKind::Project, name, .. } if name == "api"
         ),
         "{error:?}"
     );

@@ -1374,6 +1374,7 @@ mod tests {
                 target: target("alpha"),
                 result: CellResult::Scope(EnvError::UnknownScope {
                     scope: "alpha".to_owned(),
+                    candidates: Vec::new(),
                 }),
             },
             CellOutcome {

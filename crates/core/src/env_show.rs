@@ -83,6 +83,7 @@ pub(crate) fn show(
             if env_name::check(name, &Reserved::of(&workspace.config)).is_err() {
                 return Err(ShowError::Env(Box::new(EnvError::UnknownScope {
                     scope: name.clone(),
+                    candidates: Vec::new(),
                 })));
             }
             workspace.root.join(name)

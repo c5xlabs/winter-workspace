@@ -339,6 +339,8 @@ suggestions for mistyped option values. The executable test
 selector scopes, a dotted handler name and an unrelated scope.
 `repository_and_ref_typos_suggest_the_complete_argument_without_acting` checks both repository types, a reset ref and a
 checkout branch, then follows the corrected reset with `--dry-run`.
+`lookup_typos_suggest_only_values_in_the_selected_scope_or_catalog` checks registered and fixed scopes, effective
+repository names in the selected file and kind, distant misses, and unchanged configuration bytes.
 
 For stream compatibility, `env clean`, `env destroy`, `prune` and `reset` keep their released confirmation prompts on
 stdout. `--yes` suppresses the prompt. For confirmation compatibility, `--force` skips only the prompt in `env clean`
