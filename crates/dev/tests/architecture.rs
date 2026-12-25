@@ -237,7 +237,7 @@ fn pushes_run_read_only_gates_notes_and_notices_and_pull_requests_also_the_range
             "jobs:",
             "  gate:",
             "    runs-on: ubuntu-24.04",
-            "    timeout-minutes: 60",
+            "    timeout-minutes: 90",
             "    steps:",
             "        if: ${{ !cancelled() }}",
             "  notices:",

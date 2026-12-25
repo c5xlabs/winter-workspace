@@ -9,6 +9,7 @@ title: Environment variables and their defaults
   Read `%program% context logging` for the accepted levels.
 - `WINTER_GIT_TIMEOUT_S` limits each fetch or push attempt to 40 seconds by default. Workspace sets no time limit
   on clone.
+- Workspace sets `LANGUAGE` and `LC_ALL` to `C` for Git, overriding both caller settings.
 - `GIT_SSH_COMMAND` selects the SSH command for Git. If unset, children get
   `ssh -o ConnectTimeout=10 -o ServerAliveInterval=30 -o ServerAliveCountMax=3`.
 - `PATH` lists directories to search for programs. If unset, the search uses `/bin:/usr/bin`.

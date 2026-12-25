@@ -15,6 +15,8 @@ text follows the name: what a command passes through, such as exported values, d
 written as it is.
 
 With `--json` the topic is one document: its id, title, text, and the ids it references in order.
+For `topics`, the text now contains the same plain rows as the terminal listing, without the former Markdown
+bullets or a row for the index itself.
 
 Other documents cite a topic as `winter:/workspace/<id>`; the `workspace` segment names this product and is never part
 of the id, so read it with `%program% context <id>`.

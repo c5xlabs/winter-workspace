@@ -26,6 +26,9 @@ def proxy(binary, selector, *args):
         prefix = b'  winter-workspace ' + path + b' beta '
         data = data.replace(prefix + b'--dry-run\n', prefix + b'--name ' + (selector if selector == 'no-scope' else 'feature.db').encode() + b' --dry-run\n')
     standalone = b'  winter-workspace repo add https://fixture.invalid/web.git --standalone'
+    expansions = {'variable': b'"$PATTERNS"', 'literal': b"'$PATTERNS'", 'escaped': br'"\$PATTERNS"'}
+    if selector in expansions:
+        data = data.replace(b"env clean 'beta/*' --dry-run", b'env clean ' + expansions[selector] + b' --dry-run')
     if selector in ('adjacent', 'blank'):
         gap = b'\n' if selector == 'blank' else b''
         data = data.replace(b"env clean 'beta/*' --dry-run", b"env clean 'beta/*' \\\n" + gap + b'    --dry-run')
@@ -45,13 +48,16 @@ def proxy(binary, selector, *args):
 
 
 def examples(data, binaries):
-    for selector in ('feature.db', 'no-scope', 'adjacent', 'blank'):
+    for selector in ('feature.db', 'no-scope', 'adjacent', 'blank', 'variable', 'literal', 'escaped'):
         result = subprocess.run(
             [PYTHON, '-', '--skip', 'bare-help', '--skip', 'topic-exit', '--example-parser',
              binaries['validate-example'], '--', PYTHON, HERE, 'proxy', binaries['winter-workspace'], selector],
             input=data, stdout=subprocess.PIPE)
         lines = result.stdout.decode().splitlines()
-        if selector == 'blank':
+        if selector == 'variable':
+            assert result.returncode == 1 and any('env clean: examples:' in line and 'shell expansion' in line
+                                                  for line in lines), lines
+        elif selector == 'blank':
             assert result.returncode == 1 and any('env clean: examples: has --dry-run, but its first example' in line
                                                   for line in lines), lines
         elif selector != 'no-scope':

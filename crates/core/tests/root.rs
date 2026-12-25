@@ -932,20 +932,27 @@ fn help_identifies_a_lone_dash_as_an_invalid_target() {
 }
 
 #[test]
-fn help_reports_a_misspelled_option_at_the_target() {
-    let ended = InProcess::new(&["help", "status", "--hlep"]).run();
-    let Termination::Usage(error) = ended.wrote_nothing(2, "help status --hlep") else {
-        panic!("expected a usage error");
-    };
-    let message = error.to_string();
-    assert!(
-        message.contains("unknown option '--hlep'\ntip: did you mean '--help'?"),
-        "{message}"
-    );
-    assert!(
-        message.ends_with("For help, run 'winter-workspace status --help'."),
-        "{message}"
-    );
+fn named_help_points_to_an_executable_help_form_instead_of_target_options() {
+    let named = InProcess::new(&["help", "status"]).run();
+    named.assert_success("help status");
+    for typo in ["--hlep", "--jsoon"] {
+        let ended = InProcess::new(&["help", "status", typo]).run();
+        let Termination::Usage(error) = ended.wrote_nothing(2, typo) else {
+            panic!("expected a usage error");
+        };
+        let message = error.to_string();
+        assert!(
+            message.contains(typo) && !message.contains("tip:"),
+            "{message}"
+        );
+        assert!(
+            message.ends_with("For help, run 'winter-workspace status --help'."),
+            "{message}"
+        );
+        let advised = InProcess::new(&["status", "--help"]).run();
+        advised.assert_success("status --help");
+        assert_eq!(advised.stdout, named.stdout);
+    }
 }
 
 #[test]

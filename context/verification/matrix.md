@@ -320,9 +320,11 @@ The full gate skips only `bare-help` (bare Workspace and groups exit 2 on stderr
 exits 1). The guide diagnostic, including the suggestion, is still checked. The checker walks both forms of `provision`:
 it checks examples for the positional form and descends into `clean`. It never probes a misspelled subcommand as an
 environment pattern. The checker alone tokenizes the examples, verifies the first dry run and compares each
-parser-selected path with its help page. `only_non_runnable_groups_allow_bare_probes` checks group eligibility. The gate
-requires matching help on stderr, no stdout and exit 2 for the bare root and each parser-confirmed group.
-`active_dry_run_and_quoted_operand_select_the_clean_command` checks the parsed flag and route, and
+parser-selected path with its help page. Example validation shares command grammar and pure selector and catalog checks
+with dispatch. It cannot establish which repositories or scopes exist, configuration validity, or worktree safety; the
+handlers check these against the loaded workspace. `only_non_runnable_groups_allow_bare_probes` checks group
+eligibility. The gate requires matching help on stderr, no stdout and exit 2 for the bare root and each parser-confirmed
+group. `active_dry_run_and_quoted_operand_select_the_clean_command` checks the parsed flag and route, and
 `provision_selects_cleanup_only_when_clean_starts_its_arguments` distinguishes the cleanup child from a pattern. The
 checker probes command, option and guide typos. The parser test `a_mistyped_choice_suggests_only_a_close_value` checks
 suggestions for mistyped option values.
@@ -364,12 +366,13 @@ cargo test --locked --offline -p winter-workspace-dev probe_scratch_is_removed_e
 
 The first command exits 0. It checks silent exit 2 at the root and every pure group, an invalid branch on a second
 example line after a comment ending in a backslash, invalid path kinds, and a blank line versus an adjacent continuation
-before `--dry-run`, and an unquoted pipeline against a quoted literal. It checks the real parser and checker together:
-valid repository, dry-run and provisioning examples pass, while a malformed selector fails for both provisioning
-commands. A pinned standalone repository and omitted prune example also fail. A temporary workspace ancestor stops the
-checker before any probe runs. Outside it, the blocking probe shares the dedicated group and exits on both group
-cancellation and checker timeout. This exercise owns its own temporary directory. The second command tests the gate
-driver separately: one passing test confirms it removes the entire probe directory after the checker group kills itself.
+before `--dry-run`, and an unquoted pipeline against a quoted literal. An active `"$PATTERNS"` fails, whereas a
+single-quoted or escaped dollar passes. It checks the real parser and checker together: valid repository, dry-run and
+provisioning examples pass, while a malformed selector fails for both provisioning commands. A pinned standalone
+repository and omitted prune example also fail. A temporary workspace ancestor stops the checker before any probe runs.
+Outside it, the blocking probe shares the dedicated group and exits on both group cancellation and checker timeout. This
+exercise owns its own temporary directory. The second command tests the gate driver separately: one passing test
+confirms it removes the entire probe directory after the checker group kills itself.
 
 ### `workspace:manual-release-preparation`
 
