@@ -7,6 +7,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use crate::config_model::WorkspaceConfig;
+use crate::env_name::{self, Reserved};
 use crate::environments::present;
 use crate::files::ReadFiles;
 use crate::pattern_match::{fnmatchcase, is_glob};
@@ -63,6 +64,7 @@ pub fn reach(
         .iter()
         .find(|name| !known_env(files, root, registry, name))
     {
+        let reserved = Reserved::of(config);
         return Err(SelectionError::UnknownEnv {
             env: unknown.to_owned(),
             candidates: crate::termination::close_names(
@@ -70,7 +72,7 @@ pub fn reach(
                 registry
                     .iter()
                     .map(|(name, _)| name.as_str())
-                    .filter(|name| !is_glob(name)),
+                    .filter(|name| !is_glob(name) && env_name::check(name, &reserved).is_ok()),
             ),
             path: root.join(unknown),
         }

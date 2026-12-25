@@ -545,3 +545,62 @@ fn provision_suggests_only_handlers_in_the_requested_scope_and_stage() {
         assert_eq!(preview.exit, Exit::Code(0), "{preview:?}");
     }
 }
+
+#[test]
+fn following_a_clean_correction_preserves_the_repository_selector() {
+    let tree = TempTree::new().unwrap();
+    let workspace = WorkspaceBuilder::new(&tree)
+        .config("main_branch = 'main'\n[[project_repository]]\nname = 'api'\n[[project_repository]]\nname = 'web'\n")
+        .state("[env_index]\nalpha = 1\n")
+        .seeded_project("api", &["alpha"])
+        .seeded_project("web", &["alpha"])
+        .build().unwrap();
+    for repo in ["api", "web"] {
+        std::fs::write(
+            workspace.root.join("alpha").join(repo).join("scratch"),
+            repo,
+        )
+        .unwrap();
+    }
+    let preview = |pattern: &str| {
+        let mut invocation = tree.invocation(Path::new(env!("CARGO_BIN_EXE_winter-workspace")));
+        invocation.cwd = workspace.root.clone();
+        invocation.args = ["env", "clean", pattern, "--dry-run"]
+            .into_iter()
+            .map(Into::into)
+            .collect();
+        invoke(invocation).unwrap()
+    };
+    for (suffix, both) in [("/api", false), ("/a*", false), ("/*", true), ("", true)] {
+        let refused = preview(&format!("aplha{suffix}"));
+        assert_eq!(refused.exit, Exit::Code(1), "{refused:?}");
+        assert!(refused.stdout.is_empty());
+        let error = String::from_utf8(refused.stderr).unwrap();
+        let correction = error
+            .lines()
+            .nth(1)
+            .and_then(|tip| tip.strip_prefix("tip: did you mean '"))
+            .and_then(|text| text.strip_suffix("'?"))
+            .expect("a single suggested argument");
+        assert_eq!(correction, format!("alpha{suffix}"));
+        let corrected = preview(correction);
+        assert_eq!(corrected.exit, Exit::Code(0), "{corrected:?}");
+        let output = String::from_utf8(corrected.stdout).unwrap();
+        assert!(output.contains("alpha/api (1)"), "{output}");
+        assert_eq!(output.contains("alpha/web (1)"), both, "{output}");
+        let count = if both { 2 } else { 1 };
+        assert!(
+            output.contains(&format!(
+                "would remove {count} path(s) from {count} worktree(s)"
+            )),
+            "{output}"
+        );
+    }
+    for repo in ["api", "web"] {
+        assert_eq!(
+            std::fs::read_to_string(workspace.root.join("alpha").join(repo).join("scratch"))
+                .unwrap(),
+            repo
+        );
+    }
+}
