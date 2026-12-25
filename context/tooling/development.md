@@ -24,9 +24,10 @@ pinned commit retained in `winter` history. If the producer is squashed or rebas
 and the SHA-256 of its checker instead, then fetch again and run the full gate before landing Workspace.
 
 The CLI gate builds the command and a separate `validate-example` executable. The latter parses each complete example
-without dispatching it. Register any pure parameter checks in the command’s `validate` field so the gate also catches
-conflicts that the argument parser accepts. Keep probe temporary directories outside workspaces: the checker refuses a
-scratch path with `.winter/config.toml` in an ancestor. The gate owns the checker and its probes as one process group so
+without dispatching it and prints the selected command path. The checker compares that path with the command advertising
+the example. Register any pure parameter checks in the command’s `validate` field so the gate also catches conflicts
+that the argument parser accepts. Keep probe temporary directories outside workspaces: the checker refuses a scratch
+path with `.winter/config.toml` in an ancestor. The gate owns the checker and its probes as one process group so
 cancellation stops them together.
 
 Only the toolchain install, these fetches, the [release tool bootstrap](#third-party-notices), the

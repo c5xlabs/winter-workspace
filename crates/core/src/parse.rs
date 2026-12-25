@@ -117,9 +117,9 @@ struct RootOptionsUnread {
     source: clap::Error,
 }
 
-/// Check a complete example without constructing a context or running a command.
+/// Validate an example and return its selected command path without dispatching it.
 /// Unlike a help request this parses every value and checks command-specific combinations.
-pub fn validate_example(args: &[OsString]) -> Result<(), String> {
+pub fn validate_example(args: &[OsString]) -> Result<Vec<String>, String> {
     let identity = Identity {
         program: crate::naming::EXECUTABLE,
         invoked: crate::naming::EXECUTABLE,
@@ -133,7 +133,7 @@ pub fn validate_example(args: &[OsString]) -> Result<(), String> {
     };
     match (parsed.stage, parsed.outcome) {
         (_, Outcome::Ended(end)) => Err(diagnostic(end)),
-        (_, Outcome::Help { named: true, .. }) => Ok(()),
+        (_, Outcome::Help { named: true, .. }) => Ok(vec![help::NAME.to_owned()]),
         (Stage::Command { invoked, .. }, Outcome::Dispatch { matches, .. }) => {
             let entry = entries
                 .iter()
@@ -148,7 +148,8 @@ pub fn validate_example(args: &[OsString]) -> Result<(), String> {
                 Registration::Alias { .. } => {
                     Err("use the canonical command in examples".to_owned())
                 }
-            }
+            }?;
+            Ok(invoked.path)
         }
         _ => Err("expected a command, not a help or version flag".to_owned()),
     }
@@ -1729,7 +1730,10 @@ mod tests {
     #[test]
     fn example_validation_distinguishes_named_help_from_flags_after_root_options() {
         let args = ["--verbose", "help", "help"].map(OsString::from);
-        super::validate_example(&args).expect("named help after a root option");
+        assert_eq!(
+            super::validate_example(&args).expect("named help after a root option"),
+            ["help"]
+        );
         for line in [
             "--verbose --help",
             "help --help",
@@ -1738,6 +1742,18 @@ mod tests {
         ] {
             let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
             assert!(super::validate_example(&args).is_err(), "{line}");
+        }
+    }
+
+    #[test]
+    fn example_validation_reports_the_selected_route_for_mixed_commands() {
+        for (line, path) in [
+            ("provision beta --dry-run", "provision"),
+            ("provision -- clean", "provision"),
+            ("provision clean beta --dry-run", "provision clean"),
+        ] {
+            let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
+            assert_eq!(super::validate_example(&args).expect(line).join(" "), path);
         }
     }
 
