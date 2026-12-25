@@ -28,8 +28,9 @@ registers it. An unknown name or a recorded index in the reserved, buffer, or ou
 slots is refused. Inspection allocates no index and writes no workspace file.
 
 The base variables are `WINTER_ENV`, `WINTER_ENV_INDEX`, `WINTER_PORT_BASE`, `WINTER_WORKSPACE_PORT_BASE`, and
-`WINTER_SERVICE_PREFIX`. A feature's port base is `base_port + index * ports_per_env`. The workspace scope omits
-`WINTER_PORT_BASE`: it prints no `unset`, so evaluating its output does not clear a stale value in your shell.
+`WINTER_SERVICE_PREFIX`. A feature's port base is `base_port + index * ports_per_env`. By default the workspace scope omits
+`WINTER_PORT_BASE`. Unless a band supplies it, evaluating the output leaves any stale shell value in place because
+`env export` prints no `unset`. Read `%program% context variables` for all managed defaults.
 
 Configuration is loaded from `.winter/config.toml` and then `.winter/config.local.toml`. Local environment bands
 replace shared bands of the same name, not individual keys recursively: local `[env.feature.vars]` replaces all shared

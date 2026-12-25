@@ -63,11 +63,17 @@ down` or `docker rm -f <id>`; Winter runs neither.
 
 ### Ports
 
-The provider gives the compose file `WSD_PORT_<NAME>` for each feature service: the feature's port base plus the
-service's position in declaration order, `<NAME>` being the service name in uppercase. Reordering the services moves
-their ports. A feature service whose uppercase name is not letters, digits, and underscores, two whose uppercase names
-are equal, and one positioned beyond the ports of the feature band are each refused when the configuration loads.
-Workspace services get no `WSD_PORT_*`; their compose file names `WINTER_WORKSPACE_PORT_BASE` itself.
+For Compose interpolation, Docker generates `WSD_PORT_<NAME>` from the port base plus the declared service's
+zero-based position in its scope. `<NAME>` is the uppercase service name. Reordering services moves their ports.
+
+- `up` and `down` use a decimal `WINTER_PORT_BASE` in either scope. By default only features have it, so workspace
+  Compose files should use `WINTER_WORKSPACE_PORT_BASE` directly. Setting `WINTER_PORT_BASE` explicitly in
+  `[env.workspace.vars]` generates `WSD_PORT_*` for workspace services too. That band also applies to features.
+- `status` uses `WINTER_PORT_BASE` for features and `WINTER_WORKSPACE_PORT_BASE` for workspace services, even if
+  both are set. With different bases, workspace `WSD_PORT_*` values can therefore differ between `up` and `status`.
+
+Configuration loading rejects a feature service whose uppercase name contains anything other than letters, digits
+and underscores, two feature services with the same uppercase name, or a position beyond the feature port band.
 
 ### What is declared
 

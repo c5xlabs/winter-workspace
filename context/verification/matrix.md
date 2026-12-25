@@ -316,6 +316,9 @@ Inject failures into a checkout that has no release tools and watch the gates re
 gates, the driver, the workflow, or the tool bootstrap, to show the ordinary gates still stand on the pinned toolchain
 and the [bootstrapped CLI checker](../tooling/development.md#bootstrap).
 
+The [gate isolation](../tooling/development.md) redirects known service addresses and proxies to a non-listening
+endpoint. A passing run does not prove no network access: CI does not sandbox a probe that ignores those settings.
+
 The full gate skips only `bare-help` (bare Workspace and groups exit 2 on stderr) and `topic-exit` (an unknown guide
 exits 1). The guide diagnostic, including the suggestion, is still checked. The checker walks both forms of `provision`:
 it checks examples for the positional form and descends into `clean`. It never probes a misspelled subcommand as an

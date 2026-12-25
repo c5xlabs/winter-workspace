@@ -47,7 +47,8 @@ fn args(command: clap::Command) -> clap::Command {
              and removes worktrees. Without --force, uncommitted work or unpushed nested work blocks removal.\n\
              --force can discard uncommitted work, including in nested workspaces.\n\
              An unreadable nested workspace blocks removal even with --force.\n\
-             One literal environment name never prompts for confirmation.",
+             One literal environment name never prompts for confirmation. Multiple patterns or a glob\n\
+             can put a text prompt on stdout before --json events. Use --yes to suppress the prompt.",
         )
         .arg(
             Arg::new("patterns")

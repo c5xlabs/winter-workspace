@@ -370,6 +370,21 @@ pub struct Request {
     pub dry_run: bool,
 }
 
+impl Request {
+    fn selector(&self) -> Result<Option<plan::Selector>, ProvisionError> {
+        self.name
+            .as_deref()
+            .map(plan::selector)
+            .transpose()
+            .map_err(ProvisionError::Command)
+    }
+
+    /// Check the selector grammar without looking up handlers in a workspace.
+    pub(crate) fn validate_selector(&self) -> Result<(), ProvisionError> {
+        self.selector().map(drop)
+    }
+}
+
 /// Whether the services a stage requires are checked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CheckMode {
@@ -520,12 +535,7 @@ pub(crate) fn run(
         &workspace.config.project_repositories,
     )
     .map_err(|error| config_error(ConfigError::ProvisionEntry(error)))?;
-    let selector = request
-        .name
-        .as_deref()
-        .map(plan::selector)
-        .transpose()
-        .map_err(ProvisionError::Command)?;
+    let selector = request.selector()?;
     let plan = plan::build(
         &handlers,
         request,

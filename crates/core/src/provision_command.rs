@@ -11,9 +11,7 @@ use crate::termination::Termination;
 
 pub(crate) fn validate_example(request: &Request) -> Result<(), Termination> {
     crate::arguments::validate_env_patterns(&request.patterns)?;
-    if let Some(name) = &request.name {
-        provision::plan::selector(name).map_err(provision::ProvisionError::Command)?;
-    }
+    request.validate_selector()?;
     Ok(())
 }
 

@@ -1,6 +1,6 @@
 //! `context`: one topic of the compiled guidance, printed without a workspace.
 
-use winter_workspace_core::{CommandError, ContextError, Termination, safety_text};
+use winter_workspace_core::{CommandError, ContextError, MANAGED_NAMES, Termination, safety_text};
 use winter_workspace_test_support::{TempTree, WorkspaceBuilder, snapshot};
 
 #[path = "support/in_process.rs"]
@@ -42,6 +42,25 @@ fn the_topics_topic_prints_the_generated_listing() {
         assert!(
             printed(&[id]).starts_with(&format!("# {title}\n\n")),
             "{row}"
+        );
+    }
+}
+
+#[test]
+fn variables_lists_every_managed_scope_name() {
+    let guide = printed(&["variables"]);
+    let inventory = guide
+        .split_once("## Managed scope variables")
+        .expect("managed scope section")
+        .1
+        .split("\n## ")
+        .next()
+        .expect("section body");
+    for name in MANAGED_NAMES {
+        let entry = format!("- `{name}` ");
+        assert!(
+            inventory.lines().any(|line| line.starts_with(&entry)),
+            "{name}"
         );
     }
 }

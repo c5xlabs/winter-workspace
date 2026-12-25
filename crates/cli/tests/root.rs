@@ -301,6 +301,16 @@ fn a_command_that_needs_a_workspace_exits_1_with_nothing_on_stdout_outside_any_w
 }
 
 #[test]
+fn a_close_guide_miss_keeps_the_topic_exit_and_suggests_a_working_id() {
+    let (stdout, stderr, exit) = run(&["context", "loggign"]);
+    assert_eq!((stdout.as_str(), exit), ("", Exit::Code(1)));
+    assert!(stderr.contains("tip: did you mean 'logging'?"), "{stderr}");
+    let (guide, err, exit) = run(&["context", "logging"]);
+    assert_eq!((err.as_str(), exit), ("", Exit::Code(0)));
+    assert!(guide.starts_with("# Log records"));
+}
+
+#[test]
 fn context_prints_the_root_with_no_workspace_and_an_unknown_topic_fails_on_stderr_alone() {
     let (stdout, stderr, exit) = run(&["context"]);
 
