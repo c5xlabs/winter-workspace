@@ -150,6 +150,11 @@ pub enum NativeError {
     },
     #[error("{call} failed: {}", io::Error::from_raw_os_error(*code))]
     Call { call: &'static str, code: i32 },
+    #[error("{call} {what}")]
+    Unexpected {
+        call: &'static str,
+        what: &'static str,
+    },
 }
 
 /// The process interfaces of a kernel that versions pids, which deliver a signal only to the version read.

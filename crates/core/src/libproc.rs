@@ -103,13 +103,25 @@ impl VersionedProcesses for Libproc {
         // This process is always readable, so its reading proves the structure's size, and listing its children
         // proves the listing answers.
         let me = std::process::id();
-        if identity(me)?.is_none() {
+        let Some(read) = identity(me)? else {
             return Err(NativeError::Call {
                 call: "proc_pidinfo",
                 code: libc::ESRCH,
             });
+        };
+        child_pids(me)?;
+        // A harmless signal to this process by a version it does not have proves the kernel compares versions.
+        let wrong = ProcessIdentity {
+            pid_version: read.pid_version.wrapping_add(1),
+            ..read
+        };
+        match send(&wrong, libc::SIGCONT)? {
+            VersionedSent::Stale => Ok(()),
+            _ => Err(NativeError::Unexpected {
+                call: "proc_signal_with_audittoken",
+                what: "delivered a signal addressed to a version the process does not have",
+            }),
         }
-        child_pids(me).map(|_| ())
     }
 
     fn identity(&self, pid: u32) -> Result<Option<ProcessIdentity>, NativeError> {
@@ -125,32 +137,37 @@ impl VersionedProcesses for Libproc {
         process: &ProcessIdentity,
         signal: Signal,
     ) -> Result<VersionedSent, NativeError> {
-        let send = signal_with_audittoken().ok_or(NativeError::Missing {
-            call: "proc_signal_with_audittoken",
-        })?;
         let number = match signal {
             Signal::Probe => 0,
             Signal::Term => libc::SIGTERM,
             Signal::Kill => libc::SIGKILL,
         };
-        let mut token = [0u32; 8];
-        token[5] = process.pid;
-        token[7] = process.pid_version;
-        // SAFETY: the token is a writable `audit_token_t` that outlives the call.
-        let answer = unsafe { send(&raw mut token, number) };
-        if answer == 0 {
-            return Ok(VersionedSent::Delivered);
-        }
-        // libproc's wrapper answers the errno itself, as a positive number; read errno too, should it answer -1.
-        let code = if answer > 0 { answer } else { errno() };
-        match code {
-            libc::ESRCH => Ok(VersionedSent::Stale),
-            libc::EPERM => Ok(VersionedSent::NotPermitted),
-            code => Err(NativeError::Call {
-                call: "proc_signal_with_audittoken",
-                code,
-            }),
-        }
+        send(process, number)
+    }
+}
+
+/// Sends signal `number` to `process` only while its pid carries the version read.
+fn send(process: &ProcessIdentity, number: libc::c_int) -> Result<VersionedSent, NativeError> {
+    let send = signal_with_audittoken().ok_or(NativeError::Missing {
+        call: "proc_signal_with_audittoken",
+    })?;
+    let mut token = [0u32; 8];
+    token[5] = process.pid;
+    token[7] = process.pid_version;
+    // SAFETY: the token is a writable `audit_token_t` that outlives the call.
+    let answer = unsafe { send(&raw mut token, number) };
+    if answer == 0 {
+        return Ok(VersionedSent::Delivered);
+    }
+    // libproc's wrapper answers the errno itself, as a positive number; read errno too, should it answer -1.
+    let code = if answer > 0 { answer } else { errno() };
+    match code {
+        libc::ESRCH => Ok(VersionedSent::Stale),
+        libc::EPERM => Ok(VersionedSent::NotPermitted),
+        code => Err(NativeError::Call {
+            call: "proc_signal_with_audittoken",
+            code,
+        }),
     }
 }
 
@@ -205,36 +222,77 @@ pub fn identity(pid: u32) -> Result<Option<ProcessIdentity>, NativeError> {
 /// identifiers are refused too, only the pid, parent, and user are read, and the process is marked foreign.
 /// `None` when it is gone.
 fn foreign(pid: u32) -> Result<Option<ProcessIdentity>, NativeError> {
+    let unique = |pid| match read_info::<UniqIdentifierInfo>(pid, PROC_PIDUNIQIDENTIFIERINFO) {
+        Ok(Some(read)) => Ok(Read::Ids(read.p_uniqueid, read.p_idversion as u32)),
+        Ok(None) => Ok(Read::Gone),
+        Err(NativeError::Call {
+            code: libc::EPERM, ..
+        }) => Ok(Read::Refused),
+        Err(error) => Err(error),
+    };
+    // The identifiers are read on both sides of the other reads, so that what they describe is one process.
+    let first = unique(pid)?;
     let Some(short) = read_info::<libc::proc_bsdshortinfo>(pid, libc::PROC_PIDT_SHORTBSDINFO)?
     else {
         return Ok(None);
     };
-    let mut identity = ProcessIdentity {
-        pid: short.pbsi_pid,
-        ppid: short.pbsi_ppid,
-        uid: short.pbsi_uid,
+    let (start, second) = match first {
+        Read::Ids(..) => match start(pid)? {
+            Some(start) => (start, unique(pid)?),
+            None => return Ok(None),
+        },
+        _ => (0, Read::Refused),
+    };
+    Ok(compose(
+        (short.pbsi_pid, short.pbsi_ppid, short.pbsi_uid),
+        first,
+        start,
+        second,
+    ))
+}
+
+/// One reading of a process's unique identifiers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Read {
+    /// Its unique id and pid version.
+    Ids(u64, u32),
+    Gone,
+    /// The kernel refused to describe them.
+    Refused,
+}
+
+/// Another user's process from its pid, parent, and user, read between two readings of its identifiers and its
+/// start: `None` unless both readings name one process, whose last version is kept; marked foreign, with no
+/// identifiers, when the kernel refused the first.
+pub(crate) fn compose(
+    (pid, ppid, uid): (u32, u32, u32),
+    first: Read,
+    start: u64,
+    second: Read,
+) -> Option<ProcessIdentity> {
+    let short = ProcessIdentity {
+        pid,
+        ppid,
+        uid,
         start: 0,
         unique_id: 0,
         pid_version: 0,
         foreign: true,
     };
-    match read_info::<UniqIdentifierInfo>(pid, PROC_PIDUNIQIDENTIFIERINFO) {
-        Ok(Some(unique)) => {
-            identity.unique_id = unique.p_uniqueid;
-            identity.pid_version = unique.p_idversion as u32;
-            identity.foreign = false;
+    match (first, second) {
+        (Read::Refused, _) => Some(short),
+        (Read::Ids(before, _), Read::Ids(after, version)) if before == after => {
+            Some(ProcessIdentity {
+                start,
+                unique_id: after,
+                pid_version: version,
+                foreign: false,
+                ..short
+            })
         }
-        Ok(None) => return Ok(None),
-        Err(NativeError::Call {
-            code: libc::EPERM, ..
-        }) => return Ok(Some(identity)),
-        Err(error) => return Err(error),
+        // Gone, replaced between the readings, or refused only the second time: nothing proves what was read.
+        _ => None,
     }
-    match start(pid)? {
-        Some(start) => identity.start = start,
-        None => return Ok(None),
-    }
-    Ok(Some(identity))
 }
 
 /// One `proc_pidinfo` reading of `flavor` into a `T`, whose size the answer must match; `None` when the process is

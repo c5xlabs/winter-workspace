@@ -80,14 +80,14 @@ fn walk(
             // The pane's shell is gone, and with it every process that was proven below it.
             continue;
         };
+        if pinned.is_some_and(|pinned| pinned.get(&pid) != Some(&root.unique_id)) {
+            // The pane's shell ended during the grace, and its pid now names another process, wherever it runs.
+            continue;
+        }
         if root.ppid != server || root.foreign {
             return Err(Walk::Unproven(
                 "a pane's shell is not a child of the session's tmux server",
             ));
-        }
-        if pinned.is_some_and(|pinned| pinned.get(&pid) != Some(&root.unique_id)) {
-            // The pane's shell ended during the grace, and its pid now names another process.
-            continue;
         }
         read.insert(pid, root.unique_id);
         seen.insert(root.unique_id);
@@ -720,6 +720,32 @@ mod tests {
             [(102, Signal::Term), (101, Signal::Term)]
         );
         assert!(kernel.state().processes.contains_key(&105));
+    }
+
+    #[test]
+    fn a_pane_shell_pid_reused_outside_the_server_during_the_grace_does_not_stop_the_kill_pass() {
+        let kernel = sample();
+        kernel.with(|state| {
+            let unique = state.processes[&201].unique_id;
+            state.ignores_term.insert(unique);
+        });
+        let host = MemoryHost::default();
+        let replacing = kernel.clone();
+        host.set_on_sleep(move || {
+            replacing.with(|state| {
+                // The first pane's shell ends, and a process outside the server takes its pid.
+                state.processes.remove(&SHELL);
+                state.spawn(SHELL, 1);
+            })
+        });
+
+        terminate(&kernel, &host, Some(SERVER), &[SHELL, OTHER_SHELL]).expect("terminated");
+
+        assert!(
+            delivered(&kernel).contains(&(201, Signal::Kill)),
+            "{:?}",
+            delivered(&kernel)
+        );
     }
 
     #[test]

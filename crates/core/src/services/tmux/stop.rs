@@ -161,7 +161,8 @@ fn warn(call: &mut Invocation<'_, '_>, terminated: &Terminated) {
     }
 }
 
-/// The failure of a stop on a system that is not Linux: nothing was signalled and the session is left.
+/// The failure of a stop that signalled nothing, on a system or with process interfaces it cannot use: the session
+/// is left.
 fn unsupported(name: &SessionName, failure: &TerminationFailure) -> ProviderFailure {
     ProviderFailure {
         kind: crate::services::provider::ProviderFailureKind::Other,
