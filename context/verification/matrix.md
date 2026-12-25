@@ -319,10 +319,16 @@ and the [bootstrapped CLI checker](../tooling/development.md#bootstrap).
 The full gate skips only `bare-help` (bare Workspace and groups exit 2 on stderr) and `topic-exit` (an unknown guide
 exits 1). The guide diagnostic, including the suggestion, is still checked. The checker walks both forms of `provision`:
 it checks examples for the positional form and descends into `clean`. It never probes a misspelled subcommand as an
-environment pattern. `help_examples_dispatch_to_the_advertised_command` checks example routes and
+environment pattern. The checker alone tokenizes the examples, verifies the first dry run and compares each
+parser-selected path with its help page. `only_non_runnable_groups_allow_bare_probes` checks group eligibility. The gate
+requires matching help on stderr, no stdout and exit 2 for the bare root and each parser-confirmed group.
+`active_dry_run_and_quoted_operand_select_the_clean_command` checks the parsed flag and route, and
 `provision_selects_cleanup_only_when_clean_starts_its_arguments` distinguishes the cleanup child from a pattern. The
 checker probes command, option and guide typos. The parser test `a_mistyped_choice_suggests_only_a_close_value` checks
 suggestions for mistyped option values.
+
+For confirmation compatibility, `--force` skips only the prompt in `env clean` and `prune`. In `provision clean`,
+`--yes` authorizes cleanup without an interactive prompt; the hidden `--confirm-clean` still works.
 
 **Setup.** A scratch copy of the checkout in a fresh directory under the system temporary directory, made with `git
 worktree add --detach` or a copy without `target/` and `.tools/`, so no `cargo-about` is present. Fetch the checker as
@@ -356,12 +362,13 @@ python3 scripts/exercise-cli.py
 cargo test --locked --offline -p winter-workspace-dev probe_scratch_is_removed_even_when_the_checker_kills_its_group
 ```
 
-The first command exits 0. It checks the real parser and checker together: valid repository, dry-run and provisioning
-examples pass, while a malformed selector fails for both provisioning commands. A pinned standalone repository and
-omitted prune example also fail. A temporary workspace ancestor stops the checker before any probe runs. Outside it, the
-blocking probe shares the dedicated group and exits on both group cancellation and checker timeout. This exercise owns
-its own temporary directory. The second command tests the gate driver separately: one passing test confirms it removes
-the entire probe directory after the checker group kills itself.
+The first command exits 0. It checks silent exit 2 at the root and every pure group, invalid branches and path kinds,
+and an unquoted pipeline against a quoted literal. It checks the real parser and checker together: valid repository,
+dry-run and provisioning examples pass, while a malformed selector fails for both provisioning commands. A pinned
+standalone repository and omitted prune example also fail. A temporary workspace ancestor stops the checker before any
+probe runs. Outside it, the blocking probe shares the dedicated group and exits on both group cancellation and checker
+timeout. This exercise owns its own temporary directory. The second command tests the gate driver separately: one
+passing test confirms it removes the entire probe directory after the checker group kills itself.
 
 ### `workspace:manual-release-preparation`
 

@@ -83,13 +83,17 @@ fn bound_arg(name: &'static str, help: &'static str) -> Arg {
 }
 
 /// `value` as a tail: `all`, or a positive integer.
-fn tail(value: &str) -> Result<Tail, String> {
-    if value == "all" {
+fn tail(value: &str) -> Result<Tail, arguments::MixedChoice> {
+    const ALL: &str = "all";
+    if value == ALL {
         return Ok(Tail::All);
     }
     match value.parse::<u32>() {
         Ok(lines) if lines > 0 => Ok(Tail::Last(lines)),
-        _ => Err("a positive integer or all".to_owned()),
+        _ => Err(arguments::MixedChoice {
+            range: "a positive integer",
+            literal: ALL,
+        }),
     }
 }
 
@@ -242,6 +246,10 @@ mod tests {
     #[test]
     fn the_tail_is_a_positive_integer_or_all() {
         assert_eq!(request(&["-n", "3"]).tail, Tail::Last(3));
+        assert_eq!(
+            request(&["--tail", "4294967295"]).tail,
+            Tail::Last(u32::MAX)
+        );
         assert_eq!(request(&["--tail", "all"]).tail, Tail::All);
         for value in ["0", "x", "-1", "", "4294967296"] {
             assert_eq!(

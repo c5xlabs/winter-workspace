@@ -42,6 +42,7 @@ fn args(command: clap::Command) -> clap::Command {
     command
         .after_help(format!("Examples:\n  {path} beta --dry-run"))
         .about("Tear down each feature environment the patterns select")
+        .before_help("One literal environment name never prompts for confirmation.")
         .arg(
             Arg::new("patterns")
                 .value_name(PATTERNS)

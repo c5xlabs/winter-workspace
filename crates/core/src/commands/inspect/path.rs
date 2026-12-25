@@ -12,19 +12,26 @@ use crate::space::{self, ResolveError};
 use crate::termination::Termination;
 
 pub(crate) const REGISTRATION: Registration = Registration::Command {
-    validate: None,
+    validate: Some(|matches, _| {
+        let kind = arguments::required::<String>(matches, "kind")?;
+        space::check_kind(kind).map_err(|error| Termination::Command(Box::new(error.into())))
+    }),
     args,
     run,
     hidden: false,
 };
 
 fn args(command: clap::Command) -> clap::Command {
-    command.about("Print an artifact kind's directory").arg(
-        Arg::new("kind")
-            .value_name("KIND")
-            .required(true)
-            .help("The artifact kind whose directory to print"),
-    )
+    let path = arguments::invocation(&command);
+    command
+        .after_help(format!("Examples:\n  {path} reports"))
+        .about("Print an artifact kind's directory")
+        .arg(
+            Arg::new("kind")
+                .value_name("KIND")
+                .required(true)
+                .help("The artifact kind whose directory to print"),
+        )
 }
 
 fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {

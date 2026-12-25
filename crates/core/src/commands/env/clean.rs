@@ -36,7 +36,10 @@ fn args(command: clap::Command) -> clap::Command {
     command
         .after_help(format!("Examples:\n  {path} 'beta/*' --dry-run"))
         .about("Remove untracked files and directories from matched worktrees")
-        .before_help("--json needs --yes, --force or --dry-run.")
+        .before_help(
+            "Removal is irreversible. Pinned worktrees are always skipped.\n\
+             --json needs --yes, --force or --dry-run.",
+        )
         .arg(
             Arg::new("patterns")
                 .value_name("PATTERNS")

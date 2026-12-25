@@ -83,7 +83,7 @@ fn an_error_names_the_invoked_program() {
 
     assert_eq!((stdout.as_str(), exit), ("", Exit::Code(1)));
     assert!(
-        stderr.contains("`other workspace context topics` lists every topic"),
+        stderr.contains("`other workspace context topics` lists every guide"),
         "{stderr}"
     );
 }

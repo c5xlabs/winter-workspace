@@ -61,6 +61,19 @@ fn with_no_pattern_it_is_a_usage_error() {
 }
 
 #[test]
+fn a_mistyped_tail_suggests_all() {
+    let ended = InProcess::new(&["service", "logs", "alpha/api", "--tail", "al"]).run();
+    let Termination::Usage(error) = ended.wrote_nothing(2, "--tail al") else {
+        panic!("expected a usage error");
+    };
+    let message = error.to_string();
+    assert!(
+        message.contains("expected a positive integer or all\ntip: did you mean 'all'?"),
+        "{message}"
+    );
+}
+
+#[test]
 fn an_invalid_option_value_is_a_usage_error() {
     for option in [
         ["--tail", "0"],

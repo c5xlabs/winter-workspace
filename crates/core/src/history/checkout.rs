@@ -234,6 +234,23 @@ impl Probed<'_> {
     }
 }
 
+pub(crate) fn expanded_feature_ref(
+    feature_branch: &str,
+    repo: &str,
+    main_branch: &str,
+) -> Result<String, CheckoutError> {
+    let typed = format!("origin/{feature_branch}");
+    let feature_ref =
+        ref_tokens::expand(&typed, repo, main_branch).map_err(CheckoutError::RefToken)?;
+    let branch = tracked_branch(&feature_ref);
+    if let Some(fault) = env_name::feature_branch_fault(branch) {
+        let name = branch.to_owned();
+        let error = HistoryError::NotABranchName { name, fault };
+        return Err(CheckoutError::History(error));
+    }
+    Ok(feature_ref)
+}
+
 /// Adopts `feature_branch` into every worktree of the environment `env` whose repository is not pinned.
 ///
 /// The drift notice of the workspace is written first. `env` is one environment by name, never a glob. Each
@@ -281,15 +298,8 @@ pub(crate) fn checkout(
         .into_iter()
         .filter(|worktree| !worktree.pinned)
         .map(|worktree| {
-            let typed = format!("origin/{feature_branch}");
-            let feature_ref = ref_tokens::expand(&typed, &worktree.repo, &worktree.main_branch)
-                .map_err(CheckoutError::RefToken)?;
-            let branch = tracked_branch(&feature_ref);
-            if let Some(fault) = env_name::feature_branch_fault(branch) {
-                let name = branch.to_owned();
-                let error = HistoryError::NotABranchName { name, fault };
-                return Err(CheckoutError::History(error));
-            }
+            let feature_ref =
+                expanded_feature_ref(feature_branch, &worktree.repo, &worktree.main_branch)?;
             let main_ref = format!("origin/{}", worktree.main_branch);
             Ok(Target {
                 worktree,

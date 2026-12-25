@@ -239,6 +239,7 @@ fn a_mistyped_command_is_suggested_but_never_run() {
 #[test]
 fn suggestions_use_the_local_command_options_and_compiled_guides() {
     for (args, code, name) in [
+        (&["status", "-x"][..], 2, "-h"),
         (&["env", "destory"][..], 2, "destroy"),
         (&["help", "hlep"], 2, "help"),
         (&["context", "--jsno", "--help"], 2, "--json"),
@@ -262,6 +263,30 @@ fn suggestions_use_the_local_command_options_and_compiled_guides() {
             format!("tip: did you mean '{name}'?")
         );
     }
+}
+
+#[test]
+fn short_option_suggestions_prefer_case_corrections_and_omit_ties() {
+    for (flag, tip) in [("-H", Some("tip: did you mean '-h'?")), ("-x", None)] {
+        let ended = InProcess::new(&[flag]).run();
+        let termination = ended.wrote_nothing(2, flag);
+        let message = termination.diagnostic().unwrap();
+        assert_eq!(
+            message.lines().find(|line| line.starts_with("tip:")),
+            tip,
+            "{message}"
+        );
+    }
+}
+
+#[test]
+fn unknown_guide_points_to_the_guide_listing() {
+    let ended = InProcess::new(&["context", "tracign"]).run();
+    let message = ended.termination.diagnostic().unwrap();
+    assert!(
+        message.contains("`winter-workspace context topics` lists every guide"),
+        "{message}"
+    );
 }
 
 #[test]
@@ -877,13 +902,22 @@ fn help_describes_itself_in_all_three_forms() {
 }
 
 #[test]
-fn a_trailing_help_flag_keeps_the_named_target() {
-    let named = InProcess::new(&["help", "env", "create", "--help"]).run();
-    named.assert_success("help env create --help");
-    assert_eq!(
-        named.stdout,
-        InProcess::new(&["env", "create", "--help"]).run().stdout
-    );
+fn help_rejects_flags_in_the_target_path() {
+    for (args, token) in [
+        (["help", "checkout", "--help"], "--help"),
+        (["help", "env", "-h"], "-h"),
+        (["help", "--", "status"], "--"),
+    ] {
+        let ended = InProcess::new(&args).run();
+        let Termination::Usage(error) = ended.wrote_nothing(2, &args.join(" ")) else {
+            panic!("expected a usage error");
+        };
+        let message = error.to_string();
+        assert!(
+            message.contains(&format!("unexpected argument: {token:?}")),
+            "{message}"
+        );
+    }
 }
 
 #[test]

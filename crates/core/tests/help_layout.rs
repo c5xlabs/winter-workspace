@@ -107,6 +107,26 @@ fn help_of(path: &[String]) -> String {
     ended.stdout
 }
 
+#[test]
+fn destructive_commands_explain_exceptions_in_help() {
+    let clean = help_of(&["env".into(), "clean".into()]);
+    assert!(clean.contains("irreversible"), "{clean}");
+    assert!(
+        clean.contains("Pinned worktrees are always skipped"),
+        "{clean}"
+    );
+    let destroy = help_of(&["env".into(), "destroy".into()]);
+    assert!(
+        destroy.contains("One literal environment name never prompts"),
+        "{destroy}"
+    );
+    let prune = help_of(&["prune".into()]);
+    assert!(
+        prune.contains("event lines may precede the JSON document"),
+        "{prune}"
+    );
+}
+
 /// The faults of one help text, and the names of the commands it lists.
 fn inspect(path: &[String], help: &str, faults: &mut Vec<String>) -> Vec<String> {
     let mut children = Vec::new();

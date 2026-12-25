@@ -14,14 +14,23 @@ PYTHON = sys.executable
 HERE = Path(__file__).resolve()
 
 
+BARE = [(), *((name,) for name in ('env', 'inspect', 'plugin', 'repo', 'service', 'standalone'))]
+
+
 def proxy(binary, selector, *args):
-    result = subprocess.run([binary, *args], stdout=subprocess.PIPE)
+    silent = selector == 'no-scope' and args in BARE
+    result = subprocess.run([binary, *args], stdout=subprocess.PIPE,
+                            stderr=subprocess.DEVNULL if silent else None)
     data = result.stdout
     for path in (b'provision', b'provision clean'):
         prefix = b'  winter-workspace ' + path + b' beta '
         data = data.replace(prefix + b'--dry-run\n', prefix + b'--name ' + selector.encode() + b' --dry-run\n')
     standalone = b'  winter-workspace repo add https://fixture.invalid/web.git --standalone'
+    pattern = b"'beta | cat'" if selector == 'feature.db' else b'beta | cat'
+    data = data.replace(b"env clean 'beta/*' --dry-run", b'env clean ' + pattern + b' --dry-run')
     if selector == 'no-scope':
+        data = data.replace(b'checkout beta feature/search', b'checkout beta bad..branch')
+        data = data.replace(b'inspect path reports', b'inspect path bad/kind')
         standalone += b' --pinned'
         data = data.replace(b'\nExamples:\n  winter-workspace prune --dry-run\n', b'\n')
     data = data.replace(b'  winter-workspace repo add https://github.com/c5xlabs/winter.git\n',
@@ -40,7 +49,13 @@ def examples(data, binaries):
         if selector == 'feature.db':
             assert result.returncode == 0 and not lines, lines
         else:
-            assert result.returncode == 1 and len(lines) == 4, lines
+            assert result.returncode == 1 and len(lines) == 7 + len(BARE), lines
+            for path in BARE:
+                prefix = ' '.join(('winter-workspace', *path))
+                assert any(line.startswith(prefix + ': help-forms: run bare,') for line in lines), lines
+            assert any('env clean: examples:' in line and 'single invocation' in line for line in lines), lines
+            for path in ('checkout', 'inspect path'):
+                assert any(f'{path}: examples:' in line and 'does not parse' in line for line in lines), lines
             assert any('repo add: examples:' in line and '--pinned applies to project repositories only' in line
                        for line in lines), lines
             assert any('prune: examples: has no example' in line for line in lines), lines
