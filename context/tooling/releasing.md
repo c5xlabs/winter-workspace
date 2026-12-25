@@ -42,8 +42,9 @@ Two traps:
 
 ## Prepare a candidate
 
-Start from a clean checkout of the branch to release, with the [release tools](./development.md#third-party-notices)
-bootstrapped and `gh` logged in for reading only.
+Start from a clean checkout of the branch to release. Complete the [full gate bootstrap](./development.md#bootstrap),
+including the CLI checker, and install the [release tools](./development.md#third-party-notices). Log in to `gh` for
+reading only.
 
 1. Check the notes, then cut them under the stable version, even for a candidate:
 

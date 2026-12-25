@@ -142,9 +142,10 @@ and bless refuses the scenario until they are gone. To recover:
 
 ## Replay and filters
 
-`cargo scenarios` replays every scenario; `cargo dev gate full` runs it as its last step. Arguments are filters, and a
-scenario runs when its id contains one. Everything a filter leaves out is skipped and not counted, malformed scenarios
-included, though the whole root is still read. `--list` prints each id with its state and replays nothing:
+`cargo scenarios` replays every scenario; see [the gates](../tooling/development.md#the-gates) for when it runs.
+Arguments are filters, and a scenario runs when its id contains one. Everything a filter leaves out is skipped and not
+counted, malformed scenarios included, though the whole root is still read. `--list` prints each id with its state and
+replays nothing:
 
 | State        | Meaning                                                                            |
 | ------------ | ---------------------------------------------------------------------------------- |

@@ -55,7 +55,9 @@ from the scope's generated environment. These are calculated from workspace conf
   and `NO_PROXY` lists destinations to bypass. Lowercase `http_proxy`, `https_proxy`, `all_proxy` and `no_proxy`
   also work. By default there is no configured proxy or bypass list.
 - For tmux health checks, the CLI reads `<scheme>_proxy` for each protocol. Lowercase values take precedence.
-  Setting `REQUEST_METHOD` suppresses `HTTP_PROXY` but still allows `http_proxy`. By default both are considered.
+  With `REQUEST_METHOD` set, these checks ignore `HTTP_PROXY` but still allow `http_proxy`. Trace export instead
+  bypasses all environment proxies, including `HTTPS_PROXY` and `ALL_PROXY`, whenever `REQUEST_METHOD` is present.
+  By default `REQUEST_METHOD` is unset and both consumers use the proxy settings above.
 - `WINTER_OTEL_EXPORTER_OTLP_ENDPOINT` sets the collector URL. Unset or blank means tracing is off.
   Setting `OTEL_SDK_DISABLED` to `true` disables tracing even with an endpoint; by default it does not. Generic
   `OTEL_EXPORTER_OTLP_*` settings are ignored.
@@ -64,8 +66,9 @@ from the scope's generated environment. These are calculated from workspace conf
   falling back to the `service.name` attribute and then `winter-workspace`.
 - `TRACEPARENT` supplies the parent trace and sampling decision. Without a valid parent the command starts a new
   trace. `TRACESTATE` does not select a parent; a propagated child context replaces or clears it.
-- `WINTER_LAUNCH_TIME` gives the span start in nanoseconds since the Unix epoch. Without a valid value the span
-  starts when the CLI creates it.
+- `WINTER_LAUNCH_TIME` gives the span start in seconds since the Unix epoch, with an optional decimal fraction
+  (for example, `1700000000.125`). A dot or comma separates the fraction; only the first nine digits count.
+  If unset, invalid, zero, too large or in the future, the span starts when the CLI creates it.
 
 The tracing SDK reads `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG`, `OTEL_SPAN_ATTRIBUTE_COUNT_LIMIT`,
 `OTEL_SPAN_EVENT_COUNT_LIMIT` and `OTEL_SPAN_LINK_COUNT_LIMIT`, but the CLI overrides them. It follows the parent

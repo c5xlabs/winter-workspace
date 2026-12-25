@@ -45,10 +45,9 @@ nothing in it is wanted.
 
 - `%program% prune --dry-run` prints the preview and changes nothing.
 - `%program% prune --yes` (or `--force`) removes without asking. It does not remove what is retained.
-- `%program% prune --json --dry-run` and `%program% prune --json --yes` print one JSON document
-  with each orphan's `kind`, `path`, `safe_to_remove`, `notes`, and `action`. `--json` needs one of the two: alone it
-  is refused with exit code 1 before anything is scanned, because JSON output never prompts. With `--yes` or `--force`, event lines
-  of the exclude refresh may come before the document, which then carries `excludes_updated`.
+- `--json` needs `--dry-run`, `--yes` or `--force`. Alone it exits 1 before scanning because JSON output never
+  prompts. The JSON document lists each orphan's `kind`, `path`, `safe_to_remove`, `notes` and `action`. With `--yes`
+  or `--force`, event lines of the exclude refresh may come before the document, which then carries `excludes_updated`.
 
 Without `--yes` or `--force` the command asks `Remove <n> orphan(s)?` and reads the answer from stdin, a pipe included: `y` or
 `yes` removes; `n`, an empty line, or the end of input exits 1 with `aborted` and removes nothing. When every orphan
