@@ -13,7 +13,9 @@ use crate::registry::Registration;
 use crate::termination::Termination;
 
 pub(crate) const REGISTRATION: Registration = Registration::Command {
-    validate: None,
+    validate: Some(|matches, _| {
+        arguments::validate_env(arguments::required::<String>(matches, "env")?)
+    }),
     args,
     run,
     hidden: false,

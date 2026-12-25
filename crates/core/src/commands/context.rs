@@ -4,7 +4,7 @@
 use clap::{Arg, ArgAction, ArgMatches};
 
 use crate::arguments;
-use crate::context::Context;
+use crate::context::{Context, Invoked};
 use crate::naming;
 use crate::output;
 use crate::registry::Registration;
@@ -12,7 +12,11 @@ use crate::termination::{CommandError, Termination};
 use crate::topics::{self, Topic};
 
 pub(crate) const REGISTRATION: Registration = Registration::Command {
-    validate: Some(|matches, _| params(matches).map(drop)),
+    validate: Some(|matches, invoked| {
+        params(matches)?
+            .resolve(naming::EXECUTABLE, invoked)
+            .map(drop)
+    }),
     args,
     run,
     hidden: false,
@@ -57,24 +61,34 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
         Ok(params) => params,
         Err(termination) => return termination,
     };
-    let topic = match params.topic {
-        None => topics::root(),
-        Some(id) => {
-            let Some(topic) = topics::find(&id) else {
-                let error = topics::ContextError::UnknownTopic {
-                    id,
-                    program: cx.identity.invoked,
-                    usage: cx.invoked.usage.clone(),
-                };
-                return Termination::Command(Box::new(CommandError::Context(error)));
-            };
-            topic
-        }
+    let topic = match params.resolve(cx.identity.invoked, cx.invoked) {
+        Ok(topic) => topic,
+        Err(end) => return end,
     };
     if params.json {
         output::document(cx.out, &document(topic, cx.identity.invoked))
     } else {
         output::text(cx.out, &text(topic, cx.identity.invoked))
+    }
+}
+
+impl Params {
+    fn resolve(
+        &self,
+        program: &'static str,
+        invoked: &Invoked,
+    ) -> Result<&'static Topic, Termination> {
+        match &self.topic {
+            None => Ok(topics::root()),
+            Some(id) => topics::find(id).ok_or_else(|| {
+                let error = topics::ContextError::UnknownTopic {
+                    id: id.clone(),
+                    program,
+                    usage: invoked.usage.clone(),
+                };
+                Termination::Command(Box::new(CommandError::Context(error)))
+            }),
+        }
     }
 }
 

@@ -266,7 +266,7 @@ pub(crate) fn run_with(entries: &[Entry], invocation: Invocation<'_>) -> Termina
         }
     };
     match outcome {
-        Outcome::Help(text) => output::text(stdout, &text),
+        Outcome::Help { text, .. } => output::text(stdout, &text),
         Outcome::Version(line) => output::line(stdout, &line),
         Outcome::Ended(ending) => ending,
         Outcome::Dispatch { run, matches } => {

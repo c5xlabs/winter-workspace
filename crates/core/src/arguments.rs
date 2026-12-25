@@ -7,7 +7,29 @@
 
 use clap::ArgMatches;
 
-use crate::termination::{InternalError, Termination};
+use crate::termination::{CommandError, InternalError, Termination};
+
+pub(crate) fn validate_selection(patterns: &[String]) -> Result<(), Termination> {
+    crate::pattern_match::bare_names(patterns)
+        .map_err(|error| Termination::Command(Box::new(CommandError::Selection(error))))
+}
+
+pub(crate) fn validate_env(name: &str) -> Result<(), Termination> {
+    crate::env_name::check_shape(name)
+        .map_err(|error| Termination::Command(Box::new(CommandError::EnvName(error))))
+}
+
+/// Check all bare names before literal environment names, as in production selection.
+pub(crate) fn validate_env_patterns(patterns: &[String]) -> Result<(), Termination> {
+    validate_selection(patterns)?;
+    for literal in patterns
+        .iter()
+        .filter(|pattern| !crate::pattern_match::is_glob(pattern))
+    {
+        validate_env(literal)?;
+    }
+    Ok(())
+}
 
 /// Full invocation from the registry, or just the node name in isolated argument tests.
 pub(crate) fn invocation(command: &clap::Command) -> String {

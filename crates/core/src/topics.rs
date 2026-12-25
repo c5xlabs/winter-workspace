@@ -190,7 +190,10 @@ mod tests {
                 };
                 let args: Vec<OsString> = rest.split_whitespace().map(OsString::from).collect();
                 let parsed = parse::parse(entries, &identity, &args);
-                if !matches!(parsed.outcome, Outcome::Dispatch { .. } | Outcome::Help(_)) {
+                if !matches!(
+                    parsed.outcome,
+                    Outcome::Dispatch { .. } | Outcome::Help { .. }
+                ) {
                     found.push((id.to_owned(), span.to_string()));
                 }
             }

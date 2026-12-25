@@ -14,7 +14,9 @@ use crate::termination::{CommandError, Termination};
 
 pub(crate) const REGISTRATION: Registration = Registration::Command {
     validate: Some(|matches, _| {
-        request(matches)
+        let request = request(matches);
+        crate::arguments::validate_selection(&request.names)?;
+        request
             .validate()
             .map_err(|error| Termination::Command(Box::new(CommandError::Lint(error))))
     }),

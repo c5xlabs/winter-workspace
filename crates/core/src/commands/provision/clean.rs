@@ -10,7 +10,9 @@ use crate::registry::Registration;
 use crate::termination::{Termination, UsageError, UsageRule};
 
 pub(crate) const REGISTRATION: Registration = Registration::Command {
-    validate: Some(|matches, invoked| params(matches, invoked).map(drop)),
+    validate: Some(|matches, invoked| {
+        arguments::validate_env_patterns(&params(matches, invoked)?.request.patterns)
+    }),
     args,
     run,
     hidden: false,
