@@ -268,10 +268,16 @@ impl Parser {
             }
             Some(Refused::HelpTarget { name, topic }) => {
                 if name.starts_with('-') && name != "-" {
-                    let mut resolved = resolved;
-                    if resolved.path.is_empty() {
-                        resolved.path.push(help::NAME.to_owned());
+                    // A named target accepts only command names. Its usage footer already
+                    // gives the valid flag form, so never suggest a target option here.
+                    if !resolved.path.is_empty() {
+                        return self.ended_at(resolved, |_, _| ParseFault::UnknownOption {
+                            name,
+                            tip: String::new(),
+                        });
                     }
+                    let mut resolved = resolved;
+                    resolved.path.push(help::NAME.to_owned());
                     return self.ended_at(resolved, |node, _| unknown_option(node, name));
                 }
                 let found = topic.filter(|id| topics::find(id).is_some());
