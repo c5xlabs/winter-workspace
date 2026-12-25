@@ -351,6 +351,9 @@ selector scopes, a dotted handler name and an unrelated scope.
 checkout branch, then follows the corrected reset with `--dry-run`.
 `lookup_typos_suggest_only_values_in_the_selected_scope_or_catalog` checks registered and fixed scopes, effective
 repository names in the selected file and kind, distant misses, and unchanged configuration bytes.
+`following_a_clean_correction_preserves_the_repository_selector` follows the suggested argument through `env clean
+--dry-run` against two worktrees. It compares the selected paths and counts for literal, glob, explicit wildcard and
+bare selectors and checks both untracked files survive.
 
 `provision_suggests_only_handlers_in_the_requested_scope_and_stage` follows a corrected selector through both previews.
 `unknown_scopes_suggest_only_usable_project_and_environment_names` checks lint ambiguity and

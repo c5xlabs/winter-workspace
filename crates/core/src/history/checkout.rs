@@ -281,6 +281,7 @@ pub(crate) fn checkout(
     env_name::check(env, &Reserved::of(config)).map_err(CheckoutError::EnvName)?;
     let registry = state_registry::read_in_order(ports.files, root)?;
     let every = Pattern {
+        explicit_repo: false,
         env: env.to_owned(),
         repo: "*".to_owned(),
     };

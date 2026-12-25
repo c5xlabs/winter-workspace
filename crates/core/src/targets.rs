@@ -28,6 +28,8 @@ const STANDALONE_ENV: &str = "standalone";
 pub struct Pattern {
     pub env: String,
     pub repo: String,
+    /// Preserve an explicit `/*` in corrections even though it matches like a bare name.
+    pub explicit_repo: bool,
 }
 
 /// A worktree a command acts on.
@@ -124,6 +126,7 @@ pub fn parse(pattern: &str) -> Result<Pattern, SelectionError> {
     Ok(Pattern {
         env: env.to_owned(),
         repo: repo.to_owned(),
+        explicit_repo: pattern.contains('/'),
     })
 }
 
@@ -133,6 +136,7 @@ pub(crate) fn or_every(patterns: &[Pattern]) -> Cow<'_, [Pattern]> {
         Cow::Owned(vec![Pattern {
             env: "*".to_owned(),
             repo: "*".to_owned(),
+            explicit_repo: false,
         }])
     } else {
         Cow::Borrowed(patterns)
@@ -182,7 +186,22 @@ pub fn select(
         .filter(|pattern| seen.insert(pattern.env.as_str()))
         .map(|pattern| pattern.env.clone())
         .collect();
-    let envs = reach(files, root, config, registry, &halves, rule)?;
+    let envs = reach(files, root, config, registry, &halves, rule).map_err(|mut error| {
+        // `reach` refuses the first unknown literal. Restore that occurrence's selector:
+        // a bare correction would select every repository in the environment.
+        if let ReachError::Selection(SelectionError::UnknownEnv {
+            env, candidates, ..
+        }) = &mut error
+            && let Some(pattern) = patterns.iter().find(|pattern| pattern.env == *env)
+            && pattern.explicit_repo
+        {
+            for candidate in candidates {
+                candidate.push('/');
+                candidate.push_str(&pattern.repo);
+            }
+        }
+        error
+    })?;
 
     let mut worktrees = Vec::new();
     let mut missing = Vec::new();
@@ -384,6 +403,7 @@ mod tests {
     fn pattern(env: &str, repo: &str) -> Pattern {
         Pattern {
             env: env.to_owned(),
+            explicit_repo: repo != "*",
             repo: repo.to_owned(),
         }
     }
