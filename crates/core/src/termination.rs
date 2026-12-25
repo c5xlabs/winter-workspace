@@ -400,6 +400,15 @@ pub enum KeySpecError {
 /// Rank local spellings by edit distance, counting a transposition as one edit. Only longer
 /// names admit two edits. Discard length mismatches before comparing unbounded user input.
 pub(crate) fn suggestion<'a>(input: &str, names: impl IntoIterator<Item = &'a str>) -> String {
+    suggestion_with_suffix(input, names, "")
+}
+
+/// Rank only the misspelled component, then restore the literal remainder in each correction.
+pub(crate) fn suggestion_with_suffix<'a>(
+    input: &str,
+    names: impl IntoIterator<Item = &'a str>,
+    suffix: &str,
+) -> String {
     let mut close = Vec::new();
     for name in names {
         let limit = if name.trim_start_matches('-').len() >= 6 {
@@ -420,7 +429,7 @@ pub(crate) fn suggestion<'a>(input: &str, names: impl IntoIterator<Item = &'a st
     let names = close
         .iter()
         .take(3)
-        .map(|(_, name)| format!("'{name}'"))
+        .map(|(_, name)| repr(&format!("{name}{suffix}")))
         .collect::<Vec<_>>();
     if names.is_empty() {
         String::new()
@@ -547,11 +556,15 @@ pub enum ProvisionCommandError {
     )]
     SelectorShape { selector: String },
     #[error(
-        "invalid --name {}: unknown scope {}; expected workspace, feature, or worktree",
+        "invalid --name {}: unknown scope {}; expected workspace, feature, or worktree{tip}",
         repr(.selector),
         repr(.token)
     )]
-    SelectorScope { selector: String, token: String },
+    SelectorScope {
+        selector: String,
+        token: String,
+        tip: String,
+    },
     #[error(
         "--name {} matches nothing: no {scope} handler is named {}",
         repr(.selector),
@@ -4043,6 +4056,7 @@ mod tests {
                 ProvisionCommandError::SelectorScope {
                     selector: "env.db".to_owned(),
                     token: "env".to_owned(),
+                    tip: String::new(),
                 },
                 "invalid --name 'env.db': unknown scope 'env'; expected workspace, feature, or worktree",
             ),
