@@ -6,7 +6,8 @@ title: Environment variables and their defaults
 ## Commands and diagnostics
 
 - `WINTER_LOG_LEVEL` sets the log threshold. The default is `WARNING`; `-v` overrides it with `DEBUG`.
-  Read `%program% context logging` for the accepted levels.
+  Any valid value, including `NOTSET`, switches log records to `LEVEL origin: message` and enables additional
+  records at or above the threshold. Read `%program% context logging` for the accepted levels.
 - `WINTER_GIT_TIMEOUT_S` limits each fetch or push attempt to 40 seconds by default. Workspace sets no time limit
   on clone.
 - Workspace sets `LANGUAGE` and `LC_ALL` to `C` for Git, overriding both caller settings.

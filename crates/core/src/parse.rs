@@ -973,15 +973,12 @@ fn is_value_of(option: &Arg, token: &str) -> bool {
 fn unknown_option(node: &clap::Command, name: String) -> ParseFault {
     let visible = node.get_arguments().filter(|arg| !arg.is_hide_set());
     let options = if name.len() == 2 && !name.starts_with("--") {
-        // Every other letter is one edit away. Prefer a case correction and suppress ties.
-        let mut shorts = visible
+        // Every other letter is one edit away, even when there is only one candidate.
+        visible
             .filter_map(clap::Arg::get_short)
             .map(|c| format!("-{c}"))
-            .collect::<Vec<_>>();
-        if shorts.len() > 1 {
-            shorts.retain(|short| short.eq_ignore_ascii_case(&name));
-        }
-        shorts
+            .filter(|short| short.eq_ignore_ascii_case(&name))
+            .collect::<Vec<_>>()
     } else {
         visible
             .filter_map(clap::Arg::get_long)

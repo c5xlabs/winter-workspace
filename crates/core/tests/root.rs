@@ -239,7 +239,7 @@ fn a_mistyped_command_is_suggested_but_never_run() {
 #[test]
 fn suggestions_use_the_local_command_options_and_compiled_guides() {
     for (args, code, name) in [
-        (&["status", "-x"][..], 2, "-h"),
+        (&["status", "-H"][..], 2, "-h"),
         (&["env", "destory"][..], 2, "destroy"),
         (&["help", "hlep"], 2, "help"),
         (&["context", "--jsno", "--help"], 2, "--json"),
@@ -268,14 +268,16 @@ fn suggestions_use_the_local_command_options_and_compiled_guides() {
 #[test]
 fn short_option_suggestions_prefer_case_corrections_and_omit_ties() {
     for (flag, tip) in [("-H", Some("tip: did you mean '-h'?")), ("-x", None)] {
-        let ended = InProcess::new(&[flag]).run();
-        let termination = ended.wrote_nothing(2, flag);
-        let message = termination.diagnostic().unwrap();
-        assert_eq!(
-            message.lines().find(|line| line.starts_with("tip:")),
-            tip,
-            "{message}"
-        );
+        for args in [&[flag][..], &["status", flag]] {
+            let ended = InProcess::new(args).run();
+            let termination = ended.wrote_nothing(2, flag);
+            let message = termination.diagnostic().unwrap();
+            assert_eq!(
+                message.lines().find(|line| line.starts_with("tip:")),
+                tip,
+                "{message}"
+            );
+        }
     }
 }
 

@@ -122,7 +122,8 @@ fn destructive_commands_explain_exceptions_in_help() {
     );
     let prune = help_of(&["prune".into()]);
     assert!(
-        prune.contains("event lines may precede the JSON document"),
+        prune.contains("event lines may precede the JSON document")
+            && prune.contains("Print each event as one line of JSON"),
         "{prune}"
     );
 }

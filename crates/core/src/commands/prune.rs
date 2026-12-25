@@ -51,7 +51,7 @@ fn args(command: clap::Command) -> clap::Command {
             Arg::new("json")
                 .long("json")
                 .action(ArgAction::SetTrue)
-                .help("Print the result as one JSON document"),
+                .help("Print each event as one line of JSON"),
         )
 }
 
