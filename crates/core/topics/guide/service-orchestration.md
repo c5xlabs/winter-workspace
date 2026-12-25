@@ -273,7 +273,7 @@ its uptime is the longest-running direct child's, never the shell's.
 process is signalled only below a pane shell whose parent is the session's tmux server, and only by the pid version
 read while walking down to it, so a pid reused in the meantime is never reached; a process that calls `exec` in that
 moment is read again and still ended. A process that left its pane and was adopted by `launchd` is not stopped, and
-another user's process is a warning, as on Linux. On any other system, or on macOS when its process interfaces are missing or answer an unexpected size, nothing
+a process that may not be signalled, such as another user's, is a warning, as on Linux. On any other system, or on macOS when its process interfaces are missing or answer an unexpected size, nothing
 is signalled: a whole or partial `down`, a `restart`, and a startup retry each exit 1 and leave the session. By hand, list the pane processes with `tmux -L winter list-panes -s -t '=<session>:' -F '#{pane_pid}'`, end
 each tree with `pgrep -P` and `kill`, then remove the session with `tmux -L winter kill-session -t '=<session>:'`.
 

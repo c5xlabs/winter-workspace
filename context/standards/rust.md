@@ -9,19 +9,23 @@ The library returns values and the binary alone touches the process, as [structu
 describes. The architecture test scans every source under `crates/core/src/` as text, test modules and comments
 included, and fails on any of these tokens, naming the file, the line, and the token:
 
-| Area             | Forbidden tokens                                                             | Allowed only in                    |
-| ---------------- | ---------------------------------------------------------------------------- | ---------------------------------- |
-| Standard streams | `std::io::stdout`, `std::io::stderr`, `io::stdout(`, `io::stderr(`           |                                    |
-| Printing         | `println!`, `eprintln!`, `print!`, `eprint!`, `dbg!`                         |                                    |
-| Process exit     | `std::process::exit`, `process::exit(`                                       |                                    |
-| Environment      | `std::env::var`, `std::env::vars`, `std::env::args`, `std::env::current_dir` |                                    |
-| Foreground       | `tcsetpgrp`, `tcgetpgrp`                                                     |                                    |
-| File system      | `std::fs`                                                                    | `files.rs`, the file port          |
-| Process start    | `process::Command`                                                           | `programs.rs`, the program port    |
-| Monotonic clock  | `Instant::now`                                                               | `programs.rs`                      |
-| Sleep            | `thread::sleep`                                                              | `programs.rs`                      |
-| Random draw      | `fastrand`                                                                   | `programs.rs`, `harness/skills.rs` |
-| System calls     | `rustix`                                                                     | `programs.rs`, `files.rs`          |
+| Area             | Forbidden tokens                                                             | Allowed only in                                     |
+| ---------------- | ---------------------------------------------------------------------------- | --------------------------------------------------- |
+| Standard streams | `std::io::stdout`, `std::io::stderr`, `io::stdout(`, `io::stderr(`           |                                                     |
+| Printing         | `println!`, `eprintln!`, `print!`, `eprint!`, `dbg!`                         |                                                     |
+| Process exit     | `std::process::exit`, `process::exit(`                                       |                                                     |
+| Environment      | `std::env::var`, `std::env::vars`, `std::env::args`, `std::env::current_dir` |                                                     |
+| Foreground       | `tcsetpgrp`, `tcgetpgrp`                                                     |                                                     |
+| File system      | `std::fs`                                                                    | `files.rs`, the file port; `libproc/tests.rs`       |
+| Process start    | `process::Command`                                                           | `programs.rs`, the program port; `libproc/tests.rs` |
+| Monotonic clock  | `Instant::now`                                                               | `programs.rs`; `libproc/tests.rs`                   |
+| Sleep            | `thread::sleep`                                                              | `programs.rs`; `libproc/tests.rs`                   |
+| Random draw      | `fastrand`                                                                   | `programs.rs`, `harness/skills.rs`                  |
+| System calls     | `rustix`                                                                     | `programs.rs`, `files.rs`                           |
+
+`libproc/tests.rs` holds only the macOS tests of the libproc adapter, which start and observe real children and a real
+tmux server under the [macOS libproc exception](./testing.md#macos-libproc-exception); `libproc.rs` itself may name none
+of these tokens.
 
 What that means for a module:
 

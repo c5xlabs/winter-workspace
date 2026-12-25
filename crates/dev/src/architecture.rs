@@ -74,26 +74,38 @@ const BINARY_SPAWN_TOKENS: [&str; 10] = [
 
 /// The tokens each forbidden in every library source but the ones named beside it: the file system, the start of
 /// a process, and the clock, the sleep, the random draw, and the operating-system calls that the program port
-/// alone reads, waits on, and makes, the file port also making the calls that rename. The macOS libproc adapter
-/// may use the file system, a process, the clock, and the sleep only in its tests of real children and a real
-/// tmux server. The random draw is also
+/// alone reads, waits on, and makes, the file port also making the calls that rename. The tests of the macOS
+/// libproc adapter, in a file of their own, may use the file system, a process, the clock, and the sleep for their
+/// real children and real tmux server; the adapter itself may not. The random draw is also
 /// allowed in the skill projection, links and copies, for the suffix of a staging name.
 const PORT_TOKENS: [(&str, &[&str]); 6] = [
     (
         "std::fs",
-        &["crates/core/src/files.rs", "crates/core/src/libproc.rs"],
+        &[
+            "crates/core/src/files.rs",
+            "crates/core/src/libproc/tests.rs",
+        ],
     ),
     (
         "process::Command",
-        &["crates/core/src/programs.rs", "crates/core/src/libproc.rs"],
+        &[
+            "crates/core/src/programs.rs",
+            "crates/core/src/libproc/tests.rs",
+        ],
     ),
     (
         "Instant::now",
-        &["crates/core/src/programs.rs", "crates/core/src/libproc.rs"],
+        &[
+            "crates/core/src/programs.rs",
+            "crates/core/src/libproc/tests.rs",
+        ],
     ),
     (
         "thread::sleep",
-        &["crates/core/src/programs.rs", "crates/core/src/libproc.rs"],
+        &[
+            "crates/core/src/programs.rs",
+            "crates/core/src/libproc/tests.rs",
+        ],
     ),
     (
         "fastrand",

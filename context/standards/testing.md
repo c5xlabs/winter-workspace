@@ -201,11 +201,12 @@ the clock of the behaviour under test.
 
 ## macOS libproc exception
 
-The tests in `crates/core/src/libproc.rs` run only on macOS, in the `macos` job of CI. They start `/bin/sleep` and
-`/bin/sh` children of their own, signal only those, and kill and reap each however the test ends. Its `real_tmux` tests
-run the `tmux` on `PATH` with `-f /dev/null` on a socket in a directory of their own under `/tmp`, short enough for a
-socket name, never the user's default server, and kill that server and remove the directory as the fixture drops. A real
-deadline bounds only the wait for the fixture's processes to appear or end.
+The tests in `crates/core/src/libproc/tests.rs` run only on macOS, in the `macos` job of CI. They start `/bin/sleep` and
+`/bin/sh` children of their own, signal only those, and kill and reap each however the test ends. A file a child holds
+open is in a `TempTree`. Its `real_tmux` tests run the `tmux` on `PATH` with `-f /dev/null` on a socket in a directory
+of their own under `/tmp`, short enough for a socket name, never the user's default server, and kill that server and
+remove the directory as the fixture drops. A real deadline bounds only the wait for the fixture's processes to appear or
+end.
 
 `crates/core/tests/service_tmux_real_macos.rs` also runs only on macOS, in the same job. As the
 [real tmux exception](#real-tmux-exception) does, it runs the tmux it finds, Homebrew's or the system's, on a socket in

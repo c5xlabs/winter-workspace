@@ -1,5 +1,5 @@
-//! `service down`, `restart`, and a whole `down` of the tmux provider on macOS, against a real tmux on a server of
-//! the tree's own socket, through the library as the binary runs it. Each process is checked by its pid, and an
+//! `service down`, `restart` of a stopped service and of two running ones, and a whole `down` of the tmux provider on
+//! macOS, against a real tmux on a server of the tree's own socket, through the library as the binary runs it. Each process is checked by its pid, and an
 //! unrelated session of the same server must survive every step. Skipped, saying so, when there is no tmux.
 #![cfg(target_os = "macos")]
 
@@ -225,6 +225,41 @@ fn macos_down_of_one_service_restart_and_a_whole_down_end_only_their_processes()
         "both pane shells stay"
     );
 
+    // A restart of a running service replaces its process and leaves the rest.
+    succeeded(
+        &server.run(&["service", "restart", "workspace/db"]),
+        "restart a running db",
+    );
+    let db = server.pids("db", 2);
+    assert_eq!(db.len(), 2, "restart started db again");
+    assert_eq!(ended(&db[..1]), Vec::<i32>::new(), "the old db ended");
+    assert!(alive(db[1]), "the new db runs");
+    assert!(alive(restarted[1]), "api stays");
+    assert!(
+        shells.iter().all(|&pid| alive(pid)),
+        "both pane shells stay"
+    );
+    assert!(alive(unrelated), "the unrelated session stays");
+
+    // A running api ignores TERM, so its restart ends it by KILL after the grace.
+    succeeded(
+        &server.run(&["service", "restart", "workspace/api"]),
+        "restart a running api",
+    );
+    let restarted = server.pids("api", 3);
+    assert_eq!(restarted.len(), 3, "restart started api a third time");
+    assert_eq!(
+        ended(&restarted[1..2]),
+        Vec::<i32>::new(),
+        "the running api ended"
+    );
+    assert!(alive(restarted[2]), "the new api runs");
+    assert!(alive(db[1]), "db stays");
+    assert!(
+        shells.iter().all(|&pid| alive(pid)),
+        "both pane shells stay"
+    );
+
     succeeded(&server.run(&["service", "down", "workspace"]), "whole down");
     assert!(
         server
@@ -232,9 +267,9 @@ fn macos_down_of_one_service_restart_and_a_whole_down_end_only_their_processes()
             .is_none(),
         "the session is gone"
     );
-    let all: Vec<i32> = restarted
+    let all: Vec<i32> = restarted[2..]
         .iter()
-        .chain(&db)
+        .chain(&db[1..])
         .chain(&shells)
         .copied()
         .collect();
