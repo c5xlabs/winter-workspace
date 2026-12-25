@@ -54,7 +54,8 @@ fn parameters(command: clap::Command) -> clap::Command {
     command
         .about("Reset worktrees to a ref without changing upstream tracking")
         .override_usage(format!("{path} [OPTIONS] <TARGET>... <REF>"))
-        .before_help("To also disconnect an entire environment, see 'help env reset'.")
+        .before_help("A --hard reset of multiple worktrees can put a text prompt on stdout before --json events.\n\
+                      Use --yes to suppress the prompt. To also disconnect an environment, see 'help env reset'.")
         .after_help(format!(
             "Examples:\n  {path} beta 'origin/{{main}}' --hard --dry-run"
         ))

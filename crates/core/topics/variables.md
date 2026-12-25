@@ -51,20 +51,33 @@ directory and uses its normal configuration, index, refs and object storage.
 - Read-only Git status probes set `GIT_OPTIONAL_LOCKS` to `0` to avoid optional writes. The dashboard sets
   `GIT_TERMINAL_PROMPT` to `0` to disable terminal questions. Otherwise Git's own defaults apply when unset.
 
+## Managed scope variables
+
+`%program% env export SCOPE` shows the scope's variables. Workspace generates these defaults before applying
+configuration bands:
+
+- `WINTER_ENV` is `workspace` or the feature environment's name.
+- `WINTER_ENV_INDEX` is `0` for `workspace` or the feature's index recorded in `[env_index]` in `.winter/state.toml`.
+- `WINTER_PORT_BASE` is `base_port + index * ports_per_env` for a feature, with a default stride of 20 ports per
+  environment. The workspace scope omits it by default.
+- `WINTER_WORKSPACE_PORT_BASE` is the configured `base_port` (default 4000) in both scopes.
+- `WINTER_SERVICE_PREFIX` is the configured `service_prefix` (default `winter` if absent or empty) in both scopes.
+
+The caller's shell cannot override either port base. Configured environment bands can override either value or any
+other managed variable. Both scopes apply `[env.workspace.vars]`; features then apply `[env.feature.vars]` and
+`[env.<name>.vars]`, in that order. Later bands win. A workspace entry can set `WINTER_PORT_BASE` explicitly but
+cannot reference it in a template. Read `%program% context env/export` for lookup and export rules.
+
 ## Services
 
 Docker, tmux and process-compose resolve status ports from the scope's generated environment. They use
 `WINTER_PORT_BASE` for feature ports and `WINTER_WORKSPACE_PORT_BASE` for workspace ports. For tmux and
-process-compose, declared port expressions add their offset to that base. The caller's shell cannot override either port base.
-By default, `WINTER_WORKSPACE_PORT_BASE` is `base_port` (default 4000). A feature's `WINTER_PORT_BASE` is
-`base_port + index * ports_per_env`, with a default stride of 20 ports per environment. The workspace scope omits
-`WINTER_PORT_BASE` by default. Configured environment bands can override either value or supply the omitted
-name. For example, set a literal in `[env.workspace.vars]` or `[env.feature.vars]`. Read
-`%program% context env/export` for band order and how to inspect a scope.
+process-compose, declared port expressions add their offset to that base.
 
 - Docker `up` and `down` generate `WSD_PORT_<NAME>` for Compose only from a decimal `WINTER_PORT_BASE`.
-  Workspace services normally lack that variable. Use `WINTER_WORKSPACE_PORT_BASE` directly in workspace
-  Compose files. Read `%program% context guide/service-orchestration` for examples.
+  By default this generates no workspace ports. Setting `WINTER_PORT_BASE` in `[env.workspace.vars]` enables
+  generation for workspace services too. Docker `status` uses `WINTER_WORKSPACE_PORT_BASE` for workspace Compose
+  interpolation even with that override. Read `%program% context guide/service-orchestration` for port order.
 - By default the dashboard uses the caller's Docker client. If the service launch environment sets any
   `DOCKER_*` variable (including `DOCKER_HOST` for the daemon address), `PATH` or `HOME`, the dashboard treats
   the Docker client as scoped. It shows status but disables actions, logs and resource sampling for that service.

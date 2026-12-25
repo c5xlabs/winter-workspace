@@ -128,6 +128,13 @@ fn destructive_commands_explain_exceptions_in_help() {
     ] {
         assert!(destroy.contains(effect), "missing {effect}: {destroy}");
     }
+    for text in [&destroy, &help_of(&["reset".into()])] {
+        assert!(
+            text.contains("text prompt on stdout before --json events")
+                && text.contains("Use --yes to suppress the prompt"),
+            "{text}"
+        );
+    }
     let prune = help_of(&["prune".into()]);
     assert!(
         prune.contains("event lines may precede the JSON document")
