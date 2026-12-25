@@ -6,26 +6,25 @@ use winter_workspace_test_support::{
     CommitSpec, Exit, Observation, TempTree, WorkspaceBuilder, invoke,
 };
 
-/// A workspace that declares no repository and holds a clean clone at `projects/old`.
-fn fixture() -> TempTree {
+/// A workspace that declares no repositories but holds clean clones under `projects/`.
+fn fixture(names: &[&str]) -> TempTree {
     let tree = TempTree::new().expect("an isolated tree");
     let seed = CommitSpec {
         message: "seed".into(),
         files: vec![("README".into(), b"fixture\n".to_vec())],
         ..CommitSpec::default()
     };
-    WorkspaceBuilder::new(&tree)
-        .config("")
-        .remote("old", vec![seed])
-        .project("old")
-        .build()
-        .expect("a workspace");
+    let mut builder = WorkspaceBuilder::new(&tree).config("");
+    for &name in names {
+        builder = builder.remote(name, vec![seed.clone()]).project(name);
+    }
+    builder.build().expect("a workspace");
     tree
 }
 
-fn prune(tree: &TempTree, stdin: &[u8]) -> Observation {
+fn prune(tree: &TempTree, args: &[&str], stdin: &[u8]) -> Observation {
     let mut invocation = tree.invocation(Path::new(env!("CARGO_BIN_EXE_winter-workspace")));
-    invocation.args = ["prune"].map(Into::into).into();
+    invocation.args = args.iter().copied().map(Into::into).collect();
     invocation.stdin = stdin.to_vec();
     invoke(invocation).expect("an observation")
 }
@@ -36,10 +35,10 @@ fn text(bytes: &[u8]) -> &str {
 
 #[test]
 fn a_yes_on_a_piped_stdin_removes_a_safe_orphan() {
-    let tree = fixture();
+    let tree = fixture(&["old"]);
     let orphan = tree.workspace_dir().join("projects/old");
 
-    let observed = prune(&tree, b"y\n");
+    let observed = prune(&tree, &["prune"], b"y\n");
 
     assert_eq!(observed.exit, Exit::Code(0), "{observed:?}");
     assert_eq!(text(&observed.stderr), "", "{observed:?}");
@@ -55,11 +54,36 @@ fn a_yes_on_a_piped_stdin_removes_a_safe_orphan() {
 }
 
 #[test]
+fn yes_with_closed_stdin_skips_the_prompt_and_removes_only_the_safe_orphan() {
+    let tree = fixture(&["old", "busy"]);
+    let projects = tree.workspace_dir().join("projects");
+    let dirty = projects.join("busy/README");
+    std::fs::write(&dirty, "local work\n").expect("dirty the clone");
+
+    let observed = prune(&tree, &["prune", "--yes"], b"");
+
+    assert_eq!(observed.exit, Exit::Code(0), "{observed:?}");
+    assert_eq!(text(&observed.stderr), "", "{observed:?}");
+    let stdout = text(&observed.stdout);
+    assert!(!stdout.contains("[y/N]"), "{stdout}");
+    assert!(stdout.contains("  remove projects/old\n"), "{stdout}");
+    assert!(
+        stdout.contains("  skip   projects/busy (uncommitted or untracked changes)\n"),
+        "{stdout}"
+    );
+    assert!(!projects.join("old").exists());
+    assert_eq!(
+        std::fs::read_to_string(dirty).expect("local work"),
+        "local work\n"
+    );
+}
+
+#[test]
 fn an_empty_stdin_exits_1_and_names_yes_and_removes_nothing() {
-    let tree = fixture();
+    let tree = fixture(&["old"]);
     let orphan = tree.workspace_dir().join("projects/old");
 
-    let observed = prune(&tree, b"");
+    let observed = prune(&tree, &["prune"], b"");
 
     assert_eq!(observed.exit, Exit::Code(1), "{observed:?}");
     assert_eq!(

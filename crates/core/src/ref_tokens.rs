@@ -26,12 +26,7 @@ pub fn expand(r#ref: &str, repo: &str, main_branch: &str) -> Result<String, RefT
                 let token = &r#ref[start + 1..at];
                 if !ALIASES.contains(&token) {
                     return Err(RefTokenError::Unknown {
-                        tip: component_suggestion(
-                            token,
-                            ALIASES,
-                            &r#ref[..start + 1],
-                            &r#ref[at..],
-                        ),
+                        token_start: start + 1,
                         token: token.to_owned(),
                         r#ref: r#ref.to_owned(),
                     });
@@ -54,17 +49,28 @@ pub fn expand(r#ref: &str, repo: &str, main_branch: &str) -> Result<String, RefT
     Ok(expanded)
 }
 
+// Use the parser's byte offset: an earlier Git reflog selector may contain the same token.
+fn alias_suggestion(text: &str, token: &str, start: usize) -> String {
+    let Some((prefix, rest)) = text.split_at_checked(start) else {
+        return String::new();
+    };
+    rest.strip_prefix(token).map_or_else(String::new, |suffix| {
+        component_suggestion(token, ALIASES, prefix, suffix)
+    })
+}
+
 /// Why a ref cannot be expanded. `token` is the name between the braces.
 #[derive(Debug, thiserror::Error)]
 pub enum RefTokenError {
     #[error(
-        "unknown ref token {} in {}; accepted aliases: {{main}}, {{master}}, {{default}}{tip}",
-        repr(&format!("{{{}}}", .token)), repr(.r#ref)
+        "unknown ref token {} in {}; accepted aliases: {{main}}, {{master}}, {{default}}{}",
+        repr(&format!("{{{}}}", .token)), repr(.r#ref),
+        alias_suggestion(.r#ref, .token, *.token_start)
     )]
     Unknown {
         token: String,
         r#ref: String,
-        tip: String,
+        token_start: usize,
     },
     #[error(
         "repository {} has no main_branch configured; cannot expand '{{{token}}}' in {}",
@@ -189,6 +195,10 @@ mod tests {
     #[test]
     fn a_tip_corrects_only_the_offending_alias_in_the_original_ref() {
         for (typed, corrected) in [
+            (
+                "é/{main}/@{mian}/{mian}/{mian}",
+                "é/{main}/@{mian}/{main}/{mian}",
+            ),
             ("@{mian}/{mian}..{master}", "@{mian}/{main}..{master}"),
             ("{main}..origin/{masetr}~1", "{main}..origin/{master}~1"),
             ("release/é/{defualt}/tag", "release/é/{default}/tag"),

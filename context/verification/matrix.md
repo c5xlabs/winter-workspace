@@ -319,7 +319,11 @@ and the [bootstrapped CLI checker](../tooling/development.md#bootstrap).
 The [gate isolation](../tooling/development.md) redirects known service addresses and proxies to a non-listening
 endpoint. A passing run does not prove no network access: CI does not sandbox a probe that ignores those settings.
 
-The full gate skips only `bare-help` (bare Workspace and groups exit 2 on stderr) and `topic-exit` (an unknown guide
+`the_json_index_lists_itself_in_markdown_but_not_in_next` checks the released Markdown index independently of plain
+listing rows. The `topic-success` proxy in `scripts/exercise-cli.py` changes only the unknown guide exit and must
+produce a single `topic-exit` finding.
+
+The full gate replaces only `bare-help` (bare Workspace and groups exit 2 on stderr) and `topic-exit` (an unknown guide
 exits 1). The guide diagnostic, including the suggestion, is still checked. The checker walks both forms of `provision`:
 it checks examples for the positional form and descends into `clean`. It never probes a misspelled subcommand as an
 environment pattern. The checker alone tokenizes the examples, verifies the first dry run and compares each
@@ -336,9 +340,10 @@ selector scopes, a dotted handler name and an unrelated scope.
 `repository_and_ref_typos_suggest_the_complete_argument_without_acting` checks both repository types, a reset ref and a
 checkout branch, then follows the corrected reset with `--dry-run`.
 
-For stream compatibility, `env destroy` and `reset` keep their released confirmation prompts on stdout. `--yes`
-suppresses the prompt. For confirmation compatibility, `--force` skips only the prompt in `env clean` and `prune`. In
-`provision clean`, `--yes` authorizes cleanup without an interactive prompt; the hidden `--confirm-clean` still works.
+For stream compatibility, `env clean`, `env destroy`, `prune` and `reset` keep their released confirmation prompts on
+stdout. `--yes` suppresses the prompt. For confirmation compatibility, `--force` skips only the prompt in `env clean`
+and `prune`. In `provision clean`, `--yes` authorizes cleanup without an interactive prompt; the hidden
+`--confirm-clean` still works.
 
 **Setup.** A scratch copy of the checkout in a fresh directory under the system temporary directory, made with `git
 worktree add --detach` or a copy without `target/` and `.tools/`, so no `cargo-about` is present. Fetch the checker as

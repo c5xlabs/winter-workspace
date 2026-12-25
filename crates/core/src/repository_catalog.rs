@@ -152,12 +152,6 @@ fn target_kind(word: &str, name: &str) -> Result<RepositoryKind, CatalogError> {
     repository_kind(word).ok_or_else(|| CatalogError::UnknownKind {
         kind: word.to_owned(),
         name: name.to_owned(),
-        tip: crate::termination::component_suggestion(
-            word,
-            KINDS.map(|(token, _)| token),
-            "",
-            &format!("/{name}"),
-        ),
     })
 }
 
@@ -533,7 +527,7 @@ fn path_is_safe(path: &str) -> bool {
     !path.starts_with('/') && !path.split('/').any(|component| component == "..")
 }
 
-const KINDS: [(&str, RepositoryKind); 2] = [
+pub(crate) const KINDS: [(&str, RepositoryKind); 2] = [
     ("project", RepositoryKind::Project),
     ("standalone", RepositoryKind::Standalone),
 ];
@@ -642,6 +636,18 @@ mod tests {
 
     use super::*;
     use crate::files::{Edit, MemoryFiles};
+    #[test]
+    fn the_validate_remove_tip_preserves_the_entire_name() {
+        let Err(error) = validate_remove("projet/projet/é") else {
+            panic!("misspelling accepted");
+        };
+        assert!(
+            error
+                .to_string()
+                .ends_with("\ntip: did you mean 'project/projet/é'?")
+        );
+    }
+
     #[test]
     fn only_the_two_types_are_repository_kinds() {
         assert_eq!(repository_kind("project"), Some(RepositoryKind::Project));

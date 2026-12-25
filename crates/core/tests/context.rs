@@ -34,6 +34,7 @@ fn the_topics_topic_prints_the_generated_listing() {
     let stdout = printed(&["topics"]);
 
     assert!(stdout.contains("winter-workspace context context  The context command"));
+    assert!(!stdout.contains("winter-workspace context topics  "));
     for row in stdout.lines() {
         let (command, title) = row.split_once("  ").expect("command and title");
         let id = command
@@ -44,6 +45,22 @@ fn the_topics_topic_prints_the_generated_listing() {
             "{row}"
         );
     }
+}
+
+#[test]
+fn the_json_index_lists_itself_in_markdown_but_not_in_next() {
+    let index = InProcess::new(&["context", "topics", "--json"])
+        .run()
+        .document("topics");
+    let body = index["text"].as_str().unwrap();
+    assert!(body.contains("- `winter-workspace context topics` — Workspace topics\n"));
+    assert!(body.contains("- `winter-workspace context context` — The context command\n"));
+    let listing = printed(&["topics"]);
+    let ids: Vec<_> = listing
+        .lines()
+        .map(|line| line.split_whitespace().nth(2).unwrap())
+        .collect();
+    assert_eq!(index["next"], serde_json::json!(ids));
 }
 
 #[test]

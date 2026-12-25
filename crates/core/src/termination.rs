@@ -557,15 +557,12 @@ pub enum ProvisionCommandError {
     )]
     SelectorShape { selector: String },
     #[error(
-        "invalid --name {}: unknown scope {}; expected workspace, feature, or worktree{tip}",
+        "invalid --name {}: unknown scope {}; expected workspace, feature, or worktree{}",
         repr(.selector),
-        repr(.token)
+        repr(.token),
+        component_suggestion(.token, crate::provision::plan::SCOPE_TOKENS.map(|(word, _)| word), "", .selector.strip_prefix(.token).unwrap_or_default())
     )]
-    SelectorScope {
-        selector: String,
-        token: String,
-        tip: String,
-    },
+    SelectorScope { selector: String, token: String },
     #[error(
         "--name {} matches nothing: no {scope} handler is named {}",
         repr(.selector),
@@ -3550,7 +3547,7 @@ mod tests {
         let ending = Termination::Command(Box::new(CommandError::from(RefTokenError::Unknown {
             token: "mian".to_owned(),
             r#ref: "{mian}".to_owned(),
-            tip: String::new(),
+            token_start: 1,
         })));
 
         assert_eq!(ending.error_type(), Some("Command"));
@@ -4058,7 +4055,6 @@ mod tests {
                 ProvisionCommandError::SelectorScope {
                     selector: "env.db".to_owned(),
                     token: "env".to_owned(),
-                    tip: String::new(),
                 },
                 "invalid --name 'env.db': unknown scope 'env'; expected workspace, feature, or worktree",
             ),
