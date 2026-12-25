@@ -631,6 +631,7 @@ fn an_unknown_literal_and_an_unpinned_literal_are_repo_errors_before_any_event()
         (
             "nope",
             RepoMessage::NoPinnedNamed {
+                candidates: Vec::new(),
                 name: "nope".to_owned(),
             },
             "no pinned standalone repo named 'nope'",
@@ -958,6 +959,7 @@ fn freeze_names_an_unknown_literal_before_any_event() {
     assert_eq!(
         error.message,
         RepoMessage::NoStandaloneNamed {
+            candidates: Vec::new(),
             name: "nope".to_owned()
         }
     );
@@ -1173,4 +1175,25 @@ fn the_notice_of_a_missing_project_precedes_the_first_row() {
     succeeded(&ended);
     assert_eq!(ended.stderr, notice);
     assert!(ended.stdout.starts_with("→ pulling\n"), "{}", ended.stdout);
+}
+
+#[test]
+fn literal_suggestions_distinguish_pinned_from_freezable_names() {
+    let fixture = several();
+    let update = fixture.update(&["fere"]).wrote_nothing(1, "fere");
+    assert!(!update.diagnostic().unwrap().contains("tip:"));
+    let freeze = fixture.freeze(&["fere"]).wrote_nothing(1, "fere");
+    assert!(
+        freeze
+            .diagnostic()
+            .unwrap()
+            .ends_with("tip: did you mean 'free'?")
+    );
+    let update = fixture.update(&["lib-c"]).wrote_nothing(1, "lib-c");
+    assert!(
+        update
+            .diagnostic()
+            .unwrap()
+            .ends_with("tip: did you mean 'lib-a' or 'lib-b'?")
+    );
 }

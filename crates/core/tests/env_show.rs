@@ -138,6 +138,40 @@ name = "web"
 }
 
 #[test]
+fn show_ranks_only_addressable_scopes_while_export_keeps_registry_names() {
+    let tree = TempTree::new().expect("isolated tree");
+    let root = WorkspaceBuilder::new(&tree)
+        .config("base_port = 5000\n")
+        .state("[env_index]\n'project*' = 1\n'project/' = 2\nprojects = 3\nprojectz = 4\n")
+        .build()
+        .expect("workspace")
+        .root;
+    for (command, scope, expected) in [
+        ("show", "project", vec!["projectz"]),
+        ("show", "workspac", vec!["workspace"]),
+        ("show", "projects", vec![]),
+        (
+            "export",
+            "project",
+            vec!["project*", "project/", "projects"],
+        ),
+    ] {
+        let ending = InProcess::new(&["env", command, scope])
+            .cwd(&root)
+            .pinned(&tree.env())
+            .run()
+            .wrote_nothing(1, "unknown scope");
+        assert!(
+            matches!(
+                &ending,
+                Termination::Env(error) if matches!(&**error, EnvError::UnknownScope { candidates, .. } if candidates == &expected)
+            ),
+            "{command} {scope}: {ending:?}"
+        );
+    }
+}
+
+#[test]
 fn omits_sensitive_details_of_invalid_configuration() {
     let tree = TempTree::new().expect("isolated tree");
     let root = WorkspaceBuilder::new(&tree)

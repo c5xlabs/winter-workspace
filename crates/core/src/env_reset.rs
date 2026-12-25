@@ -411,6 +411,7 @@ pub(crate) fn run(
     if !ports.files.is_dir(&directory) || !matches!(ports.files.read_link(&directory), Ok(None)) {
         return Err(Termination::Command(Box::new(CommandError::Selection(
             SelectionError::UnknownEnv {
+                candidates: Vec::new(),
                 env: env.to_owned(),
                 path: directory,
             },

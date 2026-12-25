@@ -342,6 +342,11 @@ checkout branch, then follows the corrected reset with `--dry-run`.
 `lookup_typos_suggest_only_values_in_the_selected_scope_or_catalog` checks registered and fixed scopes, effective
 repository names in the selected file and kind, distant misses, and unchanged configuration bytes.
 
+`provision_suggests_only_handlers_in_the_requested_scope_and_stage` follows a corrected selector through both previews.
+`unknown_scopes_suggest_only_usable_project_and_environment_names` checks lint ambiguity and
+`a_json_scope_typo_suggests_a_runnable_project_without_starting_lint` follows the correction. The example adapter
+renders typed core failures on stderr and prints only canonical command paths on success.
+
 For stream compatibility, `env clean`, `env destroy`, `prune` and `reset` keep their released confirmation prompts on
 stdout. `--yes` suppresses the prompt. For confirmation compatibility, `--force` skips only the prompt in `env clean`
 and `prune`. In `provision clean`, `--yes` authorizes cleanup without an interactive prompt; the hidden

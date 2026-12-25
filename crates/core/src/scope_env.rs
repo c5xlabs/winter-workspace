@@ -70,6 +70,16 @@ pub fn identity(
     registry: &BTreeMap<String, i64>,
     scope: &str,
 ) -> Result<Identity, EnvError> {
+    identity_with_suggestions(workspace, registry, scope, |_| true)
+}
+
+/// Restrict feature suggestions before ranking without changing exact registry lookups.
+pub(crate) fn identity_with_suggestions(
+    workspace: &Workspace,
+    registry: &BTreeMap<String, i64>,
+    scope: &str,
+    eligible: impl Fn(&str) -> bool,
+) -> Result<Identity, EnvError> {
     let ports = &workspace.config.ports;
     let (scope, index, port_base, index_fault) = if scope == WORKSPACE_SCOPE {
         (Scope::Workspace, 0, None, None)
@@ -79,7 +89,12 @@ pub fn identity(
                 scope: scope.to_owned(),
                 candidates: crate::termination::close_names(
                     scope,
-                    std::iter::once(WORKSPACE_SCOPE).chain(registry.keys().map(String::as_str)),
+                    std::iter::once(WORKSPACE_SCOPE).chain(
+                        registry
+                            .keys()
+                            .map(String::as_str)
+                            .filter(|name| eligible(name)),
+                    ),
                 ),
             });
         };

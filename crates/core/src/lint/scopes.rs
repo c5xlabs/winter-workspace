@@ -21,7 +21,7 @@ use crate::ports::Ports;
 use crate::process::ProcessEnv;
 use crate::programs::Exit;
 use crate::state_registry;
-use crate::termination::{ConfigError, InternalError, LintScopeError};
+use crate::termination::{ConfigError, InternalError, LintScopeError, close_names};
 use crate::trace::ENV_ATTRIBUTE;
 use crate::workspace_files::{PROJECTS_DIR, location};
 
@@ -274,8 +274,14 @@ fn named(
             },
             (false, true) => env_scope(workspace, name),
             (false, false) => {
+                // A name shared by a project and an environment would itself be refused.
+                let environments = envs.iter().map(String::as_str).collect();
                 return Err(LintError::Scope(LintScopeError::Unknown {
                     name: name.to_owned(),
+                    candidates: close_names(
+                        name,
+                        projects.symmetric_difference(&environments).copied(),
+                    ),
                 }));
             }
         });

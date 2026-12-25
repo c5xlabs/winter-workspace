@@ -181,6 +181,26 @@ fn every_scope_is_reported_before_a_failure_ends_the_run_and_warnings_alone_succ
 }
 
 #[test]
+fn a_json_scope_typo_suggests_a_runnable_project_without_starting_lint() {
+    let f = Fixture::new(
+        &finding("workspace-check", "pass"),
+        "[[project_repository]]\nname = \"cache\"\n",
+    );
+    let refused = f.run(&["cahce", "--json"]);
+    assert_eq!(refused.termination.exit_code(), 1);
+    assert_eq!(refused.stdout, "");
+    let diagnostic = refused.termination.diagnostic().expect("a diagnostic");
+    assert!(
+        diagnostic.ends_with("tip: did you mean 'cache'?"),
+        "{diagnostic}"
+    );
+
+    let corrected = f.run(&["cache", "--json"]);
+    let events = corrected.events(0, "lint cache --json");
+    assert_eq!(events[0]["label"], "repo: cache");
+}
+
+#[test]
 fn a_refused_selection_ends_as_a_command_with_stdout_empty_and_one_error_line() {
     let f = Fixture::with(
         "main_branch = \"main\"\nenv_aliases = [\"api\", \"alpha\"]\n\n\

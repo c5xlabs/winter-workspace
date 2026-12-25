@@ -8,8 +8,8 @@
   `reset --hard`, `restack`, `prune`, `env reset`, `env clean`, `env destroy`, `provision clean`, and `provision --destroy`
   can discard changes, delete data, or run configured commands. Check which targets match and try a scratch environment
   first. `env destroy` can also stop services, remove service state, and tear down nested environments and services.
-- `winter workspace context` prints this Workspace version's guidance, `winter workspace context topics` lists every
-  topic, and `winter workspace context <group>/<command>`, as in `env/create`, gives a command's details. Other documents
+- `winter workspace context` prints this Workspace version's guidance, `winter workspace context topics` lists all
+  topics except the index itself, and `winter workspace context <group>/<command>`, as in `env/create`, gives a command's details. Other documents
   cite a topic as `winter:/workspace/<topic>`.
 
 @AGENTS.winter.md
