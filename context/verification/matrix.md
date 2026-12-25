@@ -363,13 +363,13 @@ cargo test --locked --offline -p winter-workspace-dev probe_scratch_is_removed_e
 ```
 
 The first command exits 0. It checks silent exit 2 at the root and every pure group, an invalid branch on a second
-example line after a comment ending in a backslash, invalid path kinds, and an unquoted pipeline against a quoted
-literal. It checks the real parser and checker together: valid repository, dry-run and provisioning examples pass, while
-a malformed selector fails for both provisioning commands. A pinned standalone repository and omitted prune example also
-fail. A temporary workspace ancestor stops the checker before any probe runs. Outside it, the blocking probe shares the
-dedicated group and exits on both group cancellation and checker timeout. This exercise owns its own temporary
-directory. The second command tests the gate driver separately: one passing test confirms it removes the entire probe
-directory after the checker group kills itself.
+example line after a comment ending in a backslash, invalid path kinds, and a blank line versus an adjacent continuation
+before `--dry-run`, and an unquoted pipeline against a quoted literal. It checks the real parser and checker together:
+valid repository, dry-run and provisioning examples pass, while a malformed selector fails for both provisioning
+commands. A pinned standalone repository and omitted prune example also fail. A temporary workspace ancestor stops the
+checker before any probe runs. Outside it, the blocking probe shares the dedicated group and exits on both group
+cancellation and checker timeout. This exercise owns its own temporary directory. The second command tests the gate
+driver separately: one passing test confirms it removes the entire probe directory after the checker group kills itself.
 
 ### `workspace:manual-release-preparation`
 

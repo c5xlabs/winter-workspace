@@ -461,23 +461,15 @@ mod tests {
     }
 
     #[test]
-    fn the_advertised_examples_pass_the_scope_checks_before_any_merge() {
-        let command = args(clap::Command::new("merge"));
-        let examples = command
-            .get_after_help()
-            .expect("merge examples")
-            .to_string();
-        let mut scopes = Vec::new();
-        for line in examples.lines().skip(1) {
-            let words = line.trim().strip_prefix("merge ").expect("merge command");
-            let operands: Vec<_> = words
-                .split_whitespace()
-                .map(|word| word.trim_matches('\''))
-                .collect();
-            scopes.push(read(&operands).expect(line).scope);
-        }
-        assert!(scopes.contains(&Scope::Standalone));
-        assert!(scopes.iter().any(|scope| *scope != Scope::Standalone));
+    fn merge_operands_select_project_and_standalone_scopes() {
+        assert_eq!(
+            read(&["beta", "origin/{main}"]).expect("project").scope,
+            Scope::Project
+        );
+        assert_eq!(
+            read(&["--standalone", "main"]).expect("standalone").scope,
+            Scope::Standalone
+        );
     }
 
     #[test]

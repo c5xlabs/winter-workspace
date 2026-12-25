@@ -904,6 +904,8 @@ fn help_describes_itself_in_all_three_forms() {
 #[test]
 fn help_rejects_flags_in_the_target_path() {
     for (args, token) in [
+        (["help", "--help", "checkout"], "--help"),
+        (["help", "-h", "checkout"], "-h"),
         (["help", "checkout", "--help"], "--help"),
         (["help", "env", "-h"], "-h"),
         (["help", "--", "status"], "--"),
@@ -918,6 +920,15 @@ fn help_rejects_flags_in_the_target_path() {
             "{message}"
         );
     }
+}
+
+#[test]
+fn help_identifies_a_lone_dash_as_an_invalid_target() {
+    let ended = InProcess::new(&["help", "-"]).run();
+    let Termination::Usage(error) = ended.wrote_nothing(2, "help -") else {
+        panic!("expected a usage error");
+    };
+    assert!(error.to_string().contains(r#"unexpected argument: "-""#));
 }
 
 #[test]
