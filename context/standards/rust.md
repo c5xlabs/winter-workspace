@@ -110,7 +110,8 @@ A module `x` is `x.rs`, with its children in `x/`. The architecture test fails o
   test fixture.
 - `crates/core/src/files.rs` — the macOS `renamex_np` call.
 - `crates/core/src/libproc.rs` — the macOS libproc calls: `proc_pidinfo`, `proc_listchildpids`, `proc_pidfdinfo`, the
-  `dlsym` lookup of `proc_signal_with_audittoken` and its call, and the reads of the structures they fill, each checked
+  `dlsym` lookup of `proc_signal_with_audittoken` and its call, the `sysctl` read of a process's `kinfo_proc` for its
+  start, the `__error` write that clears errno before a listing, and the reads of the structures they fill, each checked
   against its declared size first.
 - `crates/core/tests/service_tmux_real_macos.rs` — the `kill(pid, 0)` that asks whether a process of its fixture still
   runs.

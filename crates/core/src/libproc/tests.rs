@@ -388,3 +388,70 @@ fn a_setuid_child_of_this_user_is_read_with_its_version_and_left_to_the_kernel()
     }
     child.0.wait().expect("ended");
 }
+
+#[test]
+fn another_user_s_identifiers_read_twice_must_name_one_process() {
+    let short = (300, 100, 0);
+    let read = compose(short, Read::Ids(7, 1), 50, Read::Ids(7, 2)).expect("one process");
+    assert_eq!(
+        (
+            read.pid,
+            read.ppid,
+            read.unique_id,
+            read.pid_version,
+            read.start,
+            read.foreign
+        ),
+        (300, 100, 7, 2, 50, false),
+        "the last version is kept"
+    );
+    // The pid went to another process between the readings, or the process ended.
+    assert_eq!(compose(short, Read::Ids(7, 1), 50, Read::Ids(8, 1)), None);
+    assert_eq!(compose(short, Read::Ids(7, 1), 50, Read::Gone), None);
+    assert_eq!(compose(short, Read::Ids(7, 1), 50, Read::Refused), None);
+    assert_eq!(compose(short, Read::Gone, 0, Read::Gone), None);
+    // Refused outright: only the short reading, never signalled.
+    let refused = compose(short, Read::Refused, 0, Read::Refused).expect("short");
+    assert!(refused.foreign && refused.unique_id == 0, "{refused:?}");
+}
+
+#[test]
+fn a_held_file_replaced_by_a_rename_is_still_listed() {
+    let tree = winter_workspace_test_support::TempTree::new().expect("an isolated tree");
+    let held = tree.root().join("marker");
+    let replacement = tree.root().join("marker.new");
+    std::fs::write(&held, b"before").expect("file");
+    let canonical = held.canonicalize().expect("canonical");
+    let mut child = Owned(
+        Command::new("/bin/sh")
+            .args([
+                "-c",
+                "exec 3<\"$0\"; echo ready; read _",
+                held.to_str().expect("utf-8"),
+            ])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .expect("sh"),
+    );
+    let mut line = [0u8; 6];
+    std::io::Read::read_exact(child.0.stdout.as_mut().expect("stdout"), &mut line).expect("ready");
+    std::fs::write(&replacement, b"after").expect("replacement");
+    std::fs::rename(&replacement, &held).expect("rename");
+    let open = open_paths(child.0.id());
+    drop(child);
+    // What the provider's occupancy check needs: the held marker still ends with its name.
+    assert!(
+        open.iter().any(|path| path
+            .to_string_lossy()
+            .trim_end_matches(" (deleted)")
+            .ends_with(
+                canonical
+                    .file_name()
+                    .expect("name")
+                    .to_str()
+                    .expect("utf-8")
+            )),
+        "{open:?}"
+    );
+}
