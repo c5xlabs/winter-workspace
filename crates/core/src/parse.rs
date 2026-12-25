@@ -1682,6 +1682,12 @@ mod tests {
         for line in [
             "plugin act missing-action beta/api --request-only",
             "plugin observe builds/status/extra beta/api --request-only",
+            "repo add bad-url",
+            "repo add https://fixture.invalid/web.git --standalone --pinned",
+            "repo add https://fixture.invalid/web.git --path web",
+            "repo add https://fixture.invalid/web.git --standalone --path ../web",
+            "repo remove web",
+            "repo remove unknown/web",
             "prune --json",
             "lint --all --changed",
             "lint beta --all",
