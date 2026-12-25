@@ -339,7 +339,10 @@ unused binding, `let _x = 1u8.clone();` and a unit test with `assert_eq!(std::pr
 `cargo dev gate slice`, naming only `fmt`, `clippy`, `clippy` and `test` respectively. An empty `scenarios/x-y/z/` makes
 `cargo scenarios` exit 1 naming the directory and `cargo dev gate full` exit 1 naming `scenarios`; the slice gate still
 passes. Later steps run after failures. Git status shows only the injected edit (nothing for the empty directory).
-Remove the copy when done.
+Remove the empty scenario directory. Append a comment to `.tools/cli-conformance.py` in the copy. `cargo dev gate full`
+exits 1 with a checksum mismatch and names only `cli-conformance`. Remove the checker and repeat: the same step fails
+and points to the fetch command. Repeat the [checker bootstrap](../tooling/development.md#bootstrap); the full gate
+passes again. Remove the copy when done.
 
 ### `workspace:manual-release-preparation`
 
@@ -347,8 +350,9 @@ Follow [releasing.md](../tooling/releasing.md) by hand and watch each stop case 
 the release procedure, the release checks it names, or the version and note rules it relies on.
 
 **Setup.** A scratch copy of the checkout in a fresh directory under the system temporary directory, cloned from the
-committed revision, with no git remote so nothing can be pushed, and the release tools bootstrapped. `gh` is logged in,
-for reading only.
+committed revision, with no git remote so nothing can be pushed. Follow the
+[candidate setup](../tooling/releasing.md#prepare-a-candidate) for the full gate dependencies, CLI checker, release
+tools and read-only `gh` access.
 
 **Success.**
 

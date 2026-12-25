@@ -19,7 +19,9 @@ cargo fetch --locked
 
 The full gate also needs Python 3.11 or later. Run `python3 scripts/check-cli.py --fetch` once per checkout and whenever
 the commit or SHA-256 pin in `scripts/check-cli.py` changes. It downloads `scripts/cli-conformance.py` from
-`c5xlabs/winter` into `.tools/` after checking its digest. Update both pins together.
+`c5xlabs/winter` into `.tools/` after checking its digest. Update both pins together. Land the producer first with its
+pinned commit retained in `winter` history. If the producer is squashed or rebased, pin the resulting commit on `master`
+and the SHA-256 of its checker instead, then fetch again and run the full gate before landing Workspace.
 
 Only the toolchain install, these fetches, the [release tool bootstrap](#third-party-notices), the
 [release tag check](#release-tag-check), the [published release check](#published-release-check), the

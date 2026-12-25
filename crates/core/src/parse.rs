@@ -1618,6 +1618,15 @@ mod tests {
     }
 
     #[test]
+    fn a_pattern_after_the_separator_does_not_enable_a_dry_run() {
+        let result = parsed(REGISTRY, &["provision", "--", "--dry-run"]);
+        let Outcome::Dispatch { matches, .. } = result.outcome else {
+            panic!("expected a provision request");
+        };
+        assert!(!matches.get_flag("dry-run"));
+    }
+
+    #[test]
     fn help_examples_dispatch_to_the_advertised_command() {
         for entry in REGISTRY {
             let mut request = entry.path.to_vec();
@@ -1644,10 +1653,7 @@ mod tests {
                 .take_while(|line| !line.is_empty())
                 .collect();
             assert!((1..=3).contains(&examples.len()), "{help}");
-            if help.contains("--dry-run") {
-                assert!(examples[0].contains("--dry-run"), "{help}");
-            }
-            for line in examples {
+            for (index, line) in examples.into_iter().enumerate() {
                 // Examples quote individual globs and ref templates to prevent shell expansion.
                 let mut words = line.split_whitespace();
                 assert_eq!(words.next(), Some(IDENTITY.invoked), "{line}");
@@ -1660,10 +1666,12 @@ mod tests {
                     .collect();
                 let result = parsed(REGISTRY, &args);
                 assert_eq!(path_of(&result.stage), entry.path, "{line}");
-                assert!(
-                    matches!(result.outcome, Outcome::Dispatch { .. }),
-                    "{line}: {result:?}"
-                );
+                let Outcome::Dispatch { matches, .. } = result.outcome else {
+                    panic!("{line}: {result:?}");
+                };
+                if index == 0 && help.contains("--dry-run") {
+                    assert!(matches.get_flag("dry-run"), "{line} is not a dry run");
+                }
             }
         }
     }

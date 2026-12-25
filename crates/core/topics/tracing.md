@@ -33,7 +33,8 @@ message, command output, lookup command line, or resolved value, and any environ
 
 The collector's redirects are followed, so the request and its headers can reach an address the collector names. The
 standard proxy variables, `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, and `NO_PROXY`, in either case, are honoured, and a
-user name and password in a proxy's address are sent to that proxy.
+user name and password in a proxy's address are sent to that proxy. If `REQUEST_METHOD` is set, trace export bypasses
+all environment proxies. See `%program% context variables` for how this differs from tmux health checks.
 
 `dashboard` also sends spans while it runs. Each refresh or load is its own trace, linked to the command span. Ended
 spans are flushed about every 5 s, one request per flush that has any; a failed flush is never reported. On quit the
