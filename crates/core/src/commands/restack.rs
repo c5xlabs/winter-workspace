@@ -15,6 +15,15 @@ use crate::termination::{CommandError, Termination};
 pub(crate) const REGISTRATION: Registration = Registration::Command {
     validate: Some(|matches, _| {
         let chain = params(matches)?.chain;
+        if let Some(refusal) = restack::repeated(&chain) {
+            let error = match refusal.element {
+                Some(element) => restack::ChainError::RepeatedCut { element },
+                None => restack::ChainError::Repeated {
+                    element: refusal.env,
+                },
+            };
+            return Err(Termination::Command(Box::new(CommandError::Chain(error))));
+        }
         arguments::validate_ref(&chain.base)?;
         if let Some(cut) = chain.cut {
             arguments::validate_ref(&cut)?;

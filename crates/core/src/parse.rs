@@ -1831,6 +1831,24 @@ mod tests {
     }
 
     #[test]
+    fn example_validation_rejects_repeated_restack_elements_before_ref_expansion() {
+        for (line, diagnostic) in [
+            ("restack a b a main", "Repeated restack chain element 'a'"),
+            ("restack a b a", "Repeated restack chain element 'a'"),
+            ("restack a b main --cut a", "Invalid --cut 'a'"),
+            ("restack a b main --cut main", "Invalid --cut 'main'"),
+            (
+                "restack a a {mian} --cut a",
+                "Repeated restack chain element 'a'",
+            ),
+        ] {
+            let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
+            let error = super::validate_example(&args).expect_err(line);
+            assert!(error.contains(diagnostic), "{line}: {error}");
+        }
+    }
+
+    #[test]
     fn example_validation_checks_ref_tokens_without_a_repository() {
         for line in [
             "reset beta origin/{mian} --hard",

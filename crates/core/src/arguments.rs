@@ -41,14 +41,13 @@ pub(crate) fn validate_targets(patterns: &[crate::targets::Pattern]) -> Result<(
 
 /// Check all bare names before literal environment names, as in production selection.
 pub(crate) fn validate_env_patterns(patterns: &[String]) -> Result<(), Termination> {
-    validate_selection(patterns)?;
-    for literal in patterns
-        .iter()
-        .filter(|pattern| !crate::pattern_match::is_glob(pattern))
-    {
-        validate_env(literal)?;
-    }
-    Ok(())
+    use crate::env_name::{PatternError, Reserved, check_patterns};
+    check_patterns(patterns, &Reserved::default()).map_err(|error| {
+        Termination::Command(Box::new(match error {
+            PatternError::Selection(error) => CommandError::Selection(error),
+            PatternError::EnvName(error) => CommandError::EnvName(error),
+        }))
+    })
 }
 
 /// Full invocation from the registry, or just the node name in isolated argument tests.

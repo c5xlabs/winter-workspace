@@ -263,7 +263,7 @@ fn refusal(
 
 /// The refusal of a value that occurs twice among the environments and BASE, or else of a cut that is one of
 /// them.
-fn repeated(chain: &Chain) -> Option<PlanRefusal> {
+pub(crate) fn repeated(chain: &Chain) -> Option<PlanRefusal> {
     let values: Vec<&str> = chain
         .envs
         .iter()
@@ -624,6 +624,10 @@ pub enum ChainError {
     ScopedElement { element: String },
     #[error("Empty BASE is not allowed")]
     EmptyBase,
+    #[error("Repeated restack chain element '{element}' — list each ENV and BASE only once")]
+    Repeated { element: String },
+    #[error("Invalid --cut '{element}' — the cut must differ from every ENV and BASE")]
+    RepeatedCut { element: String },
 }
 
 /// Why a restack could not be planned. The run ends before any write.

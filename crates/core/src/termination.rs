@@ -475,7 +475,7 @@ fn quoted(values: &[String]) -> String {
 /// rule.
 #[derive(Debug, thiserror::Error)]
 pub enum CommandError {
-    #[error("stdin closed before confirmation; re-run with --yes to confirm")]
+    #[error("stdin closed before confirmation\ntip: re-run with --yes to confirm")]
     ConfirmationClosed,
     #[error("could not read confirmation from stdin: {0}")]
     ConfirmationRead(#[source] std::io::Error),

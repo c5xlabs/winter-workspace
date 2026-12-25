@@ -12,6 +12,25 @@ use crate::scope_env::WORKSPACE_SCOPE;
 use crate::termination::{BranchFault, EnvNameError, ReservedLocation};
 use crate::workspace_files::{PROJECTS_DIR, standalone_location};
 
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum PatternError {
+    #[error(transparent)]
+    Selection(crate::termination::SelectionError),
+    #[error(transparent)]
+    EnvName(EnvNameError),
+}
+
+/// Check every pattern for scoping before checking literal names in input order.
+pub(crate) fn check_patterns(patterns: &[String], reserved: &Reserved) -> Result<(), PatternError> {
+    crate::pattern_match::bare_names(patterns).map_err(PatternError::Selection)?;
+    for pattern in patterns {
+        if !crate::pattern_match::is_glob(pattern) {
+            check(pattern, reserved).map_err(PatternError::EnvName)?;
+        }
+    }
+    Ok(())
+}
+
 /// The standalone locations whose first component no environment may take. `workspace` and `projects` are
 /// reserved whatever this holds.
 #[derive(Default)]

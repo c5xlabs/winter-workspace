@@ -64,7 +64,7 @@ fn an_empty_stdin_exits_1_and_names_yes_and_removes_nothing() {
     assert_eq!(observed.exit, Exit::Code(1), "{observed:?}");
     assert_eq!(
         text(&observed.stderr),
-        "error: stdin closed before confirmation; re-run with --yes to confirm\n",
+        "error: stdin closed before confirmation\ntip: re-run with --yes to confirm\n",
         "{observed:?}"
     );
     assert!(
