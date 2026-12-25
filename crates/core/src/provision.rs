@@ -13,7 +13,7 @@ use crate::diagnostics::{self, Diagnostics};
 use crate::env_name::{self, Reserved};
 use crate::environments::present;
 use crate::output;
-use crate::pattern_match::{bare_name, fnmatchcase, is_glob};
+use crate::pattern_match::{bare_names, fnmatchcase, is_glob};
 use crate::pins::repin::RunEnd;
 use crate::ports::Ports;
 use crate::process::{Interrupts, ProcessEnv};
@@ -492,9 +492,7 @@ pub(crate) fn run(
     request: &Request,
     sink: &mut ProvisionSink<'_>,
 ) -> Result<Provisioned, ProvisionError> {
-    for pattern in &request.patterns {
-        bare_name(pattern).map_err(ProvisionError::Selection)?;
-    }
+    bare_names(&request.patterns).map_err(ProvisionError::Selection)?;
     let workspace = config_load::load(ports.files, start).map_err(config_error)?;
     let registry =
         state_registry::read_in_order(ports.files, &workspace.root).map_err(config_error)?;

@@ -18,16 +18,17 @@ skipped. An environment named literally that does not exist is refused with exit
 
 ## Confirmation and options
 
-Every worktree is listed before any is cleaned. When there is something to remove, the command prints every path of
-each worktree, says that this cannot be undone, and asks `Continue?`, also for one worktree, reading the answer from
+The command first checks every selected worktree for untracked paths. If all are empty, it stops after this
+first listing. Otherwise, only the confirmation prompt shows the initial listing. It prints every untracked path,
+says that this cannot be undone, and asks `Continue?`, even for one worktree, reading the answer from
 stdin, a pipe included. `n`, `no` or an empty line exits 1 with `aborted`. If stdin closes before an answer, the
 command exits 1 and suggests `--yes`. A read error reports its cause and exits 1. In each case nothing is changed.
 
-What is removed is what is untracked at the removal, so a file created after the listing goes too. The report of the
-run, not the listing, says what was removed.
+When the first listing finds any paths, the command revisits every worktree, even one that had no untracked
+paths. A file created after the listing can therefore be removed too. The final report says what was removed.
 
-- `--yes` or `--force` skips the question.
-- `--dry-run` does not ask, lists what would be removed, and removes nothing.
+- `--yes` or `--force` skips the prompt and its preview, but still checks every worktree first.
+- `--dry-run` skips the prompt and reports the second listing when there is one. It removes nothing.
 - `--json` prints one event per line, as below. It cannot ask, so it needs `--yes`, `--force` or `--dry-run`.
 
 ## Results and recovery
@@ -44,8 +45,7 @@ with nothing untracked, `Nothing to clean`.
 - `clean_completed` with `success` and `total`, and, when the run stopped, `failure` with `env`, `repo`, `message`, and
   `unattempted`.
 
-Every worktree is listed first. When git fails on one in that listing, the command ends with git's error alone, and
-nothing is removed.
+If git fails during the first listing, the command ends before reporting any events and removes nothing.
 
 Worktrees are then cleaned one at a time. When git fails on one, the run stops there and reports it and the worktrees
 not reached, which are not touched: the paths listed for it and for those before it are gone for good. Under

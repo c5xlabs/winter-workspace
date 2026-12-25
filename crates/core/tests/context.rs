@@ -63,10 +63,16 @@ fn variables_is_discoverable_and_links_to_logging_and_tracing() {
     for name in [
         "each fetch or push attempt",
         "on clone",
+        "`RUST_LIB_BACKTRACE` takes precedence over `RUST_BACKTRACE`",
+        "held for later printing use only `RUST_BACKTRACE`",
+        "caller's shell cannot override either port base",
+        "environment bands can override either value",
         "default 4000",
         "base_port + index * ports_per_env",
         "default stride of 20",
         "REQUEST_METHOD",
+        "Trace export prefers uppercase names",
+        "prefers lowercase names",
         "SSL_CERT_FILE",
         "SSL_CERT_DIR",
         "NO_COLOR",
@@ -83,6 +89,14 @@ fn variables_is_discoverable_and_links_to_logging_and_tracing() {
     ] {
         assert!(text.contains(name), "missing {name}");
     }
+}
+
+#[test]
+fn env_clean_distinguishes_the_initial_check_from_the_report() {
+    let text = printed(&["env/clean"]);
+    assert!(text.contains("only the confirmation prompt shows the initial listing"));
+    assert!(text.contains("revisits every worktree"));
+    assert!(text.contains("reports the second listing when there is one"));
 }
 
 #[test]

@@ -54,7 +54,24 @@ pub(crate) enum Outcome {
 /// Runs `step` to its end, to `deadline`, or to an interrupt, whichever comes first. The child inherits the
 /// driver's environment and its stdout and stderr; it reads no input.
 pub(crate) fn run_step(step: &Step, deadline: Duration, err: &mut dyn Write) -> Outcome {
-    let spawned = Command::new(&step.program)
+    // The checker can kill its entire group on timeout. Keep ownership of its scratch
+    // directory in the gate driver, which survives both timeout and interruption.
+    let mut command = Command::new(&step.program);
+    let _scratch = if step.name == "cli-conformance" {
+        match tempfile::tempdir() {
+            Ok(dir) => {
+                command.env("TMPDIR", dir.path());
+                Some(dir)
+            }
+            Err(error) => {
+                let _ = writeln!(err, "{}: cannot create probe directory: {error}", step.name);
+                return Outcome::Failed;
+            }
+        }
+    } else {
+        None
+    };
+    let spawned = command
         .args(&step.args)
         .stdin(Stdio::null())
         .process_group(0)
@@ -328,6 +345,23 @@ mod tests {
         assert_eq!(code, 1);
         let err = String::from_utf8(err).unwrap();
         assert_eq!(err.lines().last(), Some("gate slice: failed: absent"));
+    }
+
+    #[test]
+    fn probe_scratch_is_removed_even_when_the_checker_kills_its_group() {
+        let scratch = Scratch::new("probe-timeout");
+        let recorded = scratch.path().join("path");
+        let step = shell(
+            "cli-conformance",
+            r#"mkdir "$TMPDIR/cli-conformance-test" && echo "$TMPDIR" > "$1" && kill -KILL -$$"#,
+            &recorded,
+        );
+        assert_eq!(
+            run_step(&step, STEP_DEADLINE, &mut Vec::new()),
+            Outcome::Failed
+        );
+        let path = std::fs::read_to_string(recorded).unwrap();
+        assert!(!Path::new(path.trim()).exists());
     }
 
     #[test]

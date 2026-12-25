@@ -77,6 +77,10 @@ pub(crate) fn run(
     }
 }
 
+pub(crate) fn validate(matches: &clap::ArgMatches) -> Result<(), Termination> {
+    repositories(&crate::arguments::repeated::<String>(matches, "repos")?).map(drop)
+}
+
 fn repositories(patterns: &[&String]) -> Result<Vec<String>, Termination> {
     for &pattern in patterns {
         pattern_match::bare_name(pattern)

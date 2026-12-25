@@ -56,6 +56,18 @@ impl Reserved {
 /// Whether `name` can address a feature environment. The tests run in a fixed order and the first that fails
 /// is the error.
 pub fn check(name: &str, reserved: &Reserved) -> Result<(), EnvNameError> {
+    check_shape(name)?;
+    match reserved.collision(name) {
+        Some(location) => Err(EnvNameError::Reserved {
+            name: name.to_owned(),
+            location,
+        }),
+        None => Ok(()),
+    }
+}
+
+/// Check the workspace-independent part of an environment name.
+pub(crate) fn check_shape(name: &str) -> Result<(), EnvNameError> {
     if name.is_empty() {
         return Err(EnvNameError::Empty);
     }
@@ -72,13 +84,7 @@ pub fn check(name: &str, reserved: &Reserved) -> Result<(), EnvNameError> {
             fault,
         });
     }
-    match reserved.collision(name) {
-        Some(location) => Err(EnvNameError::Reserved {
-            name: owned(),
-            location,
-        }),
-        None => Ok(()),
-    }
+    Ok(())
 }
 
 /// Whether a new environment may take `name` beside the environments of `existing`: refused when one of them

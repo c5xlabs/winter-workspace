@@ -14,7 +14,11 @@ title: Environment variables and their defaults
 - `PATH` lists directories to search for programs. If unset, the search uses `/bin:/usr/bin`.
 - `HOME` supplies the current user's home for path expansion. If unset, the CLI looks up the user's account.
 - `TMPDIR` selects the scratch directory, including for temporary Git indexes. Unset or empty means `/tmp`.
-- `RUST_BACKTRACE` adds a backtrace to a panic report unless unset or `0`. By default there is no backtrace.
+- For unexpected failures and panics on armed threads, `RUST_LIB_BACKTRACE` takes precedence over `RUST_BACKTRACE`.
+  If `RUST_LIB_BACKTRACE` is unset, the CLI uses `RUST_BACKTRACE`. A value of `0` disables capture; any other
+  value enables it. With neither set, capture is off.
+- Panic reports held for later printing use only `RUST_BACKTRACE`. They include a backtrace unless it is unset
+  or `0`.
 - `NO_COLOR` disables dashboard ANSI colors when nonempty. By default the terminal backend can emit colors.
 - `TZ` selects the local time zone used for dashboard timestamps. The default is the system time zone; if the
   local offset cannot be determined, the dashboard uses UTC.
@@ -33,10 +37,12 @@ title: Environment variables and their defaults
 ## Services
 
 Service providers read `WINTER_PORT_BASE` for feature ports and `WINTER_WORKSPACE_PORT_BASE` for workspace ports
-from the scope's generated environment. These are calculated from workspace configuration, not shell overrides.
-`WINTER_WORKSPACE_PORT_BASE` is `base_port` (default 4000). A feature's `WINTER_PORT_BASE` is
+from the scope's generated environment. The caller's shell cannot override either port base.
+By default, `WINTER_WORKSPACE_PORT_BASE` is `base_port` (default 4000). A feature's `WINTER_PORT_BASE` is
 `base_port + index * ports_per_env`, with a default stride of 20 ports per environment. The workspace scope omits
-`WINTER_PORT_BASE`. Read `%program% context env/export` for how to inspect a scope.
+`WINTER_PORT_BASE` by default. Configured environment bands can override either value or supply the omitted
+name. For example, set a literal in `[env.workspace.vars]` or `[env.feature.vars]`. Read
+`%program% context env/export` for band order and how to inspect a scope.
 
 - `WSD_UP_POLL_INTERVAL` sets the seconds between Docker readiness checks during `service up`. The service launch
   environment takes precedence over the caller's value. The default is 2 seconds.
@@ -58,7 +64,8 @@ from the scope's generated environment. These are calculated from workspace conf
 - `HTTP_PROXY` and `HTTPS_PROXY` route requests through a proxy, `ALL_PROXY` supplies a fallback for trace export,
   and `NO_PROXY` lists destinations to bypass. Lowercase `http_proxy`, `https_proxy`, `all_proxy` and `no_proxy`
   also work. By default there is no configured proxy or bypass list.
-- For tmux health checks, the CLI reads `<scheme>_proxy` for each protocol. Lowercase values take precedence.
+- Trace export prefers uppercase names. For tmux health checks, the CLI reads `<scheme>_proxy` for each
+  protocol and prefers lowercase names. This distinction also applies to the bypass list.
   With `REQUEST_METHOD` set, these checks ignore `HTTP_PROXY` but still allow `http_proxy`. Trace export instead
   bypasses all environment proxies, including `HTTPS_PROXY` and `ALL_PROXY`, whenever `REQUEST_METHOD` is present.
   By default `REQUEST_METHOD` is unset and both consumers use the proxy settings above.

@@ -91,9 +91,7 @@ pub fn run(
     sink: &mut LintSink<'_>,
 ) -> Result<LintEnd, LintError> {
     report_env(ports, diagnostics, cwd, &request.names);
-    for name in &request.names {
-        pattern_match::bare_name(name).map_err(LintError::Selection)?;
-    }
+    pattern_match::bare_names(&request.names).map_err(LintError::Selection)?;
     let workspace =
         config_load::load(ports.files, cwd).map_err(|e| LintError::Config(Box::new(e)))?;
     let resolved = match resolve(

@@ -5,6 +5,10 @@
 
 use crate::termination::SelectionError;
 
+pub(crate) fn bare_names(patterns: &[String]) -> Result<(), SelectionError> {
+    patterns.iter().try_for_each(|pattern| bare_name(pattern))
+}
+
 /// Refuses a pattern that is no bare name: an empty one, and one that holds a `/`.
 pub(crate) fn bare_name(pattern: &str) -> Result<(), SelectionError> {
     if pattern.is_empty() {

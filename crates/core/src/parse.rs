@@ -74,7 +74,7 @@ const SOURCE_OVERRIDE: &str = "source-override";
 #[derive(Debug)]
 pub(crate) enum Outcome {
     /// The rendered help of a node, asked for with a help flag or the `help` command.
-    Help(String),
+    Help { text: String, named: bool },
     /// The version line, without its newline.
     Version(String),
     /// A usage error or a bare group; or, at [`Stage::Root`], an internal failure when the parser cannot be
@@ -133,7 +133,7 @@ pub fn validate_example(args: &[OsString]) -> Result<(), String> {
     };
     match (parsed.stage, parsed.outcome) {
         (_, Outcome::Ended(end)) => Err(diagnostic(end)),
-        (_, Outcome::Help(_)) if args.first().is_some_and(|arg| arg == help::NAME) => Ok(()),
+        (_, Outcome::Help { named: true, .. }) => Ok(()),
         (Stage::Command { invoked, .. }, Outcome::Dispatch { matches, .. }) => {
             let entry = entries
                 .iter()
@@ -270,7 +270,7 @@ impl Parser {
         }
         if resolved.help {
             let text = self.help(&resolved.path);
-            return self.answered_at(resolved, |_| Outcome::Help(text));
+            return self.answered_at(resolved, |_| Outcome::Help { text, named: true });
         }
         match self.command.try_get_matches_from_mut(args) {
             Ok(matches) => self.accepted(matches),
@@ -319,9 +319,10 @@ impl Parser {
     /// error.
     fn stopped(self, error: &clap::Error, resolved: Resolved<'_>) -> Parsed {
         match error.kind() {
-            ErrorKind::DisplayHelp => {
-                self.answered_at(resolved, |_| Outcome::Help(error.render().to_string()))
-            }
+            ErrorKind::DisplayHelp => self.answered_at(resolved, |_| Outcome::Help {
+                text: error.render().to_string(),
+                named: false,
+            }),
             ErrorKind::DisplayVersion => {
                 let line = format!("{} {}", self.program, self.version);
                 self.answered_at(resolved, |_| Outcome::Version(line))
@@ -1241,7 +1242,7 @@ mod tests {
 
     fn help_of(entries: &[Entry], args: &[&str]) -> String {
         match parsed(entries, args).outcome {
-            Outcome::Help(text) => text,
+            Outcome::Help { text, .. } => text,
             other => panic!("{args:?}: expected help, got {other:?}"),
         }
     }
@@ -1272,7 +1273,7 @@ mod tests {
     fn kind_of(outcome: &Outcome) -> Kind {
         match outcome {
             Outcome::Dispatch { .. } => Kind::Dispatch,
-            Outcome::Help(_) => Kind::Help,
+            Outcome::Help { .. } => Kind::Help,
             Outcome::Version(_) => Kind::Version,
             Outcome::Ended(_) => Kind::Ended,
         }
@@ -1330,7 +1331,7 @@ mod tests {
 
             assert_eq!(path_of(&parsed.stage), path, "{args:?}");
             assert!(
-                matches!(parsed.outcome, Outcome::Help(_) | Outcome::Version(_)),
+                matches!(parsed.outcome, Outcome::Help { .. } | Outcome::Version(_)),
                 "{args:?}: {:?}",
                 parsed.outcome
             );
@@ -1681,9 +1682,59 @@ mod tests {
             "prune --json",
             "lint --all --changed",
             "lint beta --all",
+            "env create bad/name",
+            "env reset .hidden",
+            "checkout bad/name feature/search",
+            "provision .hidden",
+            "provision clean .hidden --dry-run",
             "service logs beta/api --tail --",
             "reset beta main --hard --soft --dry-run",
             "merge --standalone main --all",
+        ] {
+            let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
+            assert!(super::validate_example(&args).is_err(), "{line}");
+        }
+    }
+
+    #[test]
+    fn example_validation_checks_operands_after_command_options() {
+        for line in [
+            "lint beta bad/name --all",
+            "provision .hidden bad/name",
+            "provision clean beta bad/name --yes",
+            "env destroy bad/name",
+            "standalone update bad/name",
+            "standalone freeze bad/name",
+        ] {
+            let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
+            let error = super::validate_example(&args).expect_err(line);
+            assert!(error.contains("takes bare names"), "{line}: {error}");
+        }
+        let cleanup = ["provision", "clean", "bad/name"].map(OsString::from);
+        let error = super::validate_example(&cleanup).expect_err("unconfirmed cleanup");
+        assert!(error.contains("needs --yes or --dry-run"), "{error}");
+        let guide = ["context", "env/missing-guide"].map(OsString::from);
+        let error = super::validate_example(&guide).expect_err("missing guide");
+        assert!(error.contains("unknown guide"), "{error}");
+        for line in [
+            "context env/create",
+            "provision beta*",
+            "provision clean beta --dry-run",
+        ] {
+            let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
+            super::validate_example(&args).expect(line);
+        }
+    }
+
+    #[test]
+    fn example_validation_distinguishes_named_help_from_flags_after_root_options() {
+        let args = ["--verbose", "help", "help"].map(OsString::from);
+        super::validate_example(&args).expect("named help after a root option");
+        for line in [
+            "--verbose --help",
+            "help --help",
+            "--verbose help unknown",
+            "--verbose --version",
         ] {
             let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
             assert!(super::validate_example(&args).is_err(), "{line}");
@@ -1769,7 +1820,7 @@ mod tests {
                 .chain(["--help"])
                 .map(Into::into)
                 .collect();
-            let Outcome::Help(text) = parse(REGISTRY, &identity, &args).outcome else {
+            let Outcome::Help { text, .. } = parse(REGISTRY, &identity, &args).outcome else {
                 panic!("no help for {words:?}");
             };
             assert!(
@@ -1823,7 +1874,7 @@ mod tests {
                 "catalog",
             ],
         );
-        assert!(matches!(help.outcome, Outcome::Help(_)));
+        assert!(matches!(help.outcome, Outcome::Help { .. }));
         assert_eq!(path_of(&help.stage), ["service", "catalog"]);
         assert_eq!(
             root_of(&help),

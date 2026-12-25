@@ -319,7 +319,8 @@ and the [bootstrapped CLI checker](../tooling/development.md#bootstrap).
 The full gate skips only `bare-help` (bare Workspace and groups exit 2 on stderr) and `topic-exit` (an unknown guide
 exits 1). The guide diagnostic, including the suggestion, is still checked. The checker walks both forms of `provision`:
 it checks examples for the positional form and descends into `clean`. It never probes a misspelled subcommand as an
-environment pattern.
+environment pattern. The checker probes command, option and guide typos. The parser test
+`a_mistyped_choice_suggests_only_a_close_value` checks suggestions for mistyped option values.
 
 **Setup.** A scratch copy of the checkout in a fresh directory under the system temporary directory, made with `git
 worktree add --detach` or a copy without `target/` and `.tools/`, so no `cargo-about` is present. Fetch the checker as
@@ -350,7 +351,9 @@ In a scratch directory, create `.winter/config.toml` and set `TMPDIR` to the dir
 executable that records its PID and waits. The checker exits 2 before the executable records anything. Repeat outside
 the workspace with a dedicated process-group leader launching the checker with `--gate-group`. The recorded PID belongs
 to the leader’s group. Kill the group with `SIGKILL` as the gate does on interruption; the probe must exit too. Repeat
-with `--timeout 1` instead of interrupting: no probe survives the timeout.
+with `--timeout 1` instead of interrupting: no probe survives the timeout. For both cases run the leader through
+`run_step` as `cli-conformance` and record the probe’s working directory alongside its PID. After the step returns,
+verify the directory and its `cli-conformance-*` parent are gone. The gate driver owns the temporary root.
 
 ### `workspace:manual-release-preparation`
 

@@ -18,7 +18,7 @@ use crate::registry::Registration;
 use crate::termination::{CommandError, Termination};
 
 pub(crate) const REGISTRATION: Registration = Registration::Command {
-    validate: Some(|matches, _| params(matches).map(drop)),
+    validate: Some(|matches, _| arguments::validate_env_patterns(&params(matches)?.patterns)),
     args,
     run,
     hidden: false,
