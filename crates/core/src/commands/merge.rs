@@ -460,6 +460,26 @@ mod tests {
     }
 
     #[test]
+    fn the_advertised_examples_pass_the_scope_checks_before_any_merge() {
+        let command = args(clap::Command::new("merge"));
+        let examples = command
+            .get_after_help()
+            .expect("merge examples")
+            .to_string();
+        let mut scopes = Vec::new();
+        for line in examples.lines().skip(1) {
+            let words = line.trim().strip_prefix("merge ").expect("merge command");
+            let operands: Vec<_> = words
+                .split_whitespace()
+                .map(|word| word.trim_matches('\''))
+                .collect();
+            scopes.push(read(&operands).expect(line).scope);
+        }
+        assert!(scopes.contains(&Scope::Standalone));
+        assert!(scopes.iter().any(|scope| *scope != Scope::Standalone));
+    }
+
+    #[test]
     fn a_run_without_a_ref_is_not_accepted_by_the_parser() {
         let parsed = args(clap::Command::new("merge").no_binary_name(true))
             .try_get_matches_from(Vec::<&str>::new());
