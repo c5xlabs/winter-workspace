@@ -37,6 +37,26 @@ fn run(args: &[&str], invoked_as: Option<&str>) -> (String, String, Exit) {
 }
 
 #[test]
+fn help_flag_corrections_are_valid_only_for_an_isolated_flag() {
+    for (typo, flag) in [("--hlep", "--help"), ("-H", "-h")] {
+        let (out, error, exit) = run(&["help", typo], None);
+        assert_eq!((out.as_str(), exit), ("", Exit::Code(2)));
+        assert!(
+            error.contains(&format!("tip: did you mean '{flag}'?")),
+            "{error}"
+        );
+        let (help, err, exit) = run(&["help", flag], None);
+        assert_eq!((err.as_str(), exit), ("", Exit::Code(0)));
+        assert_eq!(help, run(&["help", "help"], None).0);
+        for args in [["help", typo, "env"], ["help", "env", typo]] {
+            let (out, error, exit) = run(&args, None);
+            assert_eq!((out.as_str(), exit), ("", Exit::Code(2)));
+            assert!(error.contains(typo) && !error.contains("tip:"), "{error}");
+        }
+    }
+}
+
+#[test]
 fn help_at_every_level_names_the_invoked_program() {
     for name in ["winter workspace", "other workspace"] {
         for path in [

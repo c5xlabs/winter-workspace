@@ -57,7 +57,12 @@ fn variables_is_discoverable_and_links_to_logging_and_tracing() {
         .document("variables");
     assert_eq!(
         guide["next"],
-        serde_json::json!(["logging", "env/export", "tracing"])
+        serde_json::json!([
+            "logging",
+            "env/export",
+            "guide/service-orchestration",
+            "tracing"
+        ])
     );
     let text = guide["text"].as_str().expect("guide body");
     for name in [
@@ -70,6 +75,8 @@ fn variables_is_discoverable_and_links_to_logging_and_tracing() {
         "default 4000",
         "base_port + index * ports_per_env",
         "default stride of 20",
+        "Docker `status` reads",
+        "Docker `up` and `down` generate `WSD_PORT_<NAME>` for Compose only from a decimal `WINTER_PORT_BASE`",
         "By default the dashboard uses the caller's Docker client",
         "`DOCKER_*`",
         "`DOCKER_HOST` for the daemon address), `PATH` or `HOME`",

@@ -22,6 +22,10 @@ def proxy(binary, selector, *args):
     result = subprocess.run([binary, *args], stdout=subprocess.PIPE,
                             stderr=subprocess.DEVNULL if silent else None)
     data = result.stdout
+    if selector == 'missing-repo-example':
+        block = b'\nExamples:\n  winter-workspace repo add https://github.com/c5xlabs/winter.git\n'
+        sys.stdout.buffer.write(data.replace(block, b'\n'))
+        sys.exit(result.returncode)
     for path in (b'provision', b'provision clean'):
         prefix = b'  winter-workspace ' + path + b' beta '
         data = data.replace(prefix + b'--dry-run\n', prefix + b'--name ' + (selector if selector == 'no-scope' else 'feature.db').encode() + b' --dry-run\n')
@@ -50,13 +54,16 @@ def proxy(binary, selector, *args):
 
 def examples(data, binaries):
     for selector in ('feature.db', 'no-scope', 'adjacent', 'blank', 'variable', 'literal', 'escaped',
-                     'history', 'quoted-history'):
+                     'history', 'quoted-history', 'missing-repo-example'):
         result = subprocess.run(
             [PYTHON, '-', '--skip', 'bare-help', '--skip', 'topic-exit', '--example-parser',
              binaries['validate-example'], '--', PYTHON, HERE, 'proxy', binaries['winter-workspace'], selector],
             input=data, stdout=subprocess.PIPE)
         lines = result.stdout.decode().splitlines()
-        if selector in ('variable', 'history'):
+        if selector == 'missing-repo-example':
+            assert result.returncode == 1 and len(lines) == 1, lines
+            assert 'repo add: examples: has no example' in lines[0], lines
+        elif selector in ('variable', 'history'):
             assert result.returncode == 1 and any('env clean: examples:' in line and 'shell expansion' in line
                                                   for line in lines), lines
         elif selector == 'blank':
