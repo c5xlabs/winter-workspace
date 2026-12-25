@@ -268,6 +268,10 @@ impl Parser {
             }
             Some(Refused::HelpTarget { name, topic }) => {
                 if name.starts_with('-') && name != "-" {
+                    let mut resolved = resolved;
+                    if resolved.path.is_empty() {
+                        resolved.path.push(help::NAME.to_owned());
+                    }
                     return self.ended_at(resolved, |node, _| unknown_option(node, name));
                 }
                 let found = topic.filter(|id| topics::find(id).is_some());
@@ -763,13 +767,12 @@ fn resolved<'a>(root: &clap::Command, args: &'a [OsString]) -> Resolved<'a> {
         };
         if path.is_empty() {
             before = args.get(..next - 1).unwrap_or_default();
-            // Let the help node parse its own options, including misspellings.
-            if below.get_name() == help::NAME
-                && !args
-                    .get(next)
-                    .is_some_and(|word| word != "--" && word.to_string_lossy().starts_with('-'))
-            {
-                return help_target(root, before, args.get(next..).unwrap_or_default());
+            if below.get_name() == help::NAME {
+                let target = args.get(next..).unwrap_or_default();
+                // Only an isolated help flag may short-circuit target validation.
+                if !matches!(target, [word] if word == "--help" || word == "-h") {
+                    return help_target(root, before, target);
+                }
             }
         }
         path.push(below.get_name().to_owned());
@@ -796,7 +799,7 @@ fn help_target<'a>(
     let mut rest = args;
     let mut refused = None;
     while let Some((word, tail)) = rest.split_first() {
-        if word == "--" || word == "-h" || word == "--help" {
+        if word == "-" || word == "--" || word == "-h" || word == "--help" {
             refused = Some(Refused::UnexpectedTarget(
                 word.to_string_lossy().into_owned(),
             ));
