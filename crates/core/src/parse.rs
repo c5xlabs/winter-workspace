@@ -1680,6 +1680,8 @@ mod tests {
     #[test]
     fn example_validation_checks_values_and_command_specific_conflicts_without_dispatch() {
         for line in [
+            "plugin act missing-action beta/api --request-only",
+            "plugin observe builds/status/extra beta/api --request-only",
             "prune --json",
             "lint --all --changed",
             "lint beta --all",
@@ -1746,6 +1748,35 @@ mod tests {
     }
 
     #[test]
+    fn example_validation_checks_ref_tokens_without_a_repository() {
+        for line in [
+            "reset beta origin/{mian} --hard",
+            "merge beta {main}..{mian}",
+            "merge --standalone {mian}",
+            "checkout beta {mian}",
+            "restack gamma beta {mian}",
+            "restack gamma beta origin/{main} --cut {mian}",
+        ] {
+            let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
+            let error = super::validate_example(&args).expect_err(line);
+            assert!(
+                error.contains("unknown ref token '{mian}'"),
+                "{line}: {error}"
+            );
+        }
+        for line in [
+            "reset beta origin/{main} --hard",
+            "merge beta HEAD@{1}",
+            "merge --standalone {default}",
+            "checkout beta feature/search",
+            "restack gamma beta origin/{master} --cut @{u}",
+        ] {
+            let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
+            super::validate_example(&args).expect(line);
+        }
+    }
+
+    #[test]
     fn example_validation_reports_the_selected_route_for_mixed_commands() {
         for (line, path) in [
             ("provision beta --dry-run", "provision"),
@@ -1754,6 +1785,34 @@ mod tests {
         ] {
             let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
             assert_eq!(super::validate_example(&args).expect(line).join(" "), path);
+        }
+    }
+
+    #[test]
+    fn example_validation_checks_provision_selectors_and_reserved_env_names() {
+        for command in ["provision beta", "provision clean beta --yes"] {
+            for selector in ["no-scope", "feature.", "unknown.db", "worktree.db.load"] {
+                let line = format!("{command} --name {selector}");
+                let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
+                let result = super::validate_example(&args);
+                if selector == "worktree.db.load" {
+                    result.expect(&line);
+                } else {
+                    assert!(
+                        result.expect_err(&line).contains("invalid --name"),
+                        "{line}"
+                    );
+                }
+            }
+        }
+        for line in [
+            "env create Workspace",
+            "env destroy projects",
+            "provision workspace",
+            "provision clean WORKSPACE --dry-run",
+        ] {
+            let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
+            assert!(super::validate_example(&args).is_err(), "{line}");
         }
     }
 

@@ -14,6 +14,7 @@ use crate::workspace_files::{PROJECTS_DIR, standalone_location};
 
 /// The standalone locations whose first component no environment may take. `workspace` and `projects` are
 /// reserved whatever this holds.
+#[derive(Default)]
 pub struct Reserved {
     /// Each standalone's name and its location relative to the workspace root, in the order they are loaded.
     pub standalones: Vec<(String, String)>,
@@ -66,8 +67,7 @@ pub fn check(name: &str, reserved: &Reserved) -> Result<(), EnvNameError> {
     }
 }
 
-/// Check the workspace-independent part of an environment name.
-pub(crate) fn check_shape(name: &str) -> Result<(), EnvNameError> {
+fn check_shape(name: &str) -> Result<(), EnvNameError> {
     if name.is_empty() {
         return Err(EnvNameError::Empty);
     }

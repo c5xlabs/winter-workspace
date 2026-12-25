@@ -12,7 +12,11 @@ use crate::registry::Registration;
 use crate::termination::{CommandError, Termination};
 
 pub(crate) const REGISTRATION: Registration = Registration::Command {
-    validate: None,
+    validate: Some(|matches, _| {
+        run::split(arguments::required::<String>(matches, "observation")?)
+            .map(drop)
+            .map_err(|error| Termination::Command(Box::new(CommandError::Plugin(error))))
+    }),
     args,
     run,
     hidden: false,

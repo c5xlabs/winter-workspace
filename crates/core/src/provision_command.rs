@@ -1,4 +1,4 @@
-//! Shared provisioning command reporting.
+//! Shared provisioning example validation and command reporting.
 
 use crate::context::Context;
 use crate::diagnostics::Diagnostics;
@@ -8,6 +8,14 @@ use crate::ports::Ports;
 use crate::provision::events::ProvisionEvent;
 use crate::provision::{self, Provisioned, Request};
 use crate::termination::Termination;
+
+pub(crate) fn validate_example(request: &Request) -> Result<(), Termination> {
+    crate::arguments::validate_env_patterns(&request.patterns)?;
+    if let Some(name) = &request.name {
+        provision::plan::selector(name).map_err(provision::ProvisionError::Command)?;
+    }
+    Ok(())
+}
 
 pub(crate) fn run(cx: &mut Context<'_>, request: &Request, json: bool) -> Termination {
     let ports = Ports {

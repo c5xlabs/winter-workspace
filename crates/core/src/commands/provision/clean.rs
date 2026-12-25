@@ -11,7 +11,7 @@ use crate::termination::{Termination, UsageError, UsageRule};
 
 pub(crate) const REGISTRATION: Registration = Registration::Command {
     validate: Some(|matches, invoked| {
-        arguments::validate_env_patterns(&params(matches, invoked)?.request.patterns)
+        provision_command::validate_example(&params(matches, invoked)?.request)
     }),
     args,
     run,
@@ -39,6 +39,7 @@ fn args(command: clap::Command) -> clap::Command {
     command
         .after_help(format!("Examples:\n  {path} beta --dry-run"))
         .about("Run the configured provisioning cleanup handlers")
+        .before_help("Cleanup requires explicit confirmation with --yes unless you use --dry-run.")
         .arg(
             Arg::new("patterns")
                 .value_name(PATTERNS)

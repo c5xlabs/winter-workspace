@@ -16,7 +16,11 @@ use crate::targets;
 use crate::termination::{CommandError, Termination};
 
 pub(crate) const REGISTRATION: Registration = Registration::Command {
-    validate: Some(|matches, _| arguments::validate_env(params(matches)?.env)),
+    validate: Some(|matches, _| {
+        let params = params(matches)?;
+        arguments::validate_env(params.env)?;
+        arguments::validate_ref(params.feature_branch)
+    }),
     args,
     run,
     hidden: false,
