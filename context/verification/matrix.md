@@ -316,6 +316,16 @@ Inject failures into a checkout that has no release tools and watch the gates re
 gates, the driver, the workflow, or the tool bootstrap, to show the ordinary gates still stand on the pinned toolchain
 and the [bootstrapped CLI checker](../tooling/development.md#bootstrap).
 
+`scripts/exercise-cli.py` adds a required `env clean` operand to help while keeping the parser unchanged, inserts
+unexpected diagnostic lines and removes the advertised help and version short flags. Each mutation must fail
+independently. `reset_suggests_only_usable_registered_directories_without_dispatching` checks reset suggestions against
+the actual directory and name restrictions.
+
+The clean gate runs with tracing off. Under the [released tracing contract](../../crates/core/topics/tracing.md),
+setting `WINTER_OTEL_EXPORTER_OTLP_ENDPOINT` can cause named help (`status --help` and `help status`) to export a span
+to `/v1/traces`. Root help does not export. Help needs no successful network request, but configured tracing can
+initiate one.
+
 The [gate isolation](../tooling/development.md) redirects known service addresses and proxies to a non-listening
 endpoint. A passing run does not prove no network access: CI does not sandbox a probe that ignores those settings.
 

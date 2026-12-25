@@ -18,6 +18,28 @@ BARE = [(), *((name,) for name in ('env', 'inspect', 'plugin', 'repo', 'service'
 
 
 def proxy(binary, selector, *args):
+    if selector in ('extra-operand', 'extra-detail', 'extra-usage', 'missing-shorts'):
+        result = subprocess.run([binary, *args], capture_output=True)
+        out, err = result.stdout, result.stderr
+        if selector == 'extra-operand':
+            # Keep the diagnostic usage consistent so only the advertised example is wrong.
+            usage = b'Usage: winter-workspace env clean [OPTIONS] <PATTERNS>...'
+            if usage in out:
+                out = out.replace(usage, usage + b' <SECOND>').replace(
+                    b'Arguments:\n', b'Arguments:\n  <SECOND>       Another required value\n')
+            err = err.replace(usage, usage + b' <SECOND>')
+        if selector == 'missing-shorts' and args in ((), ('-h',), ('--help',), ('help',)):
+            def strip_shorts(text):
+                return text.replace(b'-h, --help', b'    --help').replace(b'-V, --version', b'    --version')
+            out, err = strip_shorts(out), strip_shorts(err)
+        if err.startswith(b'error: unknown command '):
+            if selector == 'extra-detail':
+                err = err.replace(b'\ntip:', b'\ninternal detail\ntip:')
+            if selector == 'extra-usage':
+                err = err.replace(b'\nFor help,', b'\nUsage: bogus\nFor help,')
+        sys.stdout.buffer.write(out)
+        sys.stderr.buffer.write(err)
+        sys.exit(result.returncode)
     silent = selector == 'no-scope' and args in BARE
     result = subprocess.run([binary, *args], stdout=subprocess.PIPE,
                             stderr=subprocess.DEVNULL if silent else None)
@@ -63,14 +85,24 @@ def proxy(binary, selector, *args):
 
 
 def examples(data, binaries, invocation):
-    for selector in ('topic-success', 'feature.db', 'no-scope', 'adjacent', 'blank', 'variable', 'literal', 'escaped',
+    for selector in ('extra-operand', 'extra-detail', 'extra-usage', 'missing-shorts',
+                     'topic-success', 'feature.db', 'no-scope', 'adjacent', 'blank', 'variable', 'literal', 'escaped',
                      'history', 'quoted-history', 'missing-repo-example', 'invalid-literal', 'duplicate-chain', 'duplicate-cut'):
         command = [PYTHON, HERE, 'proxy', binaries['winter-workspace'], selector]
         args = invocation(binaries['validate-example'], command)
         assert [args[i + 1] for i, arg in enumerate(args) if arg == '--skip'] == ['bare-help', 'topic-exit']
         result = subprocess.run(args, input=data, stdout=subprocess.PIPE)
         lines = result.stdout.decode().splitlines()
-        if selector == 'topic-success':
+        if selector == 'extra-operand':
+            assert result.returncode == 1 and len(lines) == 1, lines
+            assert 'env clean: examples: missing required' in lines[0], lines
+        elif selector in ('extra-detail', 'extra-usage'):
+            assert result.returncode == 1 and lines and all('one Usage: block' in line for line in lines), lines
+        elif selector == 'missing-shorts':
+            assert result.returncode == 1 and len(lines) == 2, lines
+            for flag in ('--help', '--version'):
+                assert any(f"'{flag}' takes no short form" in line for line in lines), lines
+        elif selector == 'topic-success':
             assert result.returncode == 1 and len(lines) == 1, lines
             assert 'context: topic-exit:' in lines[0] and 'not exit 1' in lines[0], lines
         elif selector in ('duplicate-chain', 'duplicate-cut'):
