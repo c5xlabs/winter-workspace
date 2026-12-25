@@ -3,6 +3,7 @@
 
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -10,8 +11,8 @@ import tempfile
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
-COMMIT = "ad0bee31d3299413e09f323308a999c3f17c5e4c"
-SHA256 = "3f50855bc697c0af8ee5fceffcddd572308e906ca1b3b074f3a8ba01f81b740d"
+COMMIT = "2d853f66c8953d3d7a7afb0060daf4b35429fa48"
+SHA256 = "ba3b7f135bf4bf7e5d4a1e6901986aecf2937312d1ba2aff39cfd40ad8416992"
 CHECK = ROOT / '.tools' / 'cli-conformance.py'
 
 
@@ -39,16 +40,20 @@ def check(cargo):
     verify(data)
     build = subprocess.run(
         [cargo, 'build', '--locked', '--offline', '-p', 'winter-workspace',
+         '--bin', 'winter-workspace', '--example', 'validate-example',
          '--message-format=json-render-diagnostics'], cwd=ROOT, stdout=subprocess.PIPE, check=True)
+    binaries = {}
     for line in build.stdout.splitlines():
         event = json.loads(line)
-        if (event['reason'] == 'compiler-artifact' and event['target']['name'] == 'winter-workspace'
-                and event['executable']):
-            # Execute exactly the bytes that passed verification, even during a concurrent fetch.
-            result = subprocess.run([sys.executable, '-', '--skip', 'bare-help', '--skip', 'topic-exit',
-                                     '--', event['executable']], input=data)
-            return result.returncode
-    sys.exit('cli-conformance: cargo did not report the workspace executable')
+        if event['reason'] == 'compiler-artifact' and event['executable']:
+            binaries[event['target']['name']] = event['executable']
+    if not {'winter-workspace', 'validate-example'} <= binaries.keys():
+        sys.exit('cli-conformance: cargo did not report both executables')
+    # The gate owns this step's process group. Keep every probe inside it for cancellation.
+    group = ['--gate-group'] if os.getpgrp() == os.getpid() else []
+    return subprocess.run([sys.executable, '-', *group, '--skip', 'bare-help', '--skip', 'topic-exit',
+                           '--example-parser', binaries['validate-example'], '--', binaries['winter-workspace']],
+                          input=data).returncode
 
 
 if __name__ == '__main__':

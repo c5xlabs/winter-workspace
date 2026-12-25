@@ -49,9 +49,10 @@ nothing in it is wanted.
   prompts. The JSON document lists each orphan's `kind`, `path`, `safe_to_remove`, `notes` and `action`. With `--yes`
   or `--force`, event lines of the exclude refresh may come before the document, which then carries `excludes_updated`.
 
-Without `--yes` or `--force` the command asks `Remove <n> orphan(s)?` and reads the answer from stdin, a pipe included: `y` or
-`yes` removes; `n`, an empty line, or the end of input exits 1 with `aborted` and removes nothing. When every orphan
-is retained it removes nothing, does not ask, and exits 0.
+Without `--yes` or `--force` the command asks `Remove <n> orphan(s)?` and reads the answer from stdin, a pipe
+included: `y` or `yes` removes; `n`, `no` or an empty line exits 1 with `aborted`. If stdin closes before an answer,
+the command exits 1 and suggests `--yes`. A read error reports its cause and exits 1. In each case nothing is changed.
+When every orphan is retained it removes nothing, does not ask, and exits 0.
 
 After a removal the exclude blocks of extensions are refreshed; the block of anything retained is kept as it is. A
 refreshed block keeps the skill and agent globs and the declared `[excludes]` lines that `setup` writes for it. A

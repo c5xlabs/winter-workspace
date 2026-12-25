@@ -13,6 +13,7 @@ use crate::termination::{CommandError, Termination};
 use crate::tracking::{self, TrackingError};
 
 pub(crate) const REGISTRATION: Registration = Registration::Command {
+    validate: Some(|matches, _| params(matches).map(drop)),
     args,
     run,
     hidden: false,

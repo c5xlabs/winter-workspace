@@ -146,15 +146,7 @@ fn a_declined_or_unanswered_prompt_exits_1_and_removes_nothing() {
 
         let ended = prune(&tree, &[], answer);
 
-        assert!(
-            matches!(
-                ended.termination,
-                Termination::Aborted { interrupted: false }
-            ),
-            "{answer:?}: {:?}",
-            ended.termination
-        );
-        assert_eq!(ended.termination.exit_code(), 1, "{answer:?}");
+        ended.assert_unconfirmed(answer);
         assert!(
             ended.stdout.ends_with("Remove 1 orphan(s)? [y/N]: "),
             "{answer:?}: {:?}",

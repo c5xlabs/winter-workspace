@@ -117,6 +117,43 @@ struct RootOptionsUnread {
     source: clap::Error,
 }
 
+/// Check a complete example without constructing a context or running a command.
+/// Unlike a help request this parses every value and checks command-specific combinations.
+pub fn validate_example(args: &[OsString]) -> Result<(), String> {
+    let identity = Identity {
+        program: crate::naming::EXECUTABLE,
+        invoked: crate::naming::EXECUTABLE,
+        version: env!("CARGO_PKG_VERSION"),
+    };
+    let entries = crate::registry::REGISTRY;
+    let parsed = parse(entries, &identity, args);
+    let diagnostic = |end: Termination| {
+        end.diagnostic()
+            .unwrap_or_else(|| "incomplete command".to_owned())
+    };
+    match (parsed.stage, parsed.outcome) {
+        (_, Outcome::Ended(end)) => Err(diagnostic(end)),
+        (_, Outcome::Help(_)) if args.first().is_some_and(|arg| arg == help::NAME) => Ok(()),
+        (Stage::Command { invoked, .. }, Outcome::Dispatch { matches, .. }) => {
+            let entry = entries
+                .iter()
+                .find(|entry| entry.path == invoked.path)
+                .ok_or("unregistered command")?;
+            match entry.registration {
+                Registration::Command {
+                    validate: Some(check),
+                    ..
+                } => check(&matches, &invoked).map_err(diagnostic),
+                Registration::Command { validate: None, .. } => Ok(()),
+                Registration::Alias { .. } => {
+                    Err("use the canonical command in examples".to_owned())
+                }
+            }
+        }
+        _ => Err("expected a command, not a help or version flag".to_owned()),
+    }
+}
+
 /// Parses `args` against the tree built from `entries`, in one pass.
 pub(crate) fn parse(entries: &[Entry], identity: &Identity, args: &[OsString]) -> Parsed {
     match Parser::build(entries, identity) {
@@ -217,6 +254,9 @@ impl Parser {
                 });
             }
             Some(Refused::HelpTarget { name, topic }) => {
+                if name.starts_with('-') && name != "-" {
+                    return self.ended_at(resolved, |node, _| unknown_option(node, name));
+                }
                 let found = topic.filter(|id| topics::find(id).is_some());
                 return match found {
                     Some(topic) => {
@@ -574,7 +614,9 @@ fn leaf(
         None => return Err(RegistryError::Placement { file: entry.file }),
     };
     let (args, run, hidden) = match entry.registration {
-        Registration::Command { args, run, hidden } => (args, run, hidden),
+        Registration::Command {
+            args, run, hidden, ..
+        } => (args, run, hidden),
         Registration::Alias { of } => {
             let sibling = entries
                 .iter()
@@ -584,7 +626,9 @@ fn leaf(
                     of,
                 })?;
             match sibling.registration {
-                Registration::Command { args, run, hidden } => (args, run, hidden),
+                Registration::Command {
+                    args, run, hidden, ..
+                } => (args, run, hidden),
                 Registration::Alias { .. } => {
                     return Err(RegistryError::AliasOfAlias {
                         file: entry.file,
@@ -902,6 +946,17 @@ fn is_value_of(option: &Arg, token: &str) -> bool {
     option.is_allow_hyphen_values_set() || !token.starts_with('-') || token == "-"
 }
 
+fn unknown_option(node: &clap::Command, name: String) -> ParseFault {
+    let options = node
+        .get_arguments()
+        .filter(|arg| !arg.is_hide_set())
+        .filter_map(clap::Arg::get_long)
+        .map(|long| format!("--{long}"))
+        .collect::<Vec<_>>();
+    let tip = crate::termination::suggestion(&name, options.iter().map(String::as_str));
+    ParseFault::UnknownOption { name, tip }
+}
+
 fn unknown_command(node: &clap::Command, name: String) -> ParseFault {
     let names = node
         .get_subcommands()
@@ -938,17 +993,7 @@ fn fault(error: &clap::Error, node: &clap::Command, surplus: Option<Vec<String>>
                 {
                     ParseFault::UnexpectedArgument { values }
                 }
-                _ if spelled_as_option => {
-                    let options = node
-                        .get_arguments()
-                        .filter(|arg| !arg.is_hide_set())
-                        .filter_map(clap::Arg::get_long)
-                        .map(|long| format!("--{long}"))
-                        .collect::<Vec<_>>();
-                    let tip =
-                        crate::termination::suggestion(&name, options.iter().map(String::as_str));
-                    ParseFault::UnknownOption { name, tip }
-                }
+                _ if spelled_as_option => unknown_option(node, name),
                 Some(_) => ParseFault::UnexpectedArgument { values: vec![name] },
                 None => unknown_command(node, name),
             }
@@ -1099,22 +1144,26 @@ mod tests {
     }
 
     static UP: Registration = Registration::Command {
+        validate: None,
         args: up_args,
         run: up_run,
         hidden: false,
     };
     static START: Registration = Registration::Alias { of: "up" };
     static CATALOG: Registration = Registration::Command {
+        validate: None,
         args: catalog_args,
         run: catalog_run,
         hidden: true,
     };
     static AGENTS: Registration = Registration::Command {
+        validate: None,
         args: agents_args,
         run: agents_run,
         hidden: false,
     };
     static INDEX: Registration = Registration::Command {
+        validate: None,
         args: index_args,
         run: index_run,
         hidden: false,
@@ -1627,6 +1676,18 @@ mod tests {
     }
 
     #[test]
+    fn example_validation_checks_values_and_command_specific_conflicts_without_dispatch() {
+        for line in [
+            "service logs beta/api --tail --",
+            "reset beta main --hard --soft --dry-run",
+            "merge --standalone main --all",
+        ] {
+            let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
+            assert!(super::validate_example(&args).is_err(), "{line}");
+        }
+    }
+
+    #[test]
     fn help_examples_dispatch_to_the_advertised_command() {
         for entry in REGISTRY {
             let mut request = entry.path.to_vec();
@@ -2064,6 +2125,7 @@ mod tests {
                 .arg(Arg::new("range").long("range").value_names(["FROM", "TO"]))
         }
         static SPAN: Registration = Registration::Command {
+            validate: None,
             args: span_args,
             run: agents_run,
             hidden: false,
@@ -3106,6 +3168,7 @@ mod tests {
                 .arg(Arg::new("second").long("same"))
         }
         static TWICE: Registration = Registration::Command {
+            validate: None,
             args: twice,
             run: agents_run,
             hidden: false,

@@ -12,6 +12,7 @@ use crate::termination::{CommandError, Termination};
 use crate::topics::{self, Topic};
 
 pub(crate) const REGISTRATION: Registration = Registration::Command {
+    validate: Some(|matches, _| params(matches).map(drop)),
     args,
     run,
     hidden: false,

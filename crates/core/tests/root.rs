@@ -887,6 +887,23 @@ fn a_trailing_help_flag_keeps_the_named_target() {
 }
 
 #[test]
+fn help_reports_a_misspelled_option_at_the_target() {
+    let ended = InProcess::new(&["help", "status", "--hlep"]).run();
+    let Termination::Usage(error) = ended.wrote_nothing(2, "help status --hlep") else {
+        panic!("expected a usage error");
+    };
+    let message = error.to_string();
+    assert!(
+        message.contains("unknown option '--hlep'\ntip: did you mean '--help'?"),
+        "{message}"
+    );
+    assert!(
+        message.ends_with("For help, run 'winter-workspace status --help'."),
+        "{message}"
+    );
+}
+
+#[test]
 fn help_suggests_its_own_option() {
     let ended = InProcess::new(&["help", "--hlep"]).run();
     let Termination::Usage(error) = ended.wrote_nothing(2, "help --hlep") else {

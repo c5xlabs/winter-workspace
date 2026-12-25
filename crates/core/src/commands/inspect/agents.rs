@@ -16,6 +16,7 @@ use crate::registry::Registration;
 use crate::termination::{ConfigFileName, Termination};
 
 pub(crate) const REGISTRATION: Registration = Registration::Command {
+    validate: None,
     args,
     run,
     hidden: false,

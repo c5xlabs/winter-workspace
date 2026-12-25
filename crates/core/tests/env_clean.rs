@@ -138,18 +138,6 @@ fn completed(total: usize) -> Value {
     json!({"type": "clean_completed", "success": true, "total": total})
 }
 
-fn assert_aborted(ended: &Ended, subject: &str) {
-    assert!(
-        matches!(
-            ended.termination,
-            Termination::Aborted { interrupted: false }
-        ),
-        "{subject}: {:?}",
-        ended.termination
-    );
-    assert_eq!(ended.termination.exit_code(), 1, "{subject}");
-}
-
 #[test]
 fn a_dry_run_lists_each_worktree_and_the_totals_and_removes_nothing() {
     let fixture = Fixture::littered();
@@ -213,7 +201,7 @@ fn without_a_force_every_path_is_shown_and_a_no_or_the_end_of_input_removes_noth
 
             let ended = fixture.answering(&[pattern], stdin);
 
-            assert_aborted(&ended, stdin);
+            ended.assert_unconfirmed(stdin);
             assert_eq!(
                 ended.stdout,
                 format!(

@@ -511,14 +511,7 @@ fn a_hard_reset_of_two_asks_first_and_a_no_or_the_end_of_input_moves_nothing() {
 
         let ended = fixture.answering(&args, stdin);
 
-        assert!(
-            matches!(
-                ended.termination,
-                Termination::Aborted { interrupted: false }
-            ),
-            "{stdin:?}: {:?}",
-            ended.termination
-        );
+        ended.assert_unconfirmed(stdin);
         assert_eq!(ended.stdout, question);
         assert_eq!(
             [fixture.head("alpha/api"), fixture.head("alpha/web")],

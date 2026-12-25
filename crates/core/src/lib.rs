@@ -218,6 +218,7 @@ pub use nested::state::{
     NestedEnv, NestedMember, NestedState, ShapeFault, parse as parse_nested_state, reported_root,
 };
 pub use nested::{CHAIN, Nesting, Scrub, chain as nested_chain, child_environment};
+pub use parse::validate_example;
 pub use pins::advance::{Advanced, IntegrateCheckout, Integration, PullMode, advance};
 pub use pins::materialize::materialize;
 pub use pins::outcome::{PinOutcome, PinResult, rendered};

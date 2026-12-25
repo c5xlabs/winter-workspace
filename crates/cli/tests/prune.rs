@@ -55,14 +55,18 @@ fn a_yes_on_a_piped_stdin_removes_a_safe_orphan() {
 }
 
 #[test]
-fn an_empty_stdin_exits_1_with_the_aborted_notice_and_removes_nothing() {
+fn an_empty_stdin_exits_1_and_names_yes_and_removes_nothing() {
     let tree = fixture();
     let orphan = tree.workspace_dir().join("projects/old");
 
     let observed = prune(&tree, b"");
 
     assert_eq!(observed.exit, Exit::Code(1), "{observed:?}");
-    assert_eq!(text(&observed.stderr), "aborted\n", "{observed:?}");
+    assert_eq!(
+        text(&observed.stderr),
+        "error: stdin closed before confirmation; re-run with --yes to confirm\n",
+        "{observed:?}"
+    );
     assert!(
         text(&observed.stdout).ends_with("Remove 1 orphan(s)? [y/N]: "),
         "{observed:?}"

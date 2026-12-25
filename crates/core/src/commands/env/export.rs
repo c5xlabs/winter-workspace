@@ -13,6 +13,7 @@ use crate::termination::{EnvError, Termination};
 use crate::trace::ENV_ATTRIBUTE;
 
 pub(crate) const REGISTRATION: Registration = Registration::Command {
+    validate: Some(|matches, _| params(matches).map(drop)),
     args,
     run,
     hidden: false,

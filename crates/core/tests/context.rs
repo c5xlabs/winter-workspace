@@ -55,9 +55,17 @@ fn variables_is_discoverable_and_links_to_logging_and_tracing() {
     let guide = InProcess::new(&["context", "variables", "--json"])
         .run()
         .document("variables");
-    assert_eq!(guide["next"], serde_json::json!(["logging", "tracing"]));
+    assert_eq!(
+        guide["next"],
+        serde_json::json!(["logging", "env/export", "tracing"])
+    );
     let text = guide["text"].as_str().expect("guide body");
     for name in [
+        "each fetch or push attempt",
+        "on clone",
+        "default 4000",
+        "base_port + index * ports_per_env",
+        "default stride of 20",
         "REQUEST_METHOD",
         "SSL_CERT_FILE",
         "SSL_CERT_DIR",
@@ -260,6 +268,14 @@ fn an_unknown_topic_ends_as_a_context_error_with_nothing_on_stdout() {
                 panic!("{args:?}: not a context error");
             };
             assert_eq!(named, id);
+            assert!(
+                message.contains("\nUsage: winter-workspace context "),
+                "{message}"
+            );
+            assert!(
+                message.ends_with("For help, run 'winter-workspace context --help'."),
+                "{message}"
+            );
             assert!(message.contains(&format!("'{id}'")), "{message}");
             assert!(
                 message.contains("`winter-workspace context topics`"),

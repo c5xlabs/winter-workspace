@@ -1,8 +1,11 @@
 //! The command registry: what a command file declares, and the entries the build script generates from the
 //! files under `commands/`.
 
-use crate::context::Context;
+use crate::context::{Context, Invoked};
 use crate::termination::Termination;
+
+/// A command’s argument checks that require no workspace or runtime ports.
+pub(crate) type Validate = fn(&clap::ArgMatches, &Invoked) -> Result<(), Termination>;
 
 /// What a command file declares as its `REGISTRATION`.
 #[allow(
@@ -14,6 +17,8 @@ pub(crate) enum Registration {
         /// Receives the node, already named from its file, and returns it with its description, arguments,
         /// and options added.
         args: fn(clap::Command) -> clap::Command,
+        /// The same pure parameter reader used by `run`, if the command has one.
+        validate: Option<Validate>,
         /// Runs after parsing succeeded. Writes the result through the context; returns how the invocation
         /// ends.
         run: fn(&clap::ArgMatches, &mut Context<'_>) -> Termination,
