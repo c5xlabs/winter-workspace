@@ -449,12 +449,9 @@ fn layouts_show_projects_and_environments_and_footer_has_only_supported_actions(
                     &default_test_keymap().natives(ScreenKind::Workspace)
                 ),
                 [
-                    ("r".into(), "Refresh"),
+                    ("⏎".into(), "Open"),
                     ("F".into(), "Fetch all"),
-                    ("I".into(), "Setup all"),
                     ("P".into(), "Pull all"),
-                    ("M".into(), "Merge {main}"),
-                    ("t".into(), "Cycle layout"),
                     ("q".into(), "Quit")
                 ]
             );

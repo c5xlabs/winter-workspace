@@ -460,24 +460,13 @@ impl Screen for AgentView {
         Transition::Stay
     }
     fn own_footer(&self) -> Vec<(Key, String, &'static str)> {
-        let mut hints = vec![(
+        vec![(
             Key {
                 code: KeyCode::Char('q'),
                 modifiers: Modifiers::default(),
             },
             "q".into(),
             "Quit",
-        )];
-        if self.max_offset() > 0 {
-            hints.push((
-                Key {
-                    code: KeyCode::Right,
-                    modifiers: Modifiers::default(),
-                },
-                "←/→".into(),
-                "Pan",
-            ));
-        }
-        hints
+        )]
     }
 }

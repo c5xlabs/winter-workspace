@@ -717,20 +717,15 @@ impl Screen for HistoryScreen {
             return vec![
                 (plain(KeyCode::Char('q')), "q/Esc".into(), "Back"),
                 (plain(KeyCode::Up), "↑/↓".into(), "Scroll"),
-                (plain(KeyCode::PageUp), "PgUp/PgDn".into(), "Page"),
             ];
         }
-        let mut entries = Vec::new();
-        if !self.rows.is_empty() {
-            entries.push((plain(KeyCode::Enter), "Enter".into(), "Details"));
-        }
-        entries.extend([
+        vec![
+            (plain(KeyCode::Enter), "⏎".into(), "Details"),
             (plain(KeyCode::Char('q')), "q".to_owned(), "Quit"),
             (plain(KeyCode::Char('c')), "c".to_owned(), "Clear"),
             (plain(KeyCode::Char('r')), "r".to_owned(), "Refresh"),
             (plain(KeyCode::Char('p')), "p".to_owned(), "Plugins"),
-        ]);
-        entries
+        ]
     }
 }
 
@@ -1346,6 +1341,7 @@ mod tests {
             assert_eq!(
                 crate::dashboard::footer(&screen, &map.natives(screen.kind())),
                 [
+                    ("⏎".into(), "Details"),
                     ("q".into(), "Quit"),
                     ("c".into(), "Clear"),
                     ("r".into(), "Refresh"),

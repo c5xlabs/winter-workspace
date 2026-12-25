@@ -113,8 +113,8 @@ fn the_worktree_the_environment_and_the_yank_each_send_their_exact_scoped_reques
     assert_eq!(members.len(), 1);
     assert_eq!(members[0]["path"], "/ws/alpha/api");
     assert!(
-        last_row(&ran.seen.snaps[0]).contains("p probe: Title yank"),
-        "the footer shows the continuation after y: {}",
+        last_row(&ran.seen.snaps[0]).starts_with(OVERVIEW_KEYS),
+        "a held y leaves the row of keys: {}",
         last_row(&ran.seen.snaps[0])
     );
     for screen in &ran.seen.screens {
@@ -183,7 +183,6 @@ fn a_reconciliation_that_runs_refuses_the_action_as_busy_and_starts_nothing() {
         Step::Do(Box::new(|| rig.gate.wait_reached())),
         press('1'),
         press('j'),
-        Step::Snap,
         press('o'),
         Step::Wait("Wait for the current workspace operation to finish"),
         Step::Do(Box::new(|| rig.gate.open())),
@@ -191,11 +190,6 @@ fn a_reconciliation_that_runs_refuses_the_action_as_busy_and_starts_nothing() {
     ]);
     ran.success();
     assert!(sent(&rig).is_empty());
-    assert!(
-        ran.seen.snaps[0].contains("o probe: Title open"),
-        "{}",
-        ran.seen.snaps[0]
-    );
 }
 
 #[test]

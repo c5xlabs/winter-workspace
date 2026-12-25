@@ -2131,6 +2131,8 @@ fn a_notice_taller_than_the_frame_preserves_the_header_and_leaves_the_footer_row
     assert_eq!(shown, ["", "", "│ one", "│ two", ""]);
 }
 
+const OVERVIEW_KEYS: &str = "? Keys  ⏎ Open  F Fetch all  P Pull all  q Quit";
+
 #[test]
 fn the_footer_reads_the_natives_of_the_top_screen() {
     let rig = Rig::new();
@@ -2145,12 +2147,10 @@ fn the_footer_reads_the_natives_of_the_top_screen() {
     ]);
 
     ran.success();
-    assert!(last_row(&ran.seen.snaps[0]).starts_with(
-        "r Refresh  F Fetch all  I Setup all  P Pull all  M Merge {main}  t Cycle layout  q Quit"
-    ));
+    assert!(last_row(&ran.seen.snaps[0]).starts_with(OVERVIEW_KEYS));
     assert_eq!(
         last_row(&ran.seen.snaps[1]),
-        "q Quit  c Clear  r Refresh  p Plugins"
+        "? Keys  ⏎ Details  q Quit  c Clear  r Refresh  p Plugins"
     );
 }
 

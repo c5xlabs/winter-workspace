@@ -230,7 +230,7 @@ It succeeds when:
 
 - `o` on a worktree and on a standalone row, `D` on a worktree and `T` on a worktree each record the focused worktree's
   or repository's path, `D` with every present worktree of the environment. `o` on an absent worktree starts nothing.
-- `y` shows its continuations in the footer, and `yp` records the focused worktree's path. The notice names the action
+- `y` alone leaves the bottom row as it was, and `yp` records the focused worktree's path. The notice names the action
   as succeeded without the path, and the focus does not move.
 - The inventory lists each disabled source with its path and reason, and its key starts nothing. It lists each older
   `plugin.py` and the unresolved binding with `winter-workspace context dashboard` as the guide. The marker file never

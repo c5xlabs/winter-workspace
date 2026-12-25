@@ -1487,7 +1487,11 @@ impl Screen for WorkspaceScreen {
     }
 
     fn own_footer(&self) -> Vec<(Key, String, &'static str)> {
-        Vec::new()
+        let enter = Key {
+            code: KeyCode::Enter,
+            modifiers: Modifiers::default(),
+        };
+        vec![(enter, "⏎".into(), "Open")]
     }
 }
 

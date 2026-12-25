@@ -787,15 +787,10 @@ impl Screen for Services {
         let mut entries = if self.detail.is_some() {
             vec![
                 (plain(KeyCode::Esc), "Esc/q".into(), "Back"),
-                (plain(KeyCode::Char('j')), "j/k".into(), "Scroll"),
                 (plain(KeyCode::Char('f')), "f".into(), "Follow"),
             ]
         } else {
-            vec![
-                (plain(KeyCode::Tab), "Tab".into(), "Focus"),
-                (plain(KeyCode::Char('j')), "j/k".into(), "Select"),
-                (plain(KeyCode::Enter), "Enter".into(), "Details"),
-            ]
+            vec![(plain(KeyCode::Enter), "⏎".into(), "Details")]
         };
         for action in [
             actions::Action::Start,
@@ -808,7 +803,6 @@ impl Screen for Services {
                 action.label(),
             ));
         }
-        entries.push((plain(KeyCode::Char('r')), "r".into(), "Refresh"));
         if self.detail.is_none() {
             entries.push((plain(KeyCode::Char('q')), "q".into(), "Quit"));
         }

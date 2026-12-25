@@ -56,7 +56,7 @@ struct Held {
 }
 
 impl Keymap {
-    fn bindings(&self, screen: ScreenKind) -> Option<&Bound> {
+    fn bound_on(&self, screen: ScreenKind) -> Option<&Bound> {
         self.bound
             .iter()
             .find(|(kind, _)| *kind == screen)
@@ -93,7 +93,7 @@ impl Keymap {
     }
 
     fn resolve(&self, screen: ScreenKind, keys: &[Key]) -> Option<ActionId> {
-        let bound = self.bindings(screen)?;
+        let bound = self.bound_on(screen)?;
         let action = if keys.len() == 1 {
             bound.singles.get(&keys[0]).copied()
         } else {
@@ -346,7 +346,7 @@ impl KeyDispatch for Keymap {
             .plugin_area(screen)
             .iter()
             .any(|(seq, _)| seq.len() > candidate.len() && seq.starts_with(&candidate));
-        if let Some(bound) = self.bindings(screen) {
+        if let Some(bound) = self.bound_on(screen) {
             let longer = plugin_longer
                 || bound.sequences.iter().any(|(seq, action)| {
                     seq.len() > candidate.len()
@@ -446,28 +446,15 @@ impl KeyDispatch for Keymap {
         self.held = None;
     }
 
-    fn plugin_footer(&self, screen: ScreenKind) -> Vec<(String, PluginHandle)> {
-        let bound = self.plugin_area(screen);
-        let held = self
-            .held
-            .as_ref()
-            .filter(|held| held.screen == screen)
-            .map(|held| held.keys.as_slice());
-        match held {
-            Some(prefix) => bound
-                .iter()
-                .filter(|(seq, _)| seq.len() > prefix.len() && seq.starts_with(prefix))
-                .map(|(seq, handle)| (plugin_keys::keys_text(seq), *handle))
-                .collect(),
-            None => bound
-                .iter()
-                .map(|(seq, handle)| (plugin_keys::keys_text(seq), *handle))
-                .collect(),
-        }
+    fn plugin_bindings(&self, screen: ScreenKind) -> Vec<(String, PluginHandle)> {
+        self.plugin_area(screen)
+            .iter()
+            .map(|(seq, handle)| (plugin_keys::keys_text(seq), *handle))
+            .collect()
     }
 
     fn natives(&self, screen: ScreenKind) -> Vec<Native> {
-        let Some(bound) = self.bindings(screen) else {
+        let Some(bound) = self.bound_on(screen) else {
             return Vec::new();
         };
         ACTIONS
@@ -489,8 +476,33 @@ impl KeyDispatch for Keymap {
             .collect()
     }
 
+    fn bindings(&self, screen: ScreenKind) -> Vec<(Vec<Key>, ActionId, bool)> {
+        let Some(bound) = self.bound_on(screen) else {
+            return Vec::new();
+        };
+        let natives = bound
+            .natives
+            .iter()
+            .map(|(key, id)| (vec![*key], *id, true));
+        let singles = bound
+            .singles
+            .iter()
+            .map(|(key, id)| (vec![*key], *id, false));
+        let sequences = bound
+            .sequences
+            .iter()
+            .map(|(keys, id)| (keys.clone(), *id, false));
+        let mut all: Vec<_> = natives
+            .chain(singles)
+            .chain(sequences)
+            .filter(|(keys, id, _)| !self.yielded(screen, keys, *id))
+            .collect();
+        all.sort_by_key(|(_, id, _)| ACTIONS.iter().position(|action| action.id == *id));
+        all
+    }
+
     fn native(&self, screen: ScreenKind, key: Key) -> Option<ActionId> {
-        self.bindings(screen)?
+        self.bound_on(screen)?
             .natives
             .iter()
             .find(|(candidate, _)| *candidate == key)
@@ -714,17 +726,17 @@ mod tests {
         use crate::dashboard::terminal::{KeyCode, Modifiers};
         let mut map = Keymap::build(&config(&[
             ("workspace.open_log", "gl"),
-            ("workspace.refresh", "<S-tab>"),
+            ("workspace.fetch_all", "<S-tab>"),
         ]))
         .unwrap();
         let now = Duration::ZERO;
         assert_eq!(
             map.natives(ScreenKind::Workspace)[0],
             Native {
-                action: ActionId("workspace.refresh"),
+                action: ActionId("workspace.fetch_all"),
                 key: keys("<S-tab>")[0],
                 text: "shift+tab".into(),
-                label: "Refresh",
+                label: "Fetch all",
             }
         );
         map.feed(ScreenKind::Workspace, keys("g")[0], now);
@@ -747,7 +759,7 @@ mod tests {
                 Fed::Restart,
                 Fed::Key {
                     key: keys("<S-tab>")[0],
-                    native: Some(ActionId("workspace.refresh"))
+                    native: Some(ActionId("workspace.fetch_all"))
                 }
             ]
         );
@@ -769,16 +781,13 @@ mod tests {
                 .map(|n| (n.text.as_str(), n.label))
                 .collect::<Vec<_>>(),
             [
-                ("r", "Refresh"),
                 ("F", "Fetch all"),
-                ("I", "Setup all"),
                 ("P", "Pull all"),
-                ("M", "Merge {main}"),
-                ("t", "Cycle layout"),
-                ("q", "Quit")
+                ("q", "Quit"),
+                ("?", "Keys")
             ]
         );
-        assert!(defaults.natives(ScreenKind::History).is_empty());
+        assert!(defaults.natives(ScreenKind::Winter).is_empty());
         let sequence = Keymap::build(&config(&[("workspace.open_log", "<leader>l")])).unwrap();
         assert!(
             !sequence
@@ -786,15 +795,15 @@ mod tests {
                 .iter()
                 .any(|n| n.label == "Log")
         );
-        let collision = Keymap::build(&config(&[("workspace.open_log", "r")])).unwrap();
+        let collision = Keymap::build(&config(&[("workspace.open_log", "P")])).unwrap();
         assert_eq!(
             collision
                 .natives(ScreenKind::Workspace)
                 .iter()
-                .filter(|n| n.text == "r")
+                .filter(|n| n.text == "P")
                 .map(|n| n.label)
                 .collect::<Vec<_>>(),
-            ["Refresh"]
+            ["Pull all"]
         );
     }
 

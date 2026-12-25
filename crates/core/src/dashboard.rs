@@ -47,6 +47,7 @@ pub(crate) mod collect;
 mod copy;
 mod decorate;
 pub(crate) mod detail;
+mod help;
 pub(crate) mod history;
 pub(crate) mod keymap;
 pub(crate) mod keys;
@@ -209,6 +210,7 @@ fn open_session(
             buffered,
             panics: Vec::new(),
             clipboard: None,
+            help: None,
             quit: false,
         };
         // Also stop persistent observers if the UI unwinds before normal shutdown.
@@ -255,6 +257,8 @@ struct Dashboard<'scope, 'env, 'a> {
     panics: Vec<String>,
     /// A copied text the terminal is still to be handed.
     clipboard: Option<String>,
+    /// The list of keys, while it is open over the active screen. It takes every key.
+    help: Option<help::Help>,
     quit: bool,
 }
 
@@ -589,6 +593,12 @@ impl Dashboard<'_, '_, '_> {
         let Some(top) = self.stack.get_mut(self.active) else {
             return;
         };
+        if let Some(help) = &mut self.help {
+            if !help.press(key) {
+                self.help = None;
+            }
+            return;
+        }
         if top.asks() {
             if let Some(transition) = top.on_key(key, &mut self.session, &mut self.work) {
                 self.apply(transition);
@@ -740,13 +750,22 @@ impl Dashboard<'_, '_, '_> {
         } else {
             self.keys.natives(top.kind())
         };
-        let mut entries = owned(footer(top.as_ref(), &natives));
-        entries.extend(
-            self.keys
-                .plugin_footer(top.kind())
-                .into_iter()
-                .filter_map(|(text, handle)| Some((text, self.session.plugin_label(handle)?))),
-        );
+        // The way to every other key comes first, where a narrow footer still shows it.
+        let (first, natives): (Vec<_>, Vec<_>) = natives
+            .into_iter()
+            .partition(|native| native.action == ActionId("app.help"));
+        let mut entries: Vec<_> = first
+            .into_iter()
+            .filter(|native| !top.takes(native.key))
+            .map(|native| (native.text, native.label.to_owned()))
+            .collect();
+        entries.extend(owned(footer(top.as_ref(), &natives)));
+        if let Some(help) = &mut self.help {
+            let mut area = frame.area();
+            area.height = area.height.saturating_sub(1);
+            help.draw(frame, area);
+            entries = help::Help::footer();
+        }
         let now = self.session.clock.monotonic();
         let open = self.session.notices.open(now);
         draw_notices(
@@ -1454,7 +1473,11 @@ mod tests {
         );
         assert_eq!(
             footer(&agents, &natives),
-            [("q".into(), "Back"), ("I".into(), "setup")]
+            [
+                ("q".into(), "Back"),
+                ("I".into(), "setup"),
+                ("?".into(), "Keys")
+            ]
         );
     }
 
@@ -1468,27 +1491,18 @@ mod tests {
     #[test]
     fn a_taken_key_an_own_key_or_an_unhandled_action_hides_its_native() {
         let mut s = screen();
-        s.taken = vec![key('r')];
-        assert_eq!(
-            texts(&s, ScreenKind::Workspace),
-            ["F", "I", "P", "M", "t", "q"]
-        );
+        s.taken = vec![key('F')];
+        assert_eq!(texts(&s, ScreenKind::Workspace), ["P", "q", "?"]);
         let mut s = screen();
-        s.own = vec![(key('r'), "r".to_owned(), "Own")];
-        assert_eq!(
-            texts(&s, ScreenKind::Workspace),
-            ["r", "F", "I", "P", "M", "t", "q"]
-        );
+        s.own = vec![(key('F'), "F".to_owned(), "Own")];
+        assert_eq!(texts(&s, ScreenKind::Workspace), ["F", "P", "q", "?"]);
         assert_eq!(
             footer(&s, &default_test_keymap().natives(ScreenKind::Workspace))[0].1,
             "Own"
         );
         let mut s = screen();
-        s.unhandled = vec!["workspace.merge_all"];
-        assert_eq!(
-            texts(&s, ScreenKind::Workspace),
-            ["r", "F", "I", "P", "t", "q"]
-        );
+        s.unhandled = vec!["workspace.pull_all"];
+        assert_eq!(texts(&s, ScreenKind::Workspace), ["F", "q", "?"]);
     }
 
     #[test]

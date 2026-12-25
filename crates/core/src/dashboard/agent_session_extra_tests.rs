@@ -280,7 +280,7 @@ fn init_writes_copies_reloads_once_and_keeps_focus_across_a_session_wide_run() {
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ");
-    assert_eq!(footer, "q Quit r Refresh I setup");
+    assert_eq!(footer, "? Keys q Quit r Refresh I setup");
     assert!(
         snaps[0]
             .lines()
