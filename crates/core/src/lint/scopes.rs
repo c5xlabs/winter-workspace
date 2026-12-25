@@ -107,6 +107,23 @@ pub fn report_env(
     }
 }
 
+impl Request {
+    pub(crate) fn validate(&self) -> Result<(), LintScopeError> {
+        let given: Vec<&'static str> = [
+            (!self.names.is_empty(), NAME_GIVEN),
+            (self.all, ALL_GIVEN),
+            (self.changed, CHANGED_GIVEN),
+        ]
+        .into_iter()
+        .filter_map(|(present, word)| present.then_some(word))
+        .collect();
+        if given.len() > 1 {
+            return Err(LintScopeError::Exclusive { given });
+        }
+        Ok(())
+    }
+}
+
 /// The scopes `request` selects. `cwd` is the process directory and `invocation` the directory the invocation
 /// started in, kept as given.
 pub fn resolve(
@@ -117,17 +134,7 @@ pub fn resolve(
     invocation: &Path,
     request: &Request,
 ) -> Result<Resolution, LintError> {
-    let given: Vec<&'static str> = [
-        (!request.names.is_empty(), NAME_GIVEN),
-        (request.all, ALL_GIVEN),
-        (request.changed, CHANGED_GIVEN),
-    ]
-    .into_iter()
-    .filter_map(|(present, word)| present.then_some(word))
-    .collect();
-    if given.len() > 1 {
-        return Err(LintError::Scope(LintScopeError::Exclusive { given }));
-    }
+    request.validate().map_err(LintError::Scope)?;
     if request.changed {
         return changed(ports, diagnostics, workspace, cwd, invocation).map(single);
     }
