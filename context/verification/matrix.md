@@ -330,7 +330,9 @@ eligibility. The gate requires matching help on stderr, no stdout and exit 2 for
 group. `active_dry_run_and_quoted_operand_select_the_clean_command` checks the parsed flag and route, and
 `provision_selects_cleanup_only_when_clean_starts_its_arguments` distinguishes the cleanup child from a pattern. The
 checker probes command, option and guide typos. The parser test `a_mistyped_choice_suggests_only_a_close_value` checks
-suggestions for mistyped option values.
+suggestions for mistyped option values. The executable test
+`provision_suggests_only_close_scopes_and_preserves_the_handler_name` checks both provisioning commands, all three
+selector scopes, a dotted handler name and an unrelated scope.
 
 For stream compatibility, `env destroy` and `reset` keep their released confirmation prompts on stdout. `--yes`
 suppresses the prompt. For confirmation compatibility, `--force` skips only the prompt in `env clean` and `prune`. In

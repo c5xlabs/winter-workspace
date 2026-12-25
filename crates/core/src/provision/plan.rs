@@ -36,6 +36,11 @@ pub fn selector(text: &str) -> Result<Selector, ProvisionCommandError> {
         return Err(ProvisionCommandError::SelectorScope {
             selector: text.to_owned(),
             token: token.to_owned(),
+            tip: crate::termination::suggestion_with_suffix(
+                token,
+                SCOPE_TOKENS.iter().map(|&(scope, _)| scope),
+                &format!(".{name}"),
+            ),
         });
     };
     Ok(Selector {
@@ -542,6 +547,7 @@ mod tests {
             Err(ProvisionCommandError::SelectorScope {
                 selector: "infra.db".to_owned(),
                 token: "infra".to_owned(),
+                tip: String::new(),
             })
         );
     }

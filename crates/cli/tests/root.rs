@@ -328,3 +328,43 @@ fn context_prints_the_root_with_no_workspace_and_an_unknown_topic_fails_on_stder
     );
     assert_eq!(exit, Exit::Code(1));
 }
+
+#[test]
+fn provision_suggests_only_close_scopes_and_preserves_the_handler_name() {
+    let tree = TempTree::new().expect("an isolated tree");
+    let workspace = WorkspaceBuilder::new(&tree)
+        .config("# workspace\n")
+        .state("[env_index]\nbeta = 1\n")
+        .build()
+        .expect("a workspace");
+    std::fs::create_dir(workspace.root.join("beta")).unwrap();
+    for command in [&["provision"][..], &["provision", "clean"]] {
+        for (scope, correction) in [
+            ("worksapce", Some("workspace")),
+            ("feautre", Some("feature")),
+            ("worktere", Some("worktree")),
+            ("infra", None),
+        ] {
+            let selector = format!("{scope}.db.primary");
+            let mut invocation = tree.invocation(Path::new(env!("CARGO_BIN_EXE_winter-workspace")));
+            invocation.cwd = workspace.root.clone();
+            invocation.args = command
+                .iter()
+                .chain(&["beta", "--name", &selector, "--dry-run"])
+                .map(Into::into)
+                .collect();
+            let observed = invoke(invocation).expect("provision runs");
+            let tip = correction.map_or_else(String::new, |scope| {
+                format!("tip: did you mean '{scope}.db.primary'?\n")
+            });
+            assert_eq!(observed.exit, Exit::Code(1), "{observed:?}");
+            assert!(observed.stdout.is_empty(), "{observed:?}");
+            assert_eq!(
+                String::from_utf8(observed.stderr).unwrap(),
+                format!(
+                    "error: invalid --name '{selector}': unknown scope '{scope}'; expected workspace, feature, or worktree\n{tip}"
+                )
+            );
+        }
+    }
+}
