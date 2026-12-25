@@ -25,13 +25,14 @@ const TMUX: [&str; 3] = [
     "/usr/bin/tmux",
 ];
 
-/// Two services of the workspace scope, each writing its pid before it becomes `sleep`; `api` ignores `TERM`, so
-/// only the `KILL` after the grace ends it.
+/// Two services of the workspace scope in two panes the layout hook makes, each writing the pid of its own `sh`, not
+/// the pane's, before it becomes `sleep`; `api` ignores `TERM`, so only the `KILL` after the grace ends it.
 const SERVICES: &str = "\
+workspace_layout_hook = 'layout.sh'\n\n\
 [[service]]\nname = 'api'\ntarget = '0.0'\nscope = 'workspace'\nlog = 'pane'\n\
-cmd = 'trap \"\" TERM; echo $$ >>api.pids; exec sleep 600'\n\n\
+cmd = \"trap '' TERM; sh -c 'echo $$ >>api.pids; exec sleep 600'\"\n\n\
 [[service]]\nname = 'db'\ntarget = '0.1'\nscope = 'workspace'\nlog = 'pane'\n\
-cmd = 'echo $$ >>db.pids; exec sleep 600'\n";
+cmd = \"sh -c 'echo $$ >>db.pids; exec sleep 600'\"\n";
 
 /// A tmux server of the tree's own socket, killed when dropped.
 struct Server {
@@ -136,6 +137,12 @@ fn server() -> Option<Server> {
         .expect("a workspace")
         .root;
     let root = fs::canonicalize(root).expect("a canonical root");
+    // The tree's `tmux` is first on the pinned `PATH`, so the hook splits the session on the tree's server.
+    tree.executable(
+        &root.join(".winter/config/service-tmux/layout.sh"),
+        "#!/bin/sh\nexec tmux split-window -d -t \"=$WINTER_TMUX_SESSION:0\"\n",
+    )
+    .expect("the layout hook");
     Some(Server {
         tree,
         root,
