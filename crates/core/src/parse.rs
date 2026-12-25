@@ -268,9 +268,9 @@ impl Parser {
             }
             Some(Refused::HelpTarget { name, topic }) => {
                 if name.starts_with('-') && name != "-" {
-                    // A named target accepts only command names. Its usage footer already
-                    // gives the valid flag form, so never suggest a target option here.
-                    if !resolved.path.is_empty() {
+                    // A help flag is legal only as the entire target. Never suggest
+                    // replacing one word when another precedes or follows it.
+                    if !resolved.path.is_empty() || resolved.rest.len() != 1 {
                         return self.ended_at(resolved, |_, _| ParseFault::UnknownOption {
                             name,
                             tip: String::new(),

@@ -38,7 +38,7 @@ title: Environment variables and their defaults
 
 ## Services
 
-Service providers read `WINTER_PORT_BASE` for feature ports and `WINTER_WORKSPACE_PORT_BASE` for workspace ports
+Docker `status` reads `WINTER_PORT_BASE` for feature ports and `WINTER_WORKSPACE_PORT_BASE` for workspace ports
 from the scope's generated environment. The caller's shell cannot override either port base.
 By default, `WINTER_WORKSPACE_PORT_BASE` is `base_port` (default 4000). A feature's `WINTER_PORT_BASE` is
 `base_port + index * ports_per_env`, with a default stride of 20 ports per environment. The workspace scope omits
@@ -46,6 +46,9 @@ By default, `WINTER_WORKSPACE_PORT_BASE` is `base_port` (default 4000). A featur
 name. For example, set a literal in `[env.workspace.vars]` or `[env.feature.vars]`. Read
 `%program% context env/export` for band order and how to inspect a scope.
 
+- Docker `up` and `down` generate `WSD_PORT_<NAME>` for Compose only from a decimal `WINTER_PORT_BASE`.
+  Workspace services normally lack that variable. Use `WINTER_WORKSPACE_PORT_BASE` directly in workspace
+  Compose files. Read `%program% context guide/service-orchestration` for examples.
 - By default the dashboard uses the caller's Docker client. If the service launch environment sets any
   `DOCKER_*` variable (including `DOCKER_HOST` for the daemon address), `PATH` or `HOME`, the dashboard treats
   the Docker client as scoped. It shows status but disables actions, logs and resource sampling for that service.

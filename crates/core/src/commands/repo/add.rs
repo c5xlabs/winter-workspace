@@ -79,6 +79,7 @@ fn args(command: clap::Command) -> clap::Command {
                 "git-exclude",
                 "A git exclude pattern; may be repeated",
             )
+            .value_name("PATTERN")
             .action(ArgAction::Append),
         )
         .arg(text("cmd", "cmd", "A setup command; may be repeated").action(ArgAction::Append))
