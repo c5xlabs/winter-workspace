@@ -5,7 +5,10 @@ use std::process::ExitCode;
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     match winter_workspace_core::validate_example(&args) {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(path) => {
+            println!("{}", path.join(" "));
+            ExitCode::SUCCESS
+        }
         Err(message) => {
             eprintln!("{message}");
             ExitCode::FAILURE
