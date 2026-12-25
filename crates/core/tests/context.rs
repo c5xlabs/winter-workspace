@@ -58,6 +58,10 @@ fn variables_is_discoverable_and_links_to_logging_and_tracing() {
     assert_eq!(guide["next"], serde_json::json!(["logging", "tracing"]));
     let text = guide["text"].as_str().expect("guide body");
     for name in [
+        "SSL_CERT_FILE",
+        "SSL_CERT_DIR",
+        "NO_COLOR",
+        "TZ",
         "WINTER_LOG_LEVEL",
         "WINTER_GIT_TIMEOUT_S",
         "WINTER_INVOKED_AS",

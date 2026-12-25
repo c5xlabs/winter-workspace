@@ -14,6 +14,9 @@ title: Environment variables and their defaults
 - `HOME` supplies the current user's home for path expansion. If unset, the CLI looks up the user's account.
 - `TMPDIR` selects the scratch directory, including for temporary Git indexes. Unset or empty means `/tmp`.
 - `RUST_BACKTRACE` adds a backtrace to a panic report unless unset or `0`. By default there is no backtrace.
+- `NO_COLOR` disables dashboard ANSI colors when nonempty. By default the terminal backend can emit colors.
+- `TZ` selects the local time zone used for dashboard timestamps. The default is the system time zone; if the
+  local offset cannot be determined, the dashboard uses UTC.
 
 ## Launcher and nested workspaces
 
@@ -43,8 +46,11 @@ from the scope's generated environment. These are calculated from workspace conf
   `WAYLAND_DISPLAY`, `DBUS_SESSION_BUS_ADDRESS` and `__CF_USER_TEXT_ENCODING` only when set. It starts with a fixed
   `PATH`; login shells rebuild their own.
 
-## Proxies and tracing
+## TLS, proxies and tracing
 
+- On Linux, `SSL_CERT_FILE` names a PEM file of trusted certificates and `SSL_CERT_DIR` lists certificate
+  directories separated by colons. HTTPS requests, including trace exports, use the platform trust store by
+  default. Setting either variable replaces that store with the specified file, directories or both.
 - `HTTP_PROXY` and `HTTPS_PROXY` route requests through a proxy, `ALL_PROXY` supplies a fallback for trace export,
   and `NO_PROXY` lists destinations to bypass. Lowercase `http_proxy`, `https_proxy`, `all_proxy` and `no_proxy`
   also work. By default there is no configured proxy or bypass list.
@@ -60,5 +66,9 @@ from the scope's generated environment. These are calculated from workspace conf
   trace. `TRACESTATE` does not select a parent; a propagated child context replaces or clears it.
 - `WINTER_LAUNCH_TIME` gives the span start in nanoseconds since the Unix epoch. Without a valid value the span
   starts when the CLI creates it.
+
+The tracing SDK reads `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG`, `OTEL_SPAN_ATTRIBUTE_COUNT_LIMIT`,
+`OTEL_SPAN_EVENT_COUNT_LIMIT` and `OTEL_SPAN_LINK_COUNT_LIMIT`, but the CLI overrides them. It follows the parent
+sampling decision, samples new traces and allows 128 attributes, 128 events and 128 links per span.
 
 Read `%program% context tracing` for what the CLI sends and when.
