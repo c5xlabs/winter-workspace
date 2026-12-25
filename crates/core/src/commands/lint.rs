@@ -13,7 +13,11 @@ use crate::registry::Registration;
 use crate::termination::{CommandError, Termination};
 
 pub(crate) const REGISTRATION: Registration = Registration::Command {
-    validate: None,
+    validate: Some(|matches, _| {
+        request(matches)
+            .validate()
+            .map_err(|error| Termination::Command(Box::new(CommandError::Lint(error))))
+    }),
     args,
     run,
     hidden: false,
@@ -63,17 +67,21 @@ fn args(command: clap::Command) -> clap::Command {
         )
 }
 
-fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
-    let json = matches.get_flag("json");
-    let show_ignored = matches.get_flag("show-ignored");
-    let request = Request {
+fn request(matches: &ArgMatches) -> Request {
+    Request {
         names: matches
             .get_many::<String>("scopes")
             .map(|names| names.cloned().collect())
             .unwrap_or_default(),
         all: matches.get_flag("all"),
         changed: matches.get_flag("changed"),
-    };
+    }
+}
+
+fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
+    let json = matches.get_flag("json");
+    let show_ignored = matches.get_flag("show-ignored");
+    let request = request(matches);
     let ports = Ports {
         files: cx.files,
         writer: cx.file_writer,

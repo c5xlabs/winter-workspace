@@ -184,6 +184,15 @@ pub struct Request {
     pub json: bool,
 }
 
+impl Request {
+    pub(crate) fn validate(&self) -> Result<(), BootstrapError> {
+        if self.json && !self.force && !self.dry_run {
+            return Err(BootstrapError::JsonNeedsForce);
+        }
+        Ok(())
+    }
+}
+
 /// Why no scan was made.
 #[derive(Debug, thiserror::Error)]
 pub enum SurveyError {
@@ -244,9 +253,7 @@ pub fn survey(
 ) -> Result<Survey, SurveyError> {
     let workspace = config_load::load(ports.files, start)
         .map_err(|error| SurveyError::Config(Box::new(error)))?;
-    if request.json && !request.force && !request.dry_run {
-        return Err(SurveyError::Refused(BootstrapError::JsonNeedsForce));
-    }
+    request.validate().map_err(SurveyError::Refused)?;
     let extensions = extensions::resolve(ports.files, &workspace);
     let scan = scan(ports, diagnostics, &workspace, &extensions);
     Ok(Survey {

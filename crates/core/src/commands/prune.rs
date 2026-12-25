@@ -15,7 +15,11 @@ use crate::registry::Registration;
 use crate::termination::{CommandError, Termination};
 
 pub(crate) const REGISTRATION: Registration = Registration::Command {
-    validate: None,
+    validate: Some(|matches, _| {
+        request(matches)
+            .validate()
+            .map_err(|error| Termination::Command(Box::new(CommandError::Bootstrap(error))))
+    }),
     args,
     run,
     hidden: false,

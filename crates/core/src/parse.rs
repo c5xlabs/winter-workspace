@@ -1678,12 +1678,23 @@ mod tests {
     #[test]
     fn example_validation_checks_values_and_command_specific_conflicts_without_dispatch() {
         for line in [
+            "prune --json",
+            "lint --all --changed",
+            "lint beta --all",
             "service logs beta/api --tail --",
             "reset beta main --hard --soft --dry-run",
             "merge --standalone main --all",
         ] {
             let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
             assert!(super::validate_example(&args).is_err(), "{line}");
+        }
+    }
+
+    #[test]
+    fn example_validation_accepts_each_noninteractive_prune_mode() {
+        for mode in ["--yes", "--force", "--dry-run"] {
+            let args = ["prune", "--json", mode].map(OsString::from);
+            super::validate_example(&args).expect(mode);
         }
     }
 
