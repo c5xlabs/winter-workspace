@@ -26,6 +26,15 @@ title: Environment variables and their defaults
 - `TZ` selects the local time zone used for dashboard timestamps. The default is the system time zone; if the
   local offset cannot be determined, the dashboard uses UTC.
 
+## Dashboard clipboard
+
+- Nonempty `SSH_CONNECTION` or `SSH_TTY` disables desktop clipboard programs. With both unset or empty, the
+  dashboard can use `pbcopy` on macOS and can try programs for the displays below.
+- Nonempty `WAYLAND_DISPLAY` enables `wl-copy`; nonempty `DISPLAY` enables `xclip` and `xsel`. An unset or empty
+  display variable disables its clipboard programs.
+- Nonempty `TMUX` enables a copy to the tmux buffer, even if a desktop copy succeeds. Unset or empty skips the tmux
+  buffer. If no program accepts the copy, the dashboard tries the terminal clipboard.
+
 ## Launcher and nested workspaces
 
 - `WINTER_INVOKED_AS` supplies the command name in help and messages. The default is `winter-workspace`.
