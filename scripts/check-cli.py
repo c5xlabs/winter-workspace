@@ -11,8 +11,8 @@ import tempfile
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
-COMMIT = "08a2fa12f060c0952eb37d18fc97e10beaddfe2f"
-SHA256 = "352d1205d5f72265319af422c22175f64c612bf54aacfc690b49c13c1aace50d"
+COMMIT = "3c0eb81a3de1dadc8eec8f42d5cfdd38b198e0f9"
+SHA256 = "a6e0579eacb9bc2292ae9247b328071dd7f5fae4b84a5a9678a5d0e014f1fb7e"
 CHECK = ROOT / '.tools' / 'cli-conformance.py'
 
 

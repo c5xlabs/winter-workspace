@@ -29,7 +29,9 @@ def proxy(binary, selector, *args):
     pattern = b"'beta | cat'" if selector == 'feature.db' else b'beta | cat'
     data = data.replace(b"env clean 'beta/*' --dry-run", b'env clean ' + pattern + b' --dry-run')
     if selector == 'no-scope':
-        data = data.replace(b'checkout beta feature/search', b'checkout beta bad..branch')
+        # A backslash in a comment does not continue the line. The parser must see the second argv.
+        checkout = b'  winter-workspace checkout beta feature/search'
+        data = data.replace(checkout + b'\n', checkout + b' # note \\\n  winter-workspace checkout beta bad..branch\n')
         data = data.replace(b'inspect path reports', b'inspect path bad/kind')
         standalone += b' --pinned'
         data = data.replace(b'\nExamples:\n  winter-workspace prune --dry-run\n', b'\n')
@@ -54,8 +56,9 @@ def examples(data, binaries):
                 prefix = ' '.join(('winter-workspace', *path))
                 assert any(line.startswith(prefix + ': help-forms: run bare,') for line in lines), lines
             assert any('env clean: examples:' in line and 'single invocation' in line for line in lines), lines
-            for path in ('checkout', 'inspect path'):
-                assert any(f'{path}: examples:' in line and 'does not parse' in line for line in lines), lines
+            assert any("checkout: examples: 'winter-workspace checkout beta bad..branch' does not parse" in line
+                       and "not a valid branch name" in line for line in lines), lines
+            assert any('inspect path: examples:' in line and 'does not parse' in line for line in lines), lines
             assert any('repo add: examples:' in line and '--pinned applies to project repositories only' in line
                        for line in lines), lines
             assert any('prune: examples: has no example' in line for line in lines), lines
