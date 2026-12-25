@@ -11,7 +11,10 @@ use crate::repository_catalog::{self, AddError, Added, NewBlock};
 use crate::termination::{CommandError, Termination};
 
 pub(crate) const REGISTRATION: Registration = Registration::Command {
-    validate: Some(|matches, _| params(matches).map(drop)),
+    validate: Some(|matches, _| {
+        repository_catalog::validate_add(&block(&params(matches)?))
+            .map_err(|error| Termination::Command(Box::new(CommandError::Catalog(error))))
+    }),
     args,
     run,
     hidden: false,

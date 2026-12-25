@@ -140,6 +140,25 @@ pub(crate) enum RemoveError {
     Config(#[from] ConfigError),
 }
 
+fn split_target(target: &str) -> Result<(&str, &str), CatalogError> {
+    target
+        .split_once('/')
+        .ok_or_else(|| CatalogError::TargetShape {
+            target: target.to_owned(),
+        })
+}
+
+fn target_kind(word: &str) -> Result<RepositoryKind, CatalogError> {
+    repository_kind(word).ok_or_else(|| CatalogError::UnknownKind {
+        kind: word.to_owned(),
+    })
+}
+
+pub(crate) fn validate_remove(target: &str) -> Result<(), CatalogError> {
+    let (word, _) = split_target(target)?;
+    target_kind(word).map(drop)
+}
+
 /// Removes the repository `target`, spelled `<type>/<name>`, from a configuration file of the workspace of
 /// `start`: the machine-local file when `local` is set, else the shared one.
 ///
@@ -160,19 +179,9 @@ pub(crate) fn remove(
     target: &str,
     local: bool,
 ) -> Result<Removed, RemoveError> {
-    let Some((word, name)) = target.split_once('/') else {
-        return Err(CatalogError::TargetShape {
-            target: target.to_owned(),
-        }
-        .into());
-    };
+    let (word, name) = split_target(target)?;
     let root = config_load::load(files, start)?.root;
-    let Some(kind) = repository_kind(word) else {
-        return Err(CatalogError::UnknownKind {
-            kind: word.to_owned(),
-        }
-        .into());
-    };
+    let kind = target_kind(word)?;
     let file = root.join(if local {
         LOCAL_CONFIG_FILE
     } else {
@@ -230,6 +239,37 @@ struct SharedFileMissing {
     path: PathBuf,
 }
 
+/// The addition rules that do not depend on the loaded catalog.
+pub(crate) fn validate_add(request: &NewBlock<'_>) -> Result<(), CatalogError> {
+    if !url_shape_accepted(request.url) {
+        return Err(CatalogError::InvalidUrl {
+            url: request.url.to_owned(),
+        });
+    }
+    if request.kind == RepositoryKind::Standalone {
+        if request.pinned {
+            return Err(CatalogError::PinnedStandalone);
+        }
+    } else if let Some(option) = [
+        (request.path, StandaloneOption::Path),
+        (request.prefix, StandaloneOption::Prefix),
+        (request.r#ref, StandaloneOption::Ref),
+    ]
+    .into_iter()
+    .find_map(|(given, option)| given.map(|_| option))
+    {
+        return Err(CatalogError::StandaloneOnly { option });
+    }
+    if let Some(path) = request.path
+        && !path_is_safe(path)
+    {
+        return Err(CatalogError::UnsafePath {
+            path: path.to_owned(),
+        });
+    }
+    Ok(())
+}
+
 /// Adds the repository `request` to a configuration file of the workspace of `start`: the machine-local file
 /// when `local` is set, else the shared one.
 ///
@@ -248,34 +288,7 @@ pub(crate) fn add(
     local: bool,
 ) -> Result<Added, AddError> {
     let workspace = config_load::load(files, start)?;
-    if !url_shape_accepted(request.url) {
-        return Err(CatalogError::InvalidUrl {
-            url: request.url.to_owned(),
-        }
-        .into());
-    }
-    if request.kind == RepositoryKind::Standalone {
-        if request.pinned {
-            return Err(CatalogError::PinnedStandalone.into());
-        }
-    } else if let Some(option) = [
-        (request.path, StandaloneOption::Path),
-        (request.prefix, StandaloneOption::Prefix),
-        (request.r#ref, StandaloneOption::Ref),
-    ]
-    .into_iter()
-    .find_map(|(given, option)| given.map(|_| option))
-    {
-        return Err(CatalogError::StandaloneOnly { option }.into());
-    }
-    if let Some(path) = request.path
-        && !path_is_safe(path)
-    {
-        return Err(CatalogError::UnsafePath {
-            path: path.to_owned(),
-        }
-        .into());
-    }
+    validate_add(request)?;
     let name = match request.name {
         Some(name) if !name.is_empty() => name,
         _ => config_edit::name_from_url(request.url),

@@ -4,7 +4,8 @@ title: The context command
 ---
 
 `%program% context` prints the root of this version's guidance, and `%program% context <TOPIC>` prints one
-topic; `%program% context topics` lists every topic with its title. A TOPIC is an id matched exactly, as in
+topic. `%program% context topics` lists the guides with their titles. The `topics` index does not list itself.
+A TOPIC is an id matched exactly, as in
 `env/index`; an unknown id exits 1 and prints nothing on stdout. A close match appears as a suggestion on stderr.
 The command reads no workspace and no file, so it runs the same in any directory.
 
