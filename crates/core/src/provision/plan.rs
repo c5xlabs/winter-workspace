@@ -282,6 +282,16 @@ fn resolve<'a>(
             selector: text(selector),
             scope: selector.scope,
             name: selector.name.clone(),
+            candidates: crate::termination::close_names(
+                &selector.name,
+                handlers
+                    .iter()
+                    .filter(|handler| {
+                        handler.scope == selector.scope
+                            && given.is_none_or(|stage| handler.stage == stage)
+                    })
+                    .filter_map(|handler| handler.name.as_deref()),
+            ),
         });
     };
     match given {
@@ -592,6 +602,7 @@ mod tests {
                 selector: "worktree.app".to_owned(),
                 scope: HandlerScope::Worktree,
                 name: "app".to_owned(),
+                candidates: Vec::new(),
             })
         );
     }

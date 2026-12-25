@@ -479,7 +479,7 @@ fn every_scope_is_resolved_before_the_first_one_runs() {
     let f = Fixture::new("echo x >> \"$WINTER_WORKSPACE_DIR/ran\"");
     let (end, seen) = f.seen(&named(&["api", "ghost"]));
     match end {
-        Err(LintError::Scope(LintScopeError::Unknown { name })) => assert_eq!(name, "ghost"),
+        Err(LintError::Scope(LintScopeError::Unknown { name, .. })) => assert_eq!(name, "ghost"),
         other => panic!("an unknown scope expected: {other:?}"),
     }
     assert!(seen.is_empty());

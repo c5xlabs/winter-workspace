@@ -74,13 +74,15 @@ pub(crate) fn show(
         .map_err(|error| config_failure(ports, start, error))?;
     let registry = state_registry::read(ports.files, &workspace.root)
         .map_err(|error| config_failure(ports, &workspace.root, error))?;
-    let identity = scope_env::identity(&workspace, &registry, scope)
+    let reserved = Reserved::of(&workspace.config);
+    let eligible = |name: &str| env_name::check(name, &reserved).is_ok();
+    let identity = scope_env::identity_with_suggestions(&workspace, &registry, scope, eligible)
         .map_err(|e| ShowError::Env(Box::new(e)))?;
     let path = match &identity.scope {
         Scope::Workspace => workspace.root.clone(),
         Scope::Feature(name) => {
             // A manually edited registry is not authority to probe arbitrary paths or patterns.
-            if env_name::check(name, &Reserved::of(&workspace.config)).is_err() {
+            if !eligible(name) {
                 return Err(ShowError::Env(Box::new(EnvError::UnknownScope {
                     scope: name.clone(),
                     candidates: Vec::new(),

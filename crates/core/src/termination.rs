@@ -205,11 +205,15 @@ pub enum SelectionError {
     NotBareName { pattern: String },
     /// A literal environment name that names no environment; `path` is the directory it would be.
     #[error(
-        "no environment named {}: none is registered and {} is not a directory",
+        "no environment named {}: none is registered and {} is not a directory{}",
         repr(.env),
-        .path.display()
+        .path.display(), suggestion_tip(.candidates, "", "")
     )]
-    UnknownEnv { env: String, path: PathBuf },
+    UnknownEnv {
+        env: String,
+        path: PathBuf,
+        candidates: Vec<String>,
+    },
     #[error("invalid pattern {}: expected <env>/<repo> (one '/' max)", repr(.pattern))]
     NotEnvRepo { pattern: String },
     #[error("--staged and --branch cannot be used together")]
@@ -226,9 +230,13 @@ pub enum LintScopeError {
     Ambiguous { name: String },
     /// A standalone repository's name, and the workspace's, included.
     #[error(
-        "unknown scope `{name}` — expected a project-repo name, an env name, --all, or --changed"
+        "unknown scope `{name}` — expected a project-repo name, an env name, --all, or --changed{}",
+        suggestion_tip(.candidates, "", "")
     )]
-    Unknown { name: String },
+    Unknown {
+        name: String,
+        candidates: Vec<String>,
+    },
     /// `cwd` is the invocation directory as given.
     #[error("--changed must run inside a git repository (cwd: {})", .cwd.display())]
     NotInRepository { cwd: PathBuf },
@@ -579,11 +587,12 @@ pub enum ProvisionCommandError {
     )]
     SelectorScope { selector: String, token: String },
     #[error(
-        "--name {} matches nothing: no {scope} handler is named {}",
+        "--name {} matches nothing: no {scope} handler is named {}{}",
         repr(.selector),
-        repr(.name)
+        repr(.name), suggestion_tip(.candidates, .selector.strip_suffix(.name).unwrap_or_default(), "")
     )]
     SelectorUnmatched {
+        candidates: Vec<String>,
         selector: String,
         scope: HandlerScope,
         name: String,
@@ -1449,10 +1458,16 @@ pub enum RepoMessage {
     },
     #[error("standalone repo {} has no `ref` configured — nothing to update", repr(.name))]
     NotPinned { name: String },
-    #[error("no pinned standalone repo named {}", repr(.name))]
-    NoPinnedNamed { name: String },
-    #[error("no standalone repo named {}", repr(.name))]
-    NoStandaloneNamed { name: String },
+    #[error("no pinned standalone repo named {}{}", repr(.name), suggestion_tip(.candidates, "", ""))]
+    NoPinnedNamed {
+        name: String,
+        candidates: Vec<String>,
+    },
+    #[error("no standalone repo named {}{}", repr(.name), suggestion_tip(.candidates, "", ""))]
+    NoStandaloneNamed {
+        name: String,
+        candidates: Vec<String>,
+    },
     #[error("cannot fingerprint {name}: {} does not exist", .path.display())]
     MissingCheckout { name: String, path: PathBuf },
     #[error("no `url` declared in config; cannot clone")]
@@ -3292,11 +3307,17 @@ mod tests {
                 "standalone repo \"it's\" has no `ref` configured — nothing to update",
             ),
             (
-                RepoMessage::NoPinnedNamed { name: "a".into() },
+                RepoMessage::NoPinnedNamed {
+                    name: "a".into(),
+                    candidates: Vec::new(),
+                },
                 "no pinned standalone repo named 'a'",
             ),
             (
-                RepoMessage::NoStandaloneNamed { name: "a".into() },
+                RepoMessage::NoStandaloneNamed {
+                    name: "a".into(),
+                    candidates: Vec::new(),
+                },
                 "no standalone repo named 'a'",
             ),
             (
@@ -3827,6 +3848,7 @@ mod tests {
     #[test]
     fn an_unknown_env_names_the_env_and_the_path_it_carries() {
         let error = SelectionError::UnknownEnv {
+            candidates: Vec::new(),
             env: "beta".into(),
             path: PathBuf::from("/ws/beta"),
         };
@@ -3842,6 +3864,7 @@ mod tests {
         for error in [
             CommandError::EnvName(EnvNameError::Empty),
             CommandError::Selection(SelectionError::UnknownEnv {
+                candidates: Vec::new(),
                 env: "beta".into(),
                 path: PathBuf::from("/ws/beta"),
             }),
@@ -4081,6 +4104,7 @@ mod tests {
             ),
             (
                 ProvisionCommandError::SelectorUnmatched {
+                    candidates: Vec::new(),
                     selector: selector(),
                     scope: HandlerScope::Environment,
                     name: "db".to_owned(),

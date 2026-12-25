@@ -286,7 +286,7 @@ fn unknown_guide_points_to_the_guide_listing() {
     let ended = InProcess::new(&["context", "tracign"]).run();
     let message = ended.termination.diagnostic().unwrap();
     assert!(
-        message.contains("`winter-workspace context topics` lists every guide"),
+        message.contains("`winter-workspace context topics` lists the other guides"),
         "{message}"
     );
 }

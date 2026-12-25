@@ -498,3 +498,50 @@ fn lookup_typos_suggest_only_values_in_the_selected_scope_or_catalog() {
         assert_eq!(output.exit, Exit::Code(0), "{output:?}");
     }
 }
+
+#[test]
+fn provision_suggests_only_handlers_in_the_requested_scope_and_stage() {
+    let tree = TempTree::new().unwrap();
+    let workspace = WorkspaceBuilder::new(&tree)
+        .config(include_str!(
+            "../../../scenarios/provision/name-feature/files/.winter/config.toml"
+        ))
+        .state("[env_index]\nalpha = 1\n")
+        .build()
+        .unwrap();
+    std::fs::create_dir(workspace.root.join("alpha")).unwrap();
+    for command in [&["provision"][..], &["provision", "clean"]] {
+        let run = |selector: &str, stage: &str| {
+            let mut invocation = tree.invocation(Path::new(env!("CARGO_BIN_EXE_winter-workspace")));
+            invocation.cwd = workspace.root.clone();
+            invocation.args = command
+                .iter()
+                .chain(&["alpha", "--dry-run", "--name", selector, "--stage", stage])
+                .map(Into::into)
+                .collect();
+            invoke(invocation).unwrap()
+        };
+        for (typed, stage, close) in [
+            ("feature.cahce", "resource", true),
+            ("feature.cahce", "data", false),
+            ("worktree.cahce", "resource", false),
+            ("feature.unrelated", "resource", false),
+        ] {
+            let output = run(typed, stage);
+            assert_eq!(output.exit, Exit::Code(1), "{output:?}");
+            assert!(output.stdout.is_empty());
+            let error = String::from_utf8(output.stderr).unwrap();
+            assert!(
+                error.starts_with(&format!("error: --name '{typed}' matches nothing")),
+                "{error}"
+            );
+            assert_eq!(
+                error.lines().nth(1),
+                close.then_some("tip: did you mean 'feature.cache'?"),
+                "{error}"
+            );
+        }
+        let preview = run("feature.cache", "resource");
+        assert_eq!(preview.exit, Exit::Code(0), "{preview:?}");
+    }
+}

@@ -133,37 +133,52 @@ pub fn is_bare_group(args: &[OsString]) -> bool {
     )
 }
 
-/// Validate an example and return its selected command path without dispatching it.
-/// Unlike a help request this parses every value and checks command-specific combinations.
-pub fn validate_example(args: &[OsString]) -> Result<Vec<String>, String> {
-    let identity = example_identity();
+/// What a successfully parsed example selects. The checker accepts only canonical commands.
+#[derive(Debug, PartialEq, Eq)]
+pub enum ExampleTarget {
+    Command(Vec<String>),
+    Alias,
+    HelpOrVersionFlag,
+}
+
+/// Parse an example and check command-specific combinations without dispatching it.
+pub fn validate_example(args: &[OsString]) -> Result<ExampleTarget, Termination> {
     let entries = crate::registry::REGISTRY;
-    let parsed = parse(entries, &identity, args);
-    let diagnostic = |end: Termination| {
-        end.diagnostic()
-            .unwrap_or_else(|| "incomplete command".to_owned())
-    };
+    let parsed = parse(entries, &example_identity(), args);
+    example_target(entries, parsed)
+}
+
+fn example_target(entries: &[Entry], parsed: Parsed) -> Result<ExampleTarget, Termination> {
     match (parsed.stage, parsed.outcome) {
-        (_, Outcome::Ended(end)) => Err(diagnostic(end)),
-        (_, Outcome::Help { named: true, .. }) => Ok(vec![help::NAME.to_owned()]),
+        (_, Outcome::Ended(end)) => Err(end),
+        (_, Outcome::Help { named: true, .. }) => {
+            Ok(ExampleTarget::Command(vec![help::NAME.to_owned()]))
+        }
+        (_, Outcome::Help { named: false, .. } | Outcome::Version(_)) => {
+            Ok(ExampleTarget::HelpOrVersionFlag)
+        }
         (Stage::Command { invoked, .. }, Outcome::Dispatch { matches, .. }) => {
             let entry = entries
                 .iter()
                 .find(|entry| entry.path == invoked.path)
-                .ok_or("unregistered command")?;
+                .ok_or_else(|| {
+                    Termination::Internal(Box::new(InternalError::unexpected(
+                        "unregistered command",
+                    )))
+                })?;
             match entry.registration {
-                Registration::Command {
-                    validate: Some(check),
-                    ..
-                } => check(&matches, &invoked).map_err(diagnostic),
-                Registration::Command { validate: None, .. } => Ok(()),
-                Registration::Alias { .. } => {
-                    Err("use the canonical command in examples".to_owned())
+                Registration::Command { validate, .. } => {
+                    if let Some(check) = validate {
+                        check(&matches, &invoked)?;
+                    }
+                    Ok(ExampleTarget::Command(invoked.path))
                 }
-            }?;
-            Ok(invoked.path)
+                Registration::Alias { .. } => Ok(ExampleTarget::Alias),
+            }
         }
-        _ => Err("expected a command, not a help or version flag".to_owned()),
+        (Stage::Root, Outcome::Dispatch { .. }) => Err(Termination::Internal(Box::new(
+            InternalError::unexpected("dispatch without a command"),
+        ))),
     }
 }
 
@@ -1715,6 +1730,22 @@ mod tests {
         assert!(!matches.get_flag("dry-run"));
     }
 
+    fn example_path(args: &[OsString]) -> Vec<String> {
+        let ExampleTarget::Command(path) = super::validate_example(args).expect("valid example")
+        else {
+            panic!("expected a canonical command: {args:?}");
+        };
+        path
+    }
+
+    #[test]
+    fn example_validation_treats_an_unregistered_dispatch_as_internal() {
+        let dispatch = parsed(REGISTRY, &["service", "up", "beta/api"]);
+        assert!(
+            matches!(super::example_target(&[], dispatch), Err(Termination::Internal(error)) if matches!(*error, InternalError::Unexpected { .. }))
+        );
+    }
+
     #[test]
     fn example_validation_checks_values_and_command_specific_conflicts_without_dispatch() {
         for line in [
@@ -1754,14 +1785,23 @@ mod tests {
             "standalone freeze bad/name",
         ] {
             let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
-            let error = super::validate_example(&args).expect_err(line);
+            let error = super::validate_example(&args)
+                .expect_err(line)
+                .diagnostic()
+                .expect("diagnostic");
             assert!(error.contains("takes bare names"), "{line}: {error}");
         }
         let cleanup = ["provision", "clean", "bad/name"].map(OsString::from);
-        let error = super::validate_example(&cleanup).expect_err("unconfirmed cleanup");
+        let error = super::validate_example(&cleanup)
+            .expect_err("unconfirmed cleanup")
+            .diagnostic()
+            .expect("diagnostic");
         assert!(error.contains("needs --yes or --dry-run"), "{error}");
         let guide = ["context", "env/missing-guide"].map(OsString::from);
-        let error = super::validate_example(&guide).expect_err("missing guide");
+        let error = super::validate_example(&guide)
+            .expect_err("missing guide")
+            .diagnostic()
+            .expect("diagnostic");
         assert!(error.contains("unknown guide"), "{error}");
         for line in [
             "context env/create",
@@ -1769,26 +1809,31 @@ mod tests {
             "provision clean beta --dry-run",
         ] {
             let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
-            super::validate_example(&args).expect(line);
+            example_path(&args);
         }
     }
 
     #[test]
     fn example_validation_distinguishes_named_help_from_flags_after_root_options() {
         let args = ["--verbose", "help", "help"].map(OsString::from);
-        assert_eq!(
-            super::validate_example(&args).expect("named help after a root option"),
-            ["help"]
-        );
-        for line in [
-            "--verbose --help",
-            "help --help",
-            "--verbose help unknown",
-            "--verbose --version",
-        ] {
+        assert_eq!(example_path(&args), ["help"]);
+        for line in ["--verbose --help", "help --help", "--verbose --version"] {
             let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
-            assert!(super::validate_example(&args).is_err(), "{line}");
+            assert_eq!(
+                super::validate_example(&args).expect(line),
+                ExampleTarget::HelpOrVersionFlag
+            );
         }
+        let unknown = ["--verbose", "help", "unknown"].map(OsString::from);
+        assert!(matches!(
+            super::validate_example(&unknown),
+            Err(Termination::Usage(_))
+        ));
+        let alias = ["service", "start", "beta/api"].map(OsString::from);
+        assert_eq!(
+            super::validate_example(&alias).expect("alias"),
+            ExampleTarget::Alias
+        );
     }
 
     #[test]
@@ -1800,12 +1845,15 @@ mod tests {
             ("inspect path reports/latest", "invalid kind"),
         ] {
             let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
-            let error = super::validate_example(&args).expect_err(line);
+            let error = super::validate_example(&args)
+                .expect_err(line)
+                .diagnostic()
+                .expect("diagnostic");
             assert!(error.contains(diagnostic), "{line}: {error}");
         }
         for line in ["checkout beta feature/{default}", "inspect path reports"] {
             let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
-            super::validate_example(&args).expect(line);
+            example_path(&args);
         }
     }
 
@@ -1823,11 +1871,14 @@ mod tests {
             "reset bad..env/api main --hard",
         ] {
             let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
-            let error = super::validate_example(&args).expect_err(line);
+            let error = super::validate_example(&args)
+                .expect_err(line)
+                .diagnostic()
+                .expect("diagnostic");
             assert!(error.contains("not a valid branch name"), "{line}: {error}");
         }
         let args = ["status", "beta*/repo..name"].map(OsString::from);
-        super::validate_example(&args).expect("environment glob and literal repository");
+        example_path(&args);
     }
 
     #[test]
@@ -1843,7 +1894,10 @@ mod tests {
             ),
         ] {
             let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
-            let error = super::validate_example(&args).expect_err(line);
+            let error = super::validate_example(&args)
+                .expect_err(line)
+                .diagnostic()
+                .expect("diagnostic");
             assert!(error.contains(diagnostic), "{line}: {error}");
         }
     }
@@ -1859,7 +1913,10 @@ mod tests {
             "restack gamma beta origin/{main} --cut {mian}",
         ] {
             let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
-            let error = super::validate_example(&args).expect_err(line);
+            let error = super::validate_example(&args)
+                .expect_err(line)
+                .diagnostic()
+                .expect("diagnostic");
             assert!(
                 error.contains("unknown ref token '{mian}'"),
                 "{line}: {error}"
@@ -1873,7 +1930,7 @@ mod tests {
             "restack gamma beta origin/{master} --cut @{u}",
         ] {
             let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
-            super::validate_example(&args).expect(line);
+            example_path(&args);
         }
     }
 
@@ -1885,7 +1942,7 @@ mod tests {
             ("provision clean beta --dry-run", "provision clean"),
         ] {
             let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
-            assert_eq!(super::validate_example(&args).expect(line).join(" "), path);
+            assert_eq!(example_path(&args).join(" "), path);
         }
     }
 
@@ -1897,10 +1954,14 @@ mod tests {
                 let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
                 let result = super::validate_example(&args);
                 if selector == "worktree.db.load" {
-                    result.expect(&line);
+                    assert!(matches!(result, Ok(ExampleTarget::Command(_))), "{line}");
                 } else {
                     assert!(
-                        result.expect_err(&line).contains("invalid --name"),
+                        result
+                            .expect_err(&line)
+                            .diagnostic()
+                            .expect("diagnostic")
+                            .contains("invalid --name"),
                         "{line}"
                     );
                 }
@@ -1921,7 +1982,7 @@ mod tests {
     fn example_validation_accepts_each_noninteractive_prune_mode() {
         for mode in ["--yes", "--force", "--dry-run"] {
             let args = ["prune", "--json", mode].map(OsString::from);
-            super::validate_example(&args).expect(mode);
+            example_path(&args);
         }
     }
 
@@ -1942,9 +2003,12 @@ mod tests {
     #[test]
     fn active_dry_run_and_quoted_operand_select_the_clean_command() {
         let words = ["env", "clean", "beta|cat", "--dry-run"];
-        super::validate_example(&words.map(OsString::from)).expect("literal pipe");
+        example_path(&words.map(OsString::from));
         let invalid = ["env", "clean", "beta | cat", "--dry-run"].map(OsString::from);
-        let error = super::validate_example(&invalid).expect_err("spaces in literal environment");
+        let error = super::validate_example(&invalid)
+            .expect_err("spaces in literal environment")
+            .diagnostic()
+            .expect("diagnostic");
         assert!(error.contains("not a valid branch name"), "{error}");
         let result = parsed(REGISTRY, &words);
         assert_eq!(path_of(&result.stage), ["env", "clean"]);

@@ -90,6 +90,10 @@ fn select<'r>(
     {
         if !standalones.iter().any(|repo| &repo.common.name == literal) {
             return Err(RepoMessage::NoStandaloneNamed {
+                candidates: crate::termination::close_names(
+                    literal,
+                    standalones.iter().map(|repo| repo.common.name.as_str()),
+                ),
                 name: literal.clone(),
             });
         }

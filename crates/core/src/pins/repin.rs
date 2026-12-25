@@ -155,7 +155,13 @@ fn select<'r>(
             if standalones.iter().any(|repo| &repo.common.name == literal) {
                 RepoMessage::NotPinned { name }
             } else {
-                RepoMessage::NoPinnedNamed { name }
+                RepoMessage::NoPinnedNamed {
+                    candidates: crate::termination::close_names(
+                        literal,
+                        pinned.iter().map(|(repo, _)| repo.common.name.as_str()),
+                    ),
+                    name,
+                }
             },
         );
     }
@@ -449,6 +455,7 @@ mod tests {
         assert_eq!(
             selected(&["lib-*", "nope", "free"]),
             Err(RepoMessage::NoPinnedNamed {
+                candidates: Vec::new(),
                 name: "nope".to_owned()
             })
         );

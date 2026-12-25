@@ -65,6 +65,13 @@ pub fn reach(
     {
         return Err(SelectionError::UnknownEnv {
             env: unknown.to_owned(),
+            candidates: crate::termination::close_names(
+                unknown,
+                registry
+                    .iter()
+                    .map(|(name, _)| name.as_str())
+                    .filter(|name| !is_glob(name)),
+            ),
             path: root.join(unknown),
         }
         .into());
@@ -249,6 +256,18 @@ mod tests {
     }
 
     #[test]
+    fn literal_misses_suggest_registered_names_without_expanding_patterns() {
+        let files = MemoryFiles::default();
+        let pairs = [("alpha", 1)];
+        let error = reached(&files, &pairs, &["aplha"], EnvRule::Named).unwrap_err();
+        assert!(error.to_string().ends_with("tip: did you mean 'alpha'?"));
+        assert_eq!(
+            reached(&files, &pairs, &["alpha"], EnvRule::Named).unwrap(),
+            ["alpha"]
+        );
+    }
+
+    #[test]
     fn the_first_unknown_literal_given_is_refused_before_anything_is_listed() {
         // A listing would end in an internal failure, so the refusal shows that none was made.
         let files = MemoryFiles::default().failing_dir("/ws/alpha", ErrorKind::PermissionDenied);
@@ -260,7 +279,7 @@ mod tests {
             assert!(
                 matches!(
                     &error,
-                    ReachError::Selection(SelectionError::UnknownEnv { env, path })
+                    ReachError::Selection(SelectionError::UnknownEnv { env, path, .. })
                         if env == "yankee" && path == Path::new("/ws/yankee")
                 ),
                 "{rule:?}: {error:?}"

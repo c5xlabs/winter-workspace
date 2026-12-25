@@ -239,14 +239,41 @@ fn a_standalone_the_workspace_and_a_stranger_are_unknown() {
 
     for name in ["tools", "workspace", "ghost"] {
         assert!(
-            matches!(fixture.refused(&[name]), LintScopeError::Unknown { name: ref got } if got == name),
+            matches!(fixture.refused(&[name]), LintScopeError::Unknown { name: ref got, candidates } if got == name && candidates.is_empty()),
             "{name}"
         );
     }
     assert!(matches!(
         fixture.refused(&["api", "ghost"]),
-        LintScopeError::Unknown { name } if name == "ghost"
+        LintScopeError::Unknown { name, .. } if name == "ghost"
     ));
+}
+
+#[test]
+fn unknown_scopes_suggest_only_usable_project_and_environment_names() {
+    let fixture = Fixture::standard();
+    for (typo, expected, label) in [
+        ("aip", "api", "repo: api"),
+        ("alhpa", "alpha", "env: alpha"),
+    ] {
+        let error = fixture.refused(&[typo]);
+        assert!(
+            error
+                .to_string()
+                .ends_with(&format!("tip: did you mean '{expected}'?"))
+        );
+        let LintScopeError::Unknown { candidates, .. } = error else {
+            panic!("expected an unknown scope");
+        };
+        assert_eq!(candidates, [expected]);
+        assert_eq!(
+            fixture.scopes(&[&candidates[0]], &fixture.root)[0].label,
+            label
+        );
+    }
+    for typo in ["toosl", "distant"] {
+        assert!(!fixture.refused(&[typo]).to_string().contains("tip:"));
+    }
 }
 
 #[test]
@@ -262,6 +289,7 @@ fn a_name_that_is_a_project_and_an_environment_is_ambiguous() {
     );
 
     let error = fixture.refused(&["api"]);
+    assert!(!fixture.refused(&["aip"]).to_string().contains("tip:"));
 
     assert!(
         matches!(error, LintScopeError::Ambiguous { .. }),
