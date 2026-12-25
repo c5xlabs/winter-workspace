@@ -45,8 +45,9 @@ Every worktree is checked first, and one refusal keeps all of them where they ar
 ## Confirmation and options
 
 A `--hard` reset of more than one worktree prints `This will hard-reset <n> worktree(s): <env>/<repo>, ...` and asks
-`Continue?` before any check, reading the answer from stdin, a pipe included. `n`, an empty line, or the end of input
-exits 1 with `aborted` and nothing done.
+`Continue?` before any check, reading the answer from stdin, a pipe included. `n`, `no` or an empty line exits 1 with
+`aborted`. If stdin closes before an answer, the command exits 1 and suggests `--yes`. A read error reports its cause
+and exits 1. In each case nothing is changed.
 
 - `--yes` skips the question but keeps all checks. Use it with `--json` to avoid a text prompt.
 - `--force` does not ask, and skips the dirty and abandonment checks. The other two refusals stand.

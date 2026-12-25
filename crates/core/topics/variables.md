@@ -7,7 +7,8 @@ title: Environment variables and their defaults
 
 - `WINTER_LOG_LEVEL` sets the log threshold. The default is `WARNING`; `-v` overrides it with `DEBUG`.
   Read `%program% context logging` for the accepted levels.
-- `WINTER_GIT_TIMEOUT_S` limits each remote Git call in seconds. The default is 40 seconds.
+- `WINTER_GIT_TIMEOUT_S` limits each fetch or push attempt to 40 seconds by default. Workspace sets no time limit
+  on clone.
 - `GIT_SSH_COMMAND` selects the SSH command for Git. If unset, children get
   `ssh -o ConnectTimeout=10 -o ServerAliveInterval=30 -o ServerAliveCountMax=3`.
 - `PATH` lists directories to search for programs. If unset, the search uses `/bin:/usr/bin`.
@@ -33,6 +34,9 @@ title: Environment variables and their defaults
 
 Service providers read `WINTER_PORT_BASE` for feature ports and `WINTER_WORKSPACE_PORT_BASE` for workspace ports
 from the scope's generated environment. These are calculated from workspace configuration, not shell overrides.
+`WINTER_WORKSPACE_PORT_BASE` is `base_port` (default 4000). A feature's `WINTER_PORT_BASE` is
+`base_port + index * ports_per_env`, with a default stride of 20 ports per environment. The workspace scope omits
+`WINTER_PORT_BASE`. Read `%program% context env/export` for how to inspect a scope.
 
 - `WSD_UP_POLL_INTERVAL` sets the seconds between Docker readiness checks during `service up`. The service launch
   environment takes precedence over the caller's value. The default is 2 seconds.

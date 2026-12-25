@@ -45,7 +45,7 @@ pub enum Termination {
     Repo(Box<RepoError>),
     /// The variables of a scope could not be computed.
     Env(Box<EnvError>),
-    /// The invocation was given up: a confirmation was declined or could not be answered, or an interrupt ended
+    /// The invocation was given up: a confirmation was declined, or an interrupt ended
     /// the work. `interrupted` tells an interrupt from an answer.
     Aborted {
         interrupted: bool,
@@ -156,6 +156,13 @@ pub struct Usage {
     pub help_command: String,
 }
 
+impl fmt::Display for Usage {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        writeln!(f, "{}", self.line)?;
+        write!(f, "For help, run '{}'.", self.help_command)
+    }
+}
+
 /// A fault in how the command line was written.
 ///
 /// Its text is the whole usage diagnostic, one part per line: the error line with the fault, the usage line of
@@ -164,14 +171,14 @@ pub struct Usage {
 pub enum UsageError {
     /// Raised by the argument parser. `command_path` is the path parsed before the fault, and `usage` is that
     /// of the node at that path.
-    #[error("{}{fault}\n{}\nFor help, run '{}'.", ERROR_MARKER, .usage.line, .usage.help_command)]
+    #[error("{}{fault}\n{usage}", ERROR_MARKER)]
     Parse {
         command_path: Vec<String>,
         usage: Usage,
         fault: ParseFault,
     },
     /// A combination of options the command refuses. Rendered as `Parse` is.
-    #[error("{}{rule}\n{}\nFor help, run '{}'.", ERROR_MARKER, .usage.line, .usage.help_command)]
+    #[error("{}{rule}\n{usage}", ERROR_MARKER)]
     Rule {
         command_path: Vec<String>,
         usage: Usage,
@@ -468,6 +475,10 @@ fn quoted(values: &[String]) -> String {
 /// rule.
 #[derive(Debug, thiserror::Error)]
 pub enum CommandError {
+    #[error("stdin closed before confirmation; re-run with --yes to confirm")]
+    ConfirmationClosed,
+    #[error("could not read confirmation from stdin: {0}")]
+    ConfirmationRead(#[source] std::io::Error),
     #[error(transparent)]
     Space(#[from] crate::space::SpaceError),
     #[error(transparent)]

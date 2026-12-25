@@ -15,6 +15,7 @@ use crate::registry::Registration;
 use crate::termination::{CommandError, Termination};
 
 pub(crate) const REGISTRATION: Registration = Registration::Command {
+    validate: None,
     args,
     run,
     hidden: false,

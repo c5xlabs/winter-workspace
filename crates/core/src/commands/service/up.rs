@@ -12,6 +12,7 @@ use crate::termination::Termination;
 use crate::{DispatchPorts, load_workspace, service_up, services};
 
 pub(crate) const REGISTRATION: Registration = Registration::Command {
+    validate: Some(|matches, _| params(matches).map(drop)),
     args,
     run,
     hidden: false,

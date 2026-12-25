@@ -2,7 +2,7 @@
 
 use std::io::{BufRead, Write};
 
-use crate::termination::Termination;
+use crate::termination::{CommandError, Termination};
 
 /// Answer the command's question without relaxing its checks.
 pub(crate) fn yes() -> clap::Arg {
@@ -19,7 +19,7 @@ const DEFAULT_NO: &str = " [y/N]: ";
 /// invocation ends, which the command returns before it changes anything.
 ///
 /// The question is written without a newline and flushed. `y` and `yes` confirm, in any case and with
-/// surrounding blanks ignored. `n`, `no`, an empty line, the end of input, and a read error abort. Any other
+/// surrounding blanks ignored. `n`, `no`, and an empty line decline. EOF and read failures have distinct errors. Any other
 /// line asks again, without bound. Whether `input` is a terminal is not looked at.
 pub(crate) fn confirm(
     out: &mut dyn Write,
@@ -33,8 +33,17 @@ pub(crate) fn confirm(
             .map_err(Termination::from_write_error)?;
         let mut line = Vec::new();
         match input.read_until(b'\n', &mut line) {
-            Ok(read) if read > 0 => {}
-            _ => return Err(Termination::Aborted { interrupted: false }),
+            Ok(0) => {
+                return Err(Termination::Command(Box::new(
+                    CommandError::ConfirmationClosed,
+                )));
+            }
+            Ok(_) => {}
+            Err(error) => {
+                return Err(Termination::Command(Box::new(
+                    CommandError::ConfirmationRead(error),
+                )));
+            }
         }
         let answer = String::from_utf8_lossy(&line).trim().to_lowercase();
         match answer.as_str() {
@@ -77,8 +86,8 @@ mod tests {
     }
 
     #[test]
-    fn n_no_an_empty_line_and_the_end_of_input_abort() {
-        for input in ["n\n", "N\n", "no\n", " No \n", "\n", "   \n", ""] {
+    fn n_no_and_an_empty_line_abort() {
+        for input in ["n\n", "N\n", "no\n", " No \n", "\n", "   \n"] {
             let (answer, written) = asked(input.as_bytes());
 
             assert_aborted(&answer, &format!("{input:?}"));
@@ -95,12 +104,17 @@ mod tests {
     }
 
     #[test]
-    fn a_read_error_aborts() {
+    fn a_read_error_reports_the_cause() {
         let mut out = Vec::new();
 
         let answer = confirm(&mut out, &mut BufReader::new(FailingRead), "Remove?");
 
-        assert_aborted(&answer, "a read error");
+        let ending = answer.expect_err("failed read");
+        assert_eq!(ending.exit_code(), 1);
+        assert_eq!(
+            ending.diagnostic().as_deref(),
+            Some("error: could not read confirmation from stdin: the terminal is gone")
+        );
     }
 
     #[test]
@@ -112,7 +126,9 @@ mod tests {
 
         let (ended, written) = asked(b"what\nsure");
 
-        assert_aborted(&ended, "the input ended after no answer");
+        assert!(
+            matches!(ended, Err(Termination::Command(error)) if matches!(*error, CommandError::ConfirmationClosed))
+        );
         assert_eq!(written, "Remove 2 orphan(s)? [y/N]: ".repeat(3));
     }
 

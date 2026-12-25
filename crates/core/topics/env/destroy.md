@@ -24,8 +24,9 @@ names no environment each exit 1 before anything is done. Globs that select noth
 ## Confirmation
 
 With more than one pattern, or any glob, the command prints `This will destroy <n> environment(s): <names>` and asks
-`Continue?`, reading the answer from stdin, a pipe included. `y` or `yes` continues; `n`, an empty line, or the end of
-input exits 1 with `aborted` and nothing done. One literal name never asks.
+`Continue?`, reading the answer from stdin, a pipe included. `y` or `yes` continues; `n`, `no` or an empty line exits
+1 with `aborted`. If stdin closes before an answer, the command exits 1 and suggests `--yes`. A read error reports its
+cause and exits 1. In each case nothing is changed. One literal name never asks.
 
 ## Options
 

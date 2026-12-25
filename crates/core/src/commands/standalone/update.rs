@@ -9,6 +9,7 @@ use crate::standalone_command::{self, Action};
 use crate::termination::Termination;
 
 pub(crate) const REGISTRATION: Registration = Registration::Command {
+    validate: None,
     args,
     run,
     hidden: false,

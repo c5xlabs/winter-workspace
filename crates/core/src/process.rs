@@ -387,6 +387,7 @@ mod tests {
     }
 
     static SHOW: Registration = Registration::Command {
+        validate: None,
         args: show_args,
         run: show_run,
         hidden: false,
@@ -402,6 +403,7 @@ mod tests {
     }
 
     static GIVEN: Registration = Registration::Command {
+        validate: None,
         args: given_args,
         run: given_run,
         hidden: false,
@@ -572,6 +574,7 @@ mod tests {
     }
 
     static TERMINAL: Registration = Registration::Command {
+        validate: None,
         args: terminal_args,
         run: terminal_run,
         hidden: false,
@@ -632,6 +635,7 @@ mod tests {
             }
         }
         static HTTP: Registration = Registration::Command {
+            validate: None,
             args: show_args,
             run: http_run,
             hidden: false,
@@ -714,6 +718,7 @@ mod tests {
             Termination::Success
         }
         static OPEN: Registration = Registration::Command {
+            validate: None,
             args: show_args,
             run: open_run,
             hidden: false,
@@ -781,6 +786,7 @@ mod tests {
             Termination::Success
         }
         static HOLD: Registration = Registration::Command {
+            validate: None,
             args: show_args,
             run: hold_run,
             hidden: false,
@@ -834,6 +840,7 @@ mod tests {
             output::line(cx.out, &cx.host.executable().display().to_string())
         }
         static EXECUTABLE: Registration = Registration::Command {
+            validate: None,
             args: show_args,
             run: executable_run,
             hidden: false,

@@ -11,6 +11,7 @@ use crate::termination::{CommandError, Termination};
 use clap::{Arg, ArgAction, ArgMatches};
 
 pub(crate) const REGISTRATION: Registration = Registration::Command {
+    validate: None,
     args,
     run,
     hidden: false,

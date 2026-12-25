@@ -10,6 +10,7 @@ use crate::repository_catalog::{self, RemoveError, Removed};
 use crate::termination::{CommandError, Termination};
 
 pub(crate) const REGISTRATION: Registration = Registration::Command {
+    validate: Some(|matches, _| params(matches).map(drop)),
     args,
     run,
     hidden: false,

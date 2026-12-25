@@ -241,15 +241,7 @@ fn a_no_or_the_end_of_input_exits_1_with_nothing_done() {
 
         let ended = destroy(&tree, &["beta", "a*"], answer);
 
-        assert!(
-            matches!(
-                ended.termination,
-                Termination::Aborted { interrupted: false }
-            ),
-            "{answer:?}: {:?}",
-            ended.termination
-        );
-        assert_eq!(ended.termination.exit_code(), 1, "{answer:?}");
+        ended.assert_unconfirmed(answer);
         assert_eq!(
             ended.stdout,
             question("beta, alpha, apple", 3),
@@ -523,9 +515,26 @@ fn yes_skips_the_glob_question_but_only_force_removes_dirty_work() {
     let work = path(&tree, "alpha/api/untracked");
     fs::write(&work, "work\n").expect("an untracked file");
 
-    destroy(&tree, &["a*", "--yes", "--json"], "").events(1, "dirty worktree");
+    let prompted = destroy(&tree, &["al*"], "y\n");
+    let skipped = destroy(&tree, &["al*", "--yes"], "");
+    prompted.assert_reported("confirmed dirty worktree");
+    skipped.assert_reported("dirty worktree with --yes");
+    assert!(
+        prompted
+            .stderr
+            .contains("refusing to destroy — dirty worktrees: api"),
+        "{}",
+        prompted.stderr
+    );
+    assert_eq!(skipped.stderr, prompted.stderr);
+    assert_eq!(
+        prompted.stdout,
+        format!("{}{}", question("alpha", 1), skipped.stdout)
+    );
     assert!(work.is_file());
-    destroy(&tree, &["a*", "--force"], "").assert_success("forced removal");
+    destroy(&tree, &["al*", "--yes", "--json"], "").events(1, "dirty worktree");
+    assert!(work.is_file());
+    destroy(&tree, &["al*", "--force"], "").assert_success("forced removal");
     assert!(!work.exists());
 }
 

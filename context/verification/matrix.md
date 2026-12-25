@@ -323,8 +323,8 @@ environment pattern.
 
 **Setup.** A scratch copy of the checkout in a fresh directory under the system temporary directory, made with `git
 worktree add --detach` or a copy without `target/` and `.tools/`, so no `cargo-about` is present. Fetch the checker as
-above. Inject one failure per step the gate runs: a misformatted line, a Clippy warning, and a failing `#[test]` in any
-package.
+above. For the combined slice run, inject all three faults together: a misformatted line, a Clippy warning, and a
+failing `#[test]` in any package. Leave the scenarios and checker intact.
 
 **Success.** `cargo dev gate slice` in the copy runs every step, prints `gate slice: failed: fmt, clippy, test` last on
 stderr and exits 1, and no output names `cargo-about` or `.tools`. With the injected failures removed it prints `gate
@@ -336,13 +336,21 @@ the injected edits.
 
 Also exercise each fault separately in the scratch copy. Restore the source between cases. A mis-indented line, an
 unused binding, `let _x = 1u8.clone();` and a unit test with `assert_eq!(std::process::id(), 0);` each yield exit 1 from
-`cargo dev gate slice`, naming only `fmt`, `clippy`, `clippy` and `test` respectively. An empty `scenarios/x-y/z/` makes
-`cargo scenarios` exit 1 naming the directory and `cargo dev gate full` exit 1 naming `scenarios`; the slice gate still
-passes. Later steps run after failures. Git status shows only the injected edit (nothing for the empty directory).
-Remove the empty scenario directory. Append a comment to `.tools/cli-conformance.py` in the copy. `cargo dev gate full`
-exits 1 with a checksum mismatch and names only `cli-conformance`. Remove the checker and repeat: the same step fails
-and points to the fetch command. Repeat the [checker bootstrap](../tooling/development.md#bootstrap); the full gate
-passes again. Remove the copy when done.
+`cargo dev gate slice`, naming only `fmt`, `clippy`, `clippy` and `test` respectively.
+
+Restore all slice edits before testing the full gate's extra steps. An empty `scenarios/x-y/z/` makes `cargo scenarios`
+exit 1 naming the directory and `cargo dev gate full` exit 1 naming `scenarios`; the slice gate still passes. Later
+steps run after failures. Git status shows only the injected edit (nothing for the empty directory). Remove the empty
+scenario directory. Append a comment to `.tools/cli-conformance.py` in the copy. `cargo dev gate full` exits 1 with a
+checksum mismatch and names only `cli-conformance`. Remove the checker and repeat: the same step fails and points to the
+fetch command. Repeat the [checker bootstrap](../tooling/development.md#bootstrap); the full gate passes again. Remove
+the copy when done.
+
+In a scratch directory, create `.winter/config.toml` and set `TMPDIR` to the directory for a checker run with a stand-in
+executable that records its PID and waits. The checker exits 2 before the executable records anything. Repeat outside
+the workspace with a dedicated process-group leader launching the checker with `--gate-group`. The recorded PID belongs
+to the leader’s group. Kill the group with `SIGKILL` as the gate does on interruption; the probe must exit too. Repeat
+with `--timeout 1` instead of interrupting: no probe survives the timeout.
 
 ### `workspace:manual-release-preparation`
 

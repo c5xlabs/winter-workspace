@@ -306,6 +306,27 @@ pub struct Ended {
 /// The assertions more than one component test file makes on an ending. Each panics with what it found, at
 /// the line of the test that called it, and `subject` names the case in that message.
 impl Ended {
+    /// An explicit decline or a closed input before any answer, as supplied by the fixture.
+    #[track_caller]
+    pub fn assert_unconfirmed(&self, stdin: &str) {
+        assert_eq!(self.termination.exit_code(), 1, "{stdin:?}");
+        if stdin.is_empty() {
+            assert_eq!(
+                self.termination.diagnostic().as_deref(),
+                Some("error: stdin closed before confirmation; re-run with --yes to confirm")
+            );
+        } else {
+            assert!(
+                matches!(
+                    self.termination,
+                    Termination::Aborted { interrupted: false }
+                ),
+                "{stdin:?}: {:?}",
+                self.termination
+            );
+        }
+    }
+
     /// A success with nothing on stderr: asserts `Termination::Success` and an empty stderr, whatever stdout holds.
     #[track_caller]
     pub fn assert_success(&self, subject: &str) {

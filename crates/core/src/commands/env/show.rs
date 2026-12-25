@@ -13,6 +13,7 @@ use crate::scope_env::{Scope, WORKSPACE_SCOPE};
 use crate::termination::{Termination, repr};
 
 pub(crate) const REGISTRATION: Registration = Registration::Command {
+    validate: Some(|matches, _| params(matches).map(drop)),
     args,
     run,
     hidden: false,

@@ -18,9 +18,10 @@ skipped. An environment named literally that does not exist is refused with exit
 
 ## Confirmation and options
 
-Every worktree is listed before any is cleaned. When there is something to remove, the command prints every path of each
-worktree, says that this cannot be undone, and asks `Continue?`, also for one worktree, reading the answer from stdin, a
-pipe included. `n`, an empty line, or the end of input exits 1 with `aborted` and nothing removed.
+Every worktree is listed before any is cleaned. When there is something to remove, the command prints every path of
+each worktree, says that this cannot be undone, and asks `Continue?`, also for one worktree, reading the answer from
+stdin, a pipe included. `n`, `no` or an empty line exits 1 with `aborted`. If stdin closes before an answer, the
+command exits 1 and suggests `--yes`. A read error reports its cause and exits 1. In each case nothing is changed.
 
 What is removed is what is untracked at the removal, so a file created after the listing goes too. The report of the
 run, not the listing, says what was removed.
