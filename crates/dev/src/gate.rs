@@ -31,6 +31,7 @@ pub fn plan(gate: Gate, cargo: &Path, repository_root: &Path) -> Vec<Step> {
     let cargo_step = |name, args: &[&str]| Step {
         name,
         program: cargo.to_path_buf(),
+        owns_scratch: false,
         args: args.iter().map(OsString::from).collect(),
     };
 
@@ -70,6 +71,7 @@ pub fn plan(gate: Gate, cargo: &Path, repository_root: &Path) -> Vec<Step> {
         steps.push(Step {
             name: "cli-conformance",
             program: "python3".into(),
+            owns_scratch: true,
             args: vec![
                 repository_root
                     .join("scripts/check-cli.py")
@@ -92,6 +94,7 @@ mod tests {
         Step {
             name,
             program: CARGO.into(),
+            owns_scratch: false,
             args: args.iter().map(OsString::from).collect(),
         }
     }
@@ -156,6 +159,7 @@ mod tests {
         expected.push(Step {
             name: "cli-conformance",
             program: "python3".into(),
+            owns_scratch: true,
             args: vec!["/repository/scripts/check-cli.py".into(), CARGO.into()],
         });
         assert_eq!(
@@ -170,7 +174,7 @@ mod tests {
 
         for gate in [Gate::Slice, Gate::Full] {
             for step in plan(gate, cargo, Path::new(ROOT)) {
-                if step.name == "cli-conformance" {
+                if step.program == Path::new("python3") {
                     assert_eq!(step.args.last().unwrap(), cargo);
                 } else {
                     assert_eq!(step.program, cargo, "{}", step.name);

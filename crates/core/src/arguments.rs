@@ -34,6 +34,11 @@ pub(crate) fn validate_env(name: &str) -> Result<(), Termination> {
         .map_err(|error| Termination::Command(Box::new(CommandError::EnvName(error))))
 }
 
+pub(crate) fn validate_targets(patterns: &[crate::targets::Pattern]) -> Result<(), Termination> {
+    crate::targets::check_literals(patterns, &crate::env_name::Reserved::default())
+        .map_err(|error| Termination::Command(Box::new(CommandError::EnvName(error))))
+}
+
 /// Check all bare names before literal environment names, as in production selection.
 pub(crate) fn validate_env_patterns(patterns: &[String]) -> Result<(), Termination> {
     validate_selection(patterns)?;

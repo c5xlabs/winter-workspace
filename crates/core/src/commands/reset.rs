@@ -21,7 +21,11 @@ use crate::targets::{self, Pattern, Selected};
 use crate::termination::{CommandError, Termination};
 
 pub(crate) const REGISTRATION: Registration = Registration::Command {
-    validate: Some(|matches, _| arguments::validate_ref(&params(matches)?.r#ref)),
+    validate: Some(|matches, _| {
+        let params = params(matches)?;
+        arguments::validate_targets(&params.patterns)?;
+        arguments::validate_ref(&params.r#ref)
+    }),
     args,
     run,
     hidden: false,

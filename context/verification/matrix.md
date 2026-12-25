@@ -329,8 +329,9 @@ group. `active_dry_run_and_quoted_operand_select_the_clean_command` checks the p
 checker probes command, option and guide typos. The parser test `a_mistyped_choice_suggests_only_a_close_value` checks
 suggestions for mistyped option values.
 
-For confirmation compatibility, `--force` skips only the prompt in `env clean` and `prune`. In `provision clean`,
-`--yes` authorizes cleanup without an interactive prompt; the hidden `--confirm-clean` still works.
+For stream compatibility, `env destroy` and `reset` keep their released confirmation prompts on stdout. `--yes`
+suppresses the prompt. For confirmation compatibility, `--force` skips only the prompt in `env clean` and `prune`. In
+`provision clean`, `--yes` authorizes cleanup without an interactive prompt; the hidden `--confirm-clean` still works.
 
 **Setup.** A scratch copy of the checkout in a fresh directory under the system temporary directory, made with `git
 worktree add --detach` or a copy without `target/` and `.tools/`, so no `cargo-about` is present. Fetch the checker as
@@ -366,14 +367,15 @@ cargo test --locked --offline -p winter-workspace-dev probe_scratch_is_removed_e
 
 The first command exits 0. It checks silent exit 2 at the root and every pure group, an invalid branch on a second
 example line after a comment ending in a backslash, invalid path kinds, and a blank line versus an adjacent continuation
-before `--dry-run`, and an unquoted pipeline against a quoted literal. An active `"$PATTERNS"` fails, whereas a
-single-quoted or escaped dollar passes. Interactive history expansion in `"beta!z9a327"` fails, while the single-quoted
-literal passes. It checks the real parser and checker together: valid repository, dry-run and provisioning examples
-pass, while a malformed selector fails for both provisioning commands. A pinned standalone repository and missing
-examples for `prune` and `repo add` also fail. A temporary workspace ancestor stops the checker before any probe runs.
-Outside it, the blocking probe shares the dedicated group and exits on both group cancellation and checker timeout. This
-exercise owns its own temporary directory. The second command tests the gate driver separately: one passing test
-confirms it removes the entire probe directory after the checker group kills itself.
+before `--dry-run`, and an unquoted pipeline against a quoted literal. Quoted `beta|cat` passes, but `beta | cat` is
+rejected for spaces in a literal environment name. An active `"$PATTERNS"` fails, whereas a single-quoted or escaped
+dollar passes. Interactive history expansion in `"beta!z9a327"` fails, while the single-quoted literal passes. It checks
+the real parser and checker together: valid repository, dry-run and provisioning examples pass, while a malformed
+selector fails for both provisioning commands. A pinned standalone repository and missing examples for `prune` and `repo
+add` also fail. A temporary workspace ancestor stops the checker before any probe runs. Outside it, the blocking probe
+shares the dedicated group and exits on both group cancellation and checker timeout. This exercise owns its own
+temporary directory. The second command tests the gate driver separately: one passing test confirms it removes the
+entire probe directory after the checker group kills itself.
 
 ### `workspace:manual-release-preparation`
 

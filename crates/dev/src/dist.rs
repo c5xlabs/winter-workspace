@@ -352,6 +352,7 @@ fn shell(name: &'static str, script: &str, args: &[&Path]) -> Step {
     Step {
         name,
         program: "/bin/sh".into(),
+        owns_scratch: false,
         args: all,
     }
 }

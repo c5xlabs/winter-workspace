@@ -55,6 +55,7 @@ pub(crate) fn step(cargo: &Path, repository_root: &Path, check: bool) -> Step {
     Step {
         name: "fmt",
         program: cargo.to_path_buf(),
+        owns_scratch: false,
         args,
     }
 }

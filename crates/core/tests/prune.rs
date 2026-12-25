@@ -827,6 +827,17 @@ fn removing_a_project_clone_alone_from_a_git_root_reports_the_excludes_updated()
 }
 
 #[test]
+fn yes_authorizes_json_prune_with_closed_stdin() {
+    let tree = fixture(&["old"], false);
+    let path = root(&tree).join("projects/old");
+    let document = prune(&tree, &["--json", "--yes"], "").document("explicit authorization");
+
+    assert_eq!(document["orphans"][0]["path"], json!(path));
+    assert_eq!(document["orphans"][0]["action"], "removed");
+    assert!(!path.exists());
+}
+
+#[test]
 fn json_alone_is_refused_and_removes_nothing() {
     let tree = fixture(&["old"], true);
     let before = snapshot(&root(&tree));

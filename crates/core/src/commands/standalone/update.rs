@@ -9,7 +9,10 @@ use crate::standalone_command::{self, Action};
 use crate::termination::Termination;
 
 pub(crate) const REGISTRATION: Registration = Registration::Command {
-    validate: Some(|matches, _| standalone_command::validate(matches)),
+    validate: Some(|matches, _| {
+        standalone_command::repositories(&arguments::repeated::<String>(matches, "repos")?)
+            .map(drop)
+    }),
     args,
     run,
     hidden: false,

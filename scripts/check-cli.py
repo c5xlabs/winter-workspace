@@ -11,8 +11,8 @@ import tempfile
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
-COMMIT = "b4b6c528e616bf065b8ba23439ca178122c32122"
-SHA256 = "a46b3847d76f2f363cf8b9f71b18970fcbf802408b0aa5814690e06f4f9449a6"
+COMMIT = "448ebb69d53945741638b238a87428bb9d93cba6"
+SHA256 = "34a13d4ec80e029cb24b1a24f186d9ab8e0e33158de73d8dfd523de4ca77a5aa"
 CHECK = ROOT / '.tools' / 'cli-conformance.py'
 
 
@@ -56,14 +56,18 @@ def build_cli(cargo):
     return binaries
 
 
+def invocation(parser, command):
+    # The gate owns this step's process group. Keep every probe inside it for cancellation.
+    group = ['--gate-group'] if os.getpgrp() == os.getpid() else []
+    return [sys.executable, '-', *group, '--skip', 'bare-help', '--skip', 'topic-exit',
+            '--example-parser', parser, '--', *command]
+
+
 def check(cargo):
     data = checker()
     binaries = build_cli(cargo)
-    # The gate owns this step's process group. Keep every probe inside it for cancellation.
-    group = ['--gate-group'] if os.getpgrp() == os.getpid() else []
-    return subprocess.run([sys.executable, '-', *group, '--skip', 'bare-help', '--skip', 'topic-exit',
-                           '--example-parser', binaries['validate-example'], '--', binaries['winter-workspace']],
-                          input=data).returncode
+    args = invocation(binaries['validate-example'], [binaries['winter-workspace']])
+    return subprocess.run(args, input=data).returncode
 
 
 if __name__ == '__main__':

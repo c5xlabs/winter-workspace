@@ -42,7 +42,13 @@ fn args(command: clap::Command) -> clap::Command {
     command
         .after_help(format!("Examples:\n  {path} beta --dry-run"))
         .about("Tear down each feature environment the patterns select")
-        .before_help("One literal environment name never prompts for confirmation.")
+        .before_help(
+            "Teardown is irreversible. It destroys provisioned data and resources, stops services,\n\
+             and removes worktrees. Without --force, uncommitted work or unpushed nested work blocks removal.\n\
+             --force can discard uncommitted work, including in nested workspaces.\n\
+             An unreadable nested workspace blocks removal even with --force.\n\
+             One literal environment name never prompts for confirmation.",
+        )
         .arg(
             Arg::new("patterns")
                 .value_name(PATTERNS)
