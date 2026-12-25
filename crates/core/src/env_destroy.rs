@@ -37,7 +37,7 @@ use crate::git::{self, GitFailure};
 use crate::hooks::{self, Phase, Scope};
 use crate::nested::Nesting;
 use crate::nested::teardown::{self, Audit, Child, Forwarded};
-use crate::pattern_match::{bare_names, is_glob};
+use crate::pattern_match::is_glob;
 use crate::pins::repin::RunEnd;
 use crate::ports::Ports;
 use crate::process::{Interrupts, ProcessEnv};
@@ -223,12 +223,12 @@ pub(crate) fn select(
 /// Refuses the first pattern that is no bare name, and then the first literal name that can address no
 /// environment.
 fn check_patterns(workspace: &Workspace, patterns: &[String]) -> Result<(), DestroyError> {
-    bare_names(patterns).map_err(DestroyError::Selection)?;
-    let reserved = Reserved::of(&workspace.config);
-    for literal in patterns.iter().filter(|pattern| !is_glob(pattern)) {
-        env_name::check(literal, &reserved).map_err(DestroyError::EnvName)?;
-    }
-    Ok(())
+    env_name::check_patterns(patterns, &Reserved::of(&workspace.config)).map_err(
+        |error| match error {
+            env_name::PatternError::Selection(error) => DestroyError::Selection(error),
+            env_name::PatternError::EnvName(error) => DestroyError::EnvName(error),
+        },
+    )
 }
 
 /// Tears down the environment `name` of `workspace`, or under [`Options::dry_run`] only reports what that would

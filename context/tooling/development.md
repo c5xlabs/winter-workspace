@@ -56,11 +56,14 @@ steps in order:
 | `cli-conformance` | full        | Verify the pinned checker, build the binary with Cargo and check its CLI       |
 
 Every step runs even when an earlier one failed, so one run reports everything that is wrong. A step that runs past 15
-minutes has its process group killed and fails. A gate changes no tracked file and uses no network. CI,
-`.github/workflows/check.yml`, runs the bootstrap, full gate and read-only [change note check](../../changes/README.md)
-on pushes and pull requests. A separate job runs the [notices check](#third-party-notices), and another the
-[release assets](#release-assets). A pull-request-only job runs `cargo dev notes owed "$BASE" "$HEAD"` over the full
-history; a push has no range, so it validates the tree alone. To check notes locally:
+minutes has its process group killed and fails. A gate changes no tracked file and is designed to run offline. The CLI
+checker inherits only `PATH` for probes and uses an isolated home and a bound, non-listening loopback endpoint for
+proxies and service addresses. Set `TMPDIR` outside trees containing `.winterrc` or `.winter/config.toml`. This is not a
+network sandbox: a program can ignore those settings. CI, `.github/workflows/check.yml`, runs the bootstrap, full gate
+and read-only [change note check](../../changes/README.md) on pushes and pull requests. A separate job runs the
+[notices check](#third-party-notices), and another the [release assets](#release-assets). A pull-request-only job runs
+`cargo dev notes owed "$BASE" "$HEAD"` over the full history; a push has no range, so it validates the tree alone. To
+check notes locally:
 
 ```bash
 cargo dev notes check

@@ -352,6 +352,34 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "started in isolation by scripts/exercise-cli.py with the pinned checker"]
+    fn cli_cancellation_driver() {
+        let pipe = std::env::var_os("CLI_CONTROL_PIPE").unwrap();
+        let mode = std::env::var_os("CLI_CONTROL_MODE").unwrap();
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut step = crate::plan(crate::Gate::Full, Path::new("cargo"), &root)
+            .pop()
+            .unwrap();
+        assert_eq!(step.name, "cli-conformance");
+        step.args = vec![
+            root.join("scripts/exercise-cli.py").into_os_string(),
+            "control".into(),
+            step.args[0].clone(),
+            pipe,
+            mode.clone(),
+        ];
+        watch_interrupts();
+        let expected = if mode == "interrupt" {
+            Outcome::Interrupted
+        } else {
+            Outcome::Failed
+        };
+        let mut err = Vec::new();
+        assert_eq!(run_step(&step, Duration::from_secs(8), &mut err), expected);
+        assert!(err.is_empty(), "{}", String::from_utf8_lossy(&err));
+    }
+
+    #[test]
     fn probe_scratch_is_removed_even_when_the_checker_kills_its_group() {
         let scratch = Scratch::new("probe-timeout");
         let recorded = scratch.path().join("path");

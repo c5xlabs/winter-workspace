@@ -11,6 +11,7 @@ title: Environment variables and their defaults
 - `WINTER_GIT_TIMEOUT_S` limits each fetch or push attempt to 40 seconds by default. Workspace sets no time limit
   on clone.
 - Workspace sets `LANGUAGE` and `LC_ALL` to `C` for Git, overriding both caller settings.
+  `env clean` also sets `LC_MESSAGES` to `C` for `git clean`.
 - `GIT_SSH_COMMAND` selects the SSH command for Git. If unset, children get
   `ssh -o ConnectTimeout=10 -o ServerAliveInterval=30 -o ServerAliveCountMax=3`.
 - `PATH` lists directories to search for programs. If unset, the search uses `/bin:/usr/bin`.
@@ -52,8 +53,9 @@ directory and uses its normal configuration, index, refs and object storage.
 
 ## Services
 
-Docker `status` reads `WINTER_PORT_BASE` for feature ports and `WINTER_WORKSPACE_PORT_BASE` for workspace ports
-from the scope's generated environment. The caller's shell cannot override either port base.
+Docker, tmux and process-compose resolve status ports from the scope's generated environment. They use
+`WINTER_PORT_BASE` for feature ports and `WINTER_WORKSPACE_PORT_BASE` for workspace ports. For tmux and
+process-compose, declared port expressions add their offset to that base. The caller's shell cannot override either port base.
 By default, `WINTER_WORKSPACE_PORT_BASE` is `base_port` (default 4000). A feature's `WINTER_PORT_BASE` is
 `base_port + index * ports_per_env`, with a default stride of 20 ports per environment. The workspace scope omits
 `WINTER_PORT_BASE` by default. Configured environment bands can override either value or supply the omitted

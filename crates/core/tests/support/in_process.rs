@@ -313,7 +313,7 @@ impl Ended {
         if stdin.is_empty() {
             assert_eq!(
                 self.termination.diagnostic().as_deref(),
-                Some("error: stdin closed before confirmation; re-run with --yes to confirm")
+                Some("error: stdin closed before confirmation\ntip: re-run with --yes to confirm")
             );
         } else {
             assert!(

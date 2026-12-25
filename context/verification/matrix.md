@@ -365,17 +365,19 @@ python3 scripts/exercise-cli.py
 cargo test --locked --offline -p winter-workspace-dev probe_scratch_is_removed_even_when_the_checker_kills_its_group
 ```
 
-The first command exits 0. It checks silent exit 2 at the root and every pure group, an invalid branch on a second
-example line after a comment ending in a backslash, invalid path kinds, and a blank line versus an adjacent continuation
-before `--dry-run`, and an unquoted pipeline against a quoted literal. Quoted `beta|cat` passes, but `beta | cat` is
-rejected for spaces in a literal environment name. An active `"$PATTERNS"` fails, whereas a single-quoted or escaped
-dollar passes. Interactive history expansion in `"beta!z9a327"` fails, while the single-quoted literal passes. It checks
-the real parser and checker together: valid repository, dry-run and provisioning examples pass, while a malformed
-selector fails for both provisioning commands. A pinned standalone repository and missing examples for `prune` and `repo
-add` also fail. A temporary workspace ancestor stops the checker before any probe runs. Outside it, the blocking probe
-shares the dedicated group and exits on both group cancellation and checker timeout. This exercise owns its own
-temporary directory. The second command tests the gate driver separately: one passing test confirms it removes the
-entire probe directory after the checker group kills itself.
+The first command exits 0. Bare root and pure groups must print help on stderr, leave stdout empty and exit 2; the
+silent exit-2 mutation must fail. The checker rejects duplicate restack links or a cut that repeats a link, an invalid
+branch after a comment ending in a backslash, an invalid path kind and a blank line separating a continuation from
+`--dry-run`. Adjacent continuation lines pass. Unquoted `beta | cat` fails the single-invocation rule. Quoted `'beta |
+cat'` fails literal environment validation; quoted `'beta|cat'` passes. An active `"$PATTERNS"` fails, whereas a
+single-quoted or escaped dollar passes. Interactive history expansion in `"beta!z9a327"` fails, while the single-quoted
+literal passes. It checks the real parser and checker together: valid repository, dry-run and provisioning examples
+pass, while a malformed selector fails for both provisioning commands. A pinned standalone repository and missing
+examples for `prune` and `repo add` also fail. Either ancestor marker (`.winter/config.toml` or `.winterrc`) stops the
+checker before any probe runs. Outside it, a bounded blocking probe through the production step and wrapper shares the
+dedicated group and exits on both group cancellation and checker timeout. This exercise owns its own temporary
+directory. The second command tests the gate driver separately: one passing test confirms it removes the entire probe
+directory after the checker group kills itself.
 
 ### `workspace:manual-release-preparation`
 
