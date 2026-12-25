@@ -410,6 +410,14 @@ pub(crate) fn component_suggestion<'a>(
     prefix: &str,
     suffix: &str,
 ) -> String {
+    suggestion_tip(&close_names(input, names), prefix, suffix)
+}
+
+/// Keep only the closest distinct spellings when the lookup data outlives its borrow.
+pub(crate) fn close_names<'a>(
+    input: &str,
+    names: impl IntoIterator<Item = &'a str>,
+) -> Vec<String> {
     let mut close = Vec::new();
     for name in names {
         let limit = if name.trim_start_matches('-').len() >= 6 {
@@ -427,10 +435,17 @@ pub(crate) fn component_suggestion<'a>(
     }
     close.sort_unstable();
     close.dedup();
-    let names = close
-        .iter()
+    close
+        .into_iter()
         .take(3)
-        .map(|(_, name)| repr(&format!("{prefix}{name}{suffix}")))
+        .map(|(_, name)| name.to_owned())
+        .collect()
+}
+
+pub(crate) fn suggestion_tip(candidates: &[String], prefix: &str, suffix: &str) -> String {
+    let names = candidates
+        .iter()
+        .map(|name| repr(&format!("{prefix}{name}{suffix}")))
         .collect::<Vec<_>>();
     if names.is_empty() {
         String::new()
@@ -1361,8 +1376,11 @@ pub(crate) fn call_details(
 /// command.
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum EnvError {
-    #[error("unknown scope {}: no env by that name is registered", repr(.scope))]
-    UnknownScope { scope: String },
+    #[error("unknown scope {}: no env by that name is registered{}", repr(.scope), suggestion_tip(.candidates, "", ""))]
+    UnknownScope {
+        scope: String,
+        candidates: Vec<String>,
+    },
     #[error("scope {} has the recorded index {index}: {fault}", repr(.scope))]
     RecordedIndex {
         scope: String,
@@ -2074,6 +2092,7 @@ mod tests {
     fn unknown_scope() -> EnvError {
         EnvError::UnknownScope {
             scope: "alpha".to_owned(),
+            candidates: Vec::new(),
         }
     }
 
@@ -2138,6 +2157,7 @@ mod tests {
                 help: "help".to_owned(),
             },
             Termination::Command(Box::new(CommandError::Catalog(CatalogError::NotFound {
+                candidates: Vec::new(),
                 kind: crate::RepositoryKind::Project,
                 name: "docs".to_owned(),
             }))),
@@ -2395,6 +2415,7 @@ mod tests {
     fn every_other_error_ending_starts_with_the_error_marker() {
         let command =
             Termination::Command(Box::new(CommandError::Catalog(CatalogError::NotFound {
+                candidates: Vec::new(),
                 kind: crate::RepositoryKind::Project,
                 name: "docs".to_owned(),
             })));

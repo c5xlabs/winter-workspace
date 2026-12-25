@@ -831,13 +831,15 @@ mod tests {
                     scope: "alpha".to_owned(),
                     error: Box::new(EnvError::UnknownScope {
                         scope: "alpha".to_owned(),
+                        candidates: Vec::new(),
                     }),
                 },
                 "scope",
                 format!(
                     "scope alpha: {}",
                     EnvError::UnknownScope {
-                        scope: "alpha".to_owned()
+                        scope: "alpha".to_owned(),
+                        candidates: Vec::new(),
                     }
                 ),
                 &["alpha/db", "alpha/web"],
@@ -1131,6 +1133,7 @@ mod tests {
             scope: "alpha".to_owned(),
             error: Box::new(EnvError::UnknownScope {
                 scope: "alpha".to_owned(),
+                candidates: Vec::new(),
             }),
         };
         let earlier = NotAttempted::EarlierPrecondition {

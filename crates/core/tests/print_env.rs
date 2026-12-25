@@ -141,7 +141,7 @@ fn missing_registry_allows_workspace_but_never_allocates_an_alias() {
     run(&tree, "workspace", false).expect("workspace");
     let error = run(&tree, "alpha", false).expect_err("unrecorded alias");
     assert!(matches!(error, EnvCommandError::Env(error) if matches!(
-        &*error, EnvError::UnknownScope { scope } if scope == "alpha"
+        &*error, EnvError::UnknownScope { scope, .. } if scope == "alpha"
     )));
 }
 

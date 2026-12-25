@@ -1248,7 +1248,7 @@ mod tests {
         assert!(
             matches!(
                 &cells[..],
-                [CellOutcome { result: CellResult::Scope(EnvError::UnknownScope { scope }), .. }]
+                [CellOutcome { result: CellResult::Scope(EnvError::UnknownScope { scope, .. }), .. }]
                     if scope == "gamma"
             ),
             "{cells:?}"

@@ -193,7 +193,8 @@ pub(crate) fn remove(
             kind,
             name: name.to_owned(),
         }),
-        Ok(Removal::NotFound) => Err(CatalogError::NotFound {
+        Ok(Removal::NotFound(candidates)) => Err(CatalogError::NotFound {
+            candidates,
             kind,
             name: name.to_owned(),
         }
@@ -545,7 +546,7 @@ enum Removal {
     /// The file was replaced.
     Done,
     /// The file does not exist or holds no such block.
-    NotFound,
+    NotFound(Vec<String>),
     /// The key exists, but its value is not written as repository blocks.
     NotArrayOfTables,
     /// The text without the block is not the document less the block that was matched.
@@ -594,6 +595,7 @@ fn remove_block_with(
 ) -> Result<Removal, Unedited> {
     let mut invalid = None;
     let mut entangled = false;
+    let mut candidates = Vec::new();
     let mut not_array_of_tables = false;
     let updated = writer.update(file, &mut |current| {
         let bytes = current?;
@@ -608,7 +610,16 @@ fn remove_block_with(
             not_array_of_tables = true;
             return None;
         }
-        let edited = edit(text, kind, name)?;
+        let Some(edited) = edit(text, kind, name) else {
+            // The locked file, not the merged configuration, determines what can be removed.
+            let names = repositories
+                .as_array_of_tables()?
+                .iter()
+                .filter_map(config_edit::effective_name)
+                .collect::<Vec<_>>();
+            candidates = crate::termination::close_names(name, names.iter().map(String::as_str));
+            return None;
+        };
         if !config_edit::lacks_one_block(text, &edited.text, kind, edited.index) {
             entangled = true;
             return None;
@@ -621,7 +632,7 @@ fn remove_block_with(
         None if not_array_of_tables => Ok(Removal::NotArrayOfTables),
         None if entangled => Ok(Removal::Entangled),
         None if replaced => Ok(Removal::Done),
-        None => Ok(Removal::NotFound),
+        None => Ok(Removal::NotFound(candidates)),
     }
 }
 
@@ -1093,7 +1104,7 @@ name = \"web\"
                 &ended,
                 Err(RemoveError::Catalog(CatalogError::NotFound {
                     kind: RepositoryKind::Project,
-                    name
+                    name, ..
                 })) if name == "docs"
             ),
             "{ended:?}"

@@ -131,7 +131,7 @@ name = "web"
     let unknown = show(&tree, &root, "beta", true).wrote_nothing(1, "unallocated alias");
     assert!(matches!(
         unknown,
-        Termination::Env(error) if matches!(&*error, EnvError::UnknownScope { scope } if scope == "beta")
+        Termination::Env(error) if matches!(&*error, EnvError::UnknownScope { scope, .. } if scope == "beta")
     ));
     assert_eq!(snapshot(&root), before);
     assert!(!calls.exists());

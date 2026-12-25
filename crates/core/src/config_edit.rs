@@ -66,8 +66,12 @@ pub enum CatalogError {
         crate::termination::repr(&format!("{}/{}", .kind, .name)),
         crate::termination::component_suggestion(.kind, crate::repository_catalog::KINDS.map(|(word, _)| word), "", &format!("/{}", .name)))]
     UnknownKind { kind: String, name: String },
-    #[error("no {kind} repository named {name}")]
-    NotFound { kind: RepositoryKind, name: String },
+    #[error("no repository matching {}{}", crate::termination::repr(&format!("{}/{}", .kind, .name)), crate::termination::suggestion_tip(.candidates, &format!("{}/", .kind), ""))]
+    NotFound {
+        kind: RepositoryKind,
+        name: String,
+        candidates: Vec<String>,
+    },
     #[error("the {kind} repositories of {} are not written as blocks", .path.display())]
     NotArrayOfTables { kind: RepositoryKind, path: PathBuf },
     #[error("the {kind} repository {name} cannot be removed without changing other entries")]
@@ -652,7 +656,7 @@ fn same_value(left: &toml::Value, right: &toml::Value) -> bool {
 /// A `name` key decides alone: a string is the name as it is, an integer is its decimal digits, and a value
 /// of any other type gives the block no name. Without a `name` key, a `url` that is a string and not empty
 /// gives the name derived from it.
-fn effective_name(block: &Table) -> Option<String> {
+pub(crate) fn effective_name(block: &Table) -> Option<String> {
     match block.get("name") {
         Some(Item::Value(Value::String(name))) => Some(name.value().clone()),
         Some(Item::Value(Value::Integer(name))) => Some(name.value().to_string()),
@@ -894,6 +898,7 @@ url = \"https://fixture.invalid/docs.git\"
             name: "api".to_owned(),
         };
         let not_found = CatalogError::NotFound {
+            candidates: Vec::new(),
             kind: RepositoryKind::Standalone,
             name: "tools".to_owned(),
         };

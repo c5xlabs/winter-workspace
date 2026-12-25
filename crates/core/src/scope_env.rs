@@ -77,6 +77,10 @@ pub fn identity(
         let Some(&index) = registry.get(scope) else {
             return Err(EnvError::UnknownScope {
                 scope: scope.to_owned(),
+                candidates: crate::termination::close_names(
+                    scope,
+                    std::iter::once(WORKSPACE_SCOPE).chain(registry.keys().map(String::as_str)),
+                ),
             });
         };
         let port_base = ports.port_base(index);
@@ -484,7 +488,7 @@ mod tests {
             let error = identity(&workspace, &registry, name).expect_err("a refusal");
 
             assert!(
-                matches!(&error, EnvError::UnknownScope { scope } if scope == name),
+                matches!(&error, EnvError::UnknownScope { scope, .. } if scope == name),
                 "{error:?}"
             );
         }
@@ -708,7 +712,7 @@ mod tests {
             );
 
             assert!(
-                matches!(&answer, Err(EnvError::UnknownScope { scope }) if scope == "feature-x"),
+                matches!(&answer, Err(EnvError::UnknownScope { scope, .. }) if scope == "feature-x"),
                 "{answer:?}"
             );
             assert_eq!(programs.started(), Vec::<String>::new());
