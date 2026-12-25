@@ -403,15 +403,25 @@ pub(crate) fn run(
 ) -> Result<Report, Termination> {
     let workspace = config_load::load(ports.files, start)
         .map_err(|error| Termination::Config(Box::new(error)))?;
-    env_name::check(env, &Reserved::of(&workspace.config))
+    let reserved = Reserved::of(&workspace.config);
+    env_name::check(env, &reserved)
         .map_err(|error| Termination::Command(Box::new(CommandError::EnvName(error))))?;
 
     let root = ports.files.resolve(&workspace.root);
     let directory = root.join(env);
-    if !ports.files.is_dir(&directory) || !matches!(ports.files.read_link(&directory), Ok(None)) {
+    let usable =
+        |path: &Path| ports.files.is_dir(path) && matches!(ports.files.read_link(path), Ok(None));
+    if !usable(&directory) {
+        // Registry state is optional evidence for a hint, never authority to reset.
+        let registry =
+            crate::state_registry::read(ports.files, &workspace.root).unwrap_or_default();
+        let eligible = registry
+            .keys()
+            .map(String::as_str)
+            .filter(|name| env_name::check(name, &reserved).is_ok() && usable(&root.join(name)));
         return Err(Termination::Command(Box::new(CommandError::Selection(
             SelectionError::UnknownEnv {
-                candidates: Vec::new(),
+                candidates: crate::termination::close_names(env, eligible),
                 env: env.to_owned(),
                 path: directory,
             },

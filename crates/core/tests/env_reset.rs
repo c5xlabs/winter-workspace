@@ -122,6 +122,33 @@ impl Fixture {
     }
 }
 
+#[test]
+fn reset_suggests_only_usable_registered_directories_without_dispatching() {
+    let fixture = Fixture::new();
+    fixture.write(
+        ".winter/state.toml",
+        b"[env_index]\nalpha = 1\naplha1 = 2\naplha2 = 3\n'aplha*' = 4\n",
+    );
+    std::os::unix::fs::symlink("alpha", fixture.root.join("aplha2")).expect("linked env");
+    fs::create_dir(fixture.root.join("aplha*")).expect("invalid name");
+    let refused = |name: &str| {
+        let ended = InProcess::in_tree(&fixture.tree, &["env", "reset", name, "--dry-run"]).run();
+        let message = ended
+            .wrote_nothing(1, name)
+            .diagnostic()
+            .expect("reset error");
+        assert!(message.contains(name), "{message}");
+        message
+    };
+    let typo = refused("aplha");
+    assert!(typo.contains("tip: did you mean 'alpha'?"), "{typo}");
+    assert!(!refused("unrelated").contains("did you mean"));
+    fixture.write(".winter/state.toml", b"[");
+    assert!(!refused("aplha").contains("did you mean"));
+    let preview = fixture.reset(&["--dry-run"]).document("corrected preview");
+    assert_eq!(preview["dry_run"], true);
+}
+
 fn spec(files: &[&str]) -> CommitSpec {
     CommitSpec {
         message: "fixture change".to_owned(),
