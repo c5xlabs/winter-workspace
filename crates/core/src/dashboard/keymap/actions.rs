@@ -9,6 +9,7 @@ pub(crate) struct Action {
     pub also: &'static [ScreenKind],
     /// Empty for actions available only through an explicit user binding.
     pub default: &'static str,
+    /// The label in the row of keys, for the few actions a screen is mostly used for. The list of keys has them all.
     pub footer: Option<&'static str>,
     /// Whether the binding gives way where another claims its keys: any plugin action's, and at its default keys
     /// also one the configuration sets.
@@ -68,18 +69,13 @@ const fn jump(id: &'static str, default: &'static str) -> Action {
 
 use ScreenKind::{Agents, History, Services, Standalone, Workspace, Worktree};
 pub(crate) const ACTIONS: &[Action] = &[
-    action("workspace.refresh", Workspace, "r", Some("Refresh")),
+    action("workspace.refresh", Workspace, "r", None),
     action("workspace.fetch_all", Workspace, "F", Some("Fetch all")),
-    action("workspace.setup_all", Workspace, "I", Some("Setup all")),
+    action("workspace.setup_all", Workspace, "I", None),
     action("workspace.pull_all", Workspace, "P", Some("Pull all")),
-    action("workspace.merge_all", Workspace, "M", Some("Merge {main}")),
+    action("workspace.merge_all", Workspace, "M", None),
     action("workspace.open_log", Workspace, "", None),
-    action(
-        "workspace.cycle_layout",
-        Workspace,
-        "t",
-        Some("Cycle layout"),
-    ),
+    action("workspace.cycle_layout", Workspace, "t", None),
     action("workspace.open_agent_matrix", Workspace, "", None),
     action("app.quit", Workspace, "q", Some("Quit")),
     action("worktree.open_detail", Workspace, "<enter>", None),
@@ -118,6 +114,10 @@ pub(crate) const ACTIONS: &[Action] = &[
     shared("services.stop_all", &[Services], "X"),
     shared("jump.top", EVERYWHERE, "gg"),
     shared("jump.bottom", EVERYWHERE, "G"),
+    Action {
+        footer: Some("Keys"),
+        ..shared("app.help", EVERYWHERE, "?")
+    },
 ];
 
 /// Every screen but Winter, which shows no notices.
@@ -137,18 +137,13 @@ mod tests {
     #[test]
     fn registry_has_the_ordered_actions_and_parseable_defaults() {
         let expected = [
-            ("workspace.refresh", Workspace, "r", Some("Refresh")),
+            ("workspace.refresh", Workspace, "r", None),
             ("workspace.fetch_all", Workspace, "F", Some("Fetch all")),
-            ("workspace.setup_all", Workspace, "I", Some("Setup all")),
+            ("workspace.setup_all", Workspace, "I", None),
             ("workspace.pull_all", Workspace, "P", Some("Pull all")),
-            ("workspace.merge_all", Workspace, "M", Some("Merge {main}")),
+            ("workspace.merge_all", Workspace, "M", None),
             ("workspace.open_log", Workspace, "", None),
-            (
-                "workspace.cycle_layout",
-                Workspace,
-                "t",
-                Some("Cycle layout"),
-            ),
+            ("workspace.cycle_layout", Workspace, "t", None),
             ("workspace.open_agent_matrix", Workspace, "", None),
             ("app.quit", Workspace, "q", Some("Quit")),
             ("worktree.open_detail", Workspace, "<enter>", None),
@@ -183,6 +178,7 @@ mod tests {
             ("services.stop_all", Services, "X", None),
             ("jump.top", Workspace, "gg", None),
             ("jump.bottom", Workspace, "G", None),
+            ("app.help", Workspace, "?", Some("Keys")),
         ];
         let actual: Vec<_> = ACTIONS
             .iter()

@@ -133,13 +133,17 @@ pub(crate) trait KeyDispatch {
     fn focus(&mut self, _focus: &Focus) {}
     /// Drops a held key sequence, as when the terminal was away and the keys typed since mean nothing to it.
     fn clear_held(&mut self);
-    /// The plugin bindings the footer shows for `screen`: while a sequence is held, the plugin continuations of it;
-    /// otherwise every plugin binding of the focused area. Each with its key text, in registry order.
-    fn plugin_footer(&self, _screen: ScreenKind) -> Vec<(String, PluginHandle)> {
+    /// Every plugin binding of the focused area of `screen`, each with its key text, in registry order.
+    fn plugin_bindings(&self, _screen: ScreenKind) -> Vec<(String, PluginHandle)> {
         Vec::new()
     }
     /// The footer's natives of `screen`, in footer order.
     fn natives(&self, screen: ScreenKind) -> Vec<Native>;
+    /// Every binding in force on `screen` and its focused area, in registry order: its keys, its action, and whether
+    /// it is native, so that a screen's own key wins over it.
+    fn bindings(&self, _screen: ScreenKind) -> Vec<(Vec<Key>, ActionId, bool)> {
+        Vec::new()
+    }
     /// The action natively bound to `key` on `screen`, read without feeding.
     fn native(&self, screen: ScreenKind, key: Key) -> Option<ActionId>;
 }
@@ -274,20 +278,18 @@ mod tests {
         assert_eq!(
             shown(ScreenKind::Workspace),
             pairs(&[
-                ("r", "Refresh"),
                 ("F", "Fetch all"),
-                ("I", "Setup all"),
                 ("P", "Pull all"),
-                ("M", "Merge {main}"),
-                ("t", "Cycle layout"),
-                ("q", "Quit")
+                ("q", "Quit"),
+                ("?", "Keys")
             ])
         );
         assert_eq!(
             shown(ScreenKind::Agents),
-            pairs(&[("r", "Refresh"), ("I", "setup")])
+            pairs(&[("r", "Refresh"), ("I", "setup"), ("?", "Keys")])
         );
-        assert!(shown(ScreenKind::History).is_empty());
+        assert_eq!(shown(ScreenKind::History), pairs(&[("?", "Keys")]));
+        assert!(shown(ScreenKind::Winter).is_empty());
     }
 
     #[test]

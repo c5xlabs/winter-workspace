@@ -10,14 +10,18 @@ terminal` and exit 1. Quit ends with exit 0, and an interrupt with exit 130.
 ## Screens and keys
 
 Use `1` for Repositories, `2` for Services, `3` for Agent Matrix, `4` for Diagnostics, and `5` for Winter.
-Ctrl+1 through Ctrl+5 also switch tabs on terminals that report those chords. The footer shows the current screen's
-main keys. Ctrl+C and Ctrl+Q quit from every screen.
+Ctrl+1 through Ctrl+5 also switch tabs on terminals that report those chords. The bottom row names
+a few main keys of the current screen. Pressing the first key of a longer binding does not change it. Ctrl+C and Ctrl+Q
+quit from every screen.
 The action keys below are defaults; `[keybindings]` can change those actions. On each screen, a single-key action
 binding is native only when its key occurs nowhere in the multi-key bindings configured for that screen. Screen navigation
 takes precedence over a conflicting native binding when the screen uses that key. If the key occurs anywhere in a
 multi-key binding, including a non-prefix position, the single-key action is instead dispatched before screen navigation.
 Sequence prefixes are also matched before screen keys and can intercept a navigation key.
 A numeric tab shortcut runs only if the current screen and keymap leave the key unhandled.
+
+`?` lists every key that works where the cursor is, those of plugins included; `?` or Esc closes the list, and the
+movement keys scroll it.
 
 The keys of this table are the defaults that go from place to place. Each stops at the last one, and a notice says when
 there is nowhere to go.
@@ -405,17 +409,18 @@ workspace overview and in environment detail; repository detail shows none yet.
 ## Keybindings
 
 `[keybindings]` rebinds the actions below. A binding applies on each screen named.
-The footer shows a label when the screen exposes that action as a native binding.
+The bottom row shows those with a label under Footer, while the action is bound to a single key, and a few keys the
+screens take themselves.
 
 | Action | Screen | Default | Footer |
 | ------ | ------ | ------- | ------ |
-| `workspace.refresh` | Workspace | `r` | Refresh |
+| `workspace.refresh` | Workspace | `r` | none |
 | `workspace.fetch_all` | Workspace | `F` | Fetch all |
-| `workspace.setup_all` | Workspace | `I` | Setup all |
+| `workspace.setup_all` | Workspace | `I` | none |
 | `workspace.pull_all` | Workspace | `P` | Pull all |
-| `workspace.merge_all` | Workspace | `M` | Merge {main} |
+| `workspace.merge_all` | Workspace | `M` | none |
 | `workspace.open_log` | Workspace | `` | none |
-| `workspace.cycle_layout` | Workspace | `t` | Cycle layout |
+| `workspace.cycle_layout` | Workspace | `t` | none |
 | `workspace.open_agent_matrix` | Workspace | `` | none |
 | `app.quit` | Workspace | `q` | Quit |
 | `worktree.open_detail` | Workspace | `<enter>` | none |
@@ -450,6 +455,7 @@ The footer shows a label when the screen exposes that action as a native binding
 | `services.stop_all` | Services | `X` | none |
 | `jump.top` | Workspace, Environment, Repository, Services, Agent view, Diagnostics | `gg` | none |
 | `jump.bottom` | Workspace, Environment, Repository, Services, Agent view, Diagnostics | `G` | none |
+| `app.help` | Workspace, Environment, Repository, Services, Agent view, Diagnostics | `?` | Keys |
 
 `agent_matrix.setup` runs `%program% setup`, which can change the workspace.
 Keybindings whose ids start with `plugin.` bind plugin actions; see [Plugin action keys](#plugin-action-keys).
@@ -537,8 +543,8 @@ refused or invalid declared key leaves the action unbound there. When two plugin
 apply, both ids are reported and neither works there; elsewhere each keeps its key. A `plugin.` id that names no
 enabled action is reported and ignored.
 
-While a plugin sequence is pending, the footer shows its continuations. A key that completes one binding and starts a
-longer one waits `timeoutlen` before it runs. Moving the cursor, switching screens, or a refresh that changes what the
+The list of keys that `?` opens has the plugin keys for what is under the cursor; the bottom row does not. A key that
+completes one binding and starts a longer one waits `timeoutlen` before it runs. Moving the cursor, switching screens, or a refresh that changes what the
 screen shows drops a pending sequence; it never runs against a new selection.
 
 ### The request

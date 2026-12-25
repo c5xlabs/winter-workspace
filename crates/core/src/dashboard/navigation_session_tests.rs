@@ -283,3 +283,133 @@ fn any_other_key_leaves_the_services_and_does_nothing_else() {
         assert!(locked(&rig.events.docker).is_empty());
     }
 }
+
+#[test]
+fn the_keys_of_the_screen_are_listed_and_take_the_keyboard_until_closed() {
+    let rig = served();
+    rig.files.put(
+        CONFIG_PATH,
+        format!("{CONFIG}[keybindings.bindings]\n'copy.path' = 'zp'\n").as_bytes(),
+    );
+    let ran = rig.run(vec![
+        Step::Wait(WORKSPACE),
+        press('?'),
+        Step::Wait("Keys · Repositories"),
+        Step::Snap,
+        // Neither a tab nor a quit: the list has the keyboard.
+        press('2'),
+        press('G'),
+        Step::Wait("go to a tab"),
+        Step::Key(Key {
+            code: KeyCode::Esc,
+            modifiers: Modifiers::default(),
+        }),
+        press('2'),
+        Step::Wait("beta/api"),
+        press('?'),
+        Step::Wait("Keys · Services"),
+        Step::Snap,
+        press('?'),
+        Step::Wait("? Keys"),
+        Step::Key(ctrl('q')),
+    ]);
+    ran.success();
+    let [overview, services] = &ran.seen.snaps[..] else {
+        panic!("two lists")
+    };
+    for (screen, shown) in [
+        (overview, "zp  "),
+        (overview, "copy the path"),
+        (overview, "previous repository with changes"),
+        (overview, "j/k Scroll  ?/esc Close"),
+        (services, "start every service of the environment"),
+    ] {
+        assert!(screen.contains(shown), "{shown}\n{screen}");
+    }
+    assert!(!overview.contains("yy "), "{overview}");
+    assert!(!services.contains("fetch every"), "{services}");
+}
+
+#[test]
+fn the_row_of_keys_is_the_same_whatever_key_is_half_typed_and_fits_a_narrow_terminal() {
+    // What the countdown and its icon take from a row of 80 columns.
+    const ROOM: usize = 80 - 7;
+    let rig = served();
+    let screens: [(Vec<Step<'_>>, &str); 7] = [
+        (vec![Step::Wait(WORKSPACE)], OVERVIEW_KEYS),
+        (
+            vec![tab(), enter(), Step::Wait("Alpha")],
+            "? Keys  r Refresh  q Back",
+        ),
+        (
+            vec![press('2'), Step::Wait("beta/api")],
+            "? Keys  ⏎ Details  u Up  d Down  R Restart  q Quit",
+        ),
+        (
+            vec![enter(), Step::Wait("Pane PID")],
+            "? Keys  Esc/q Back  f Follow  u Up  d Down  R Restart",
+        ),
+        (
+            vec![press('3'), Step::Wait("setup")],
+            "? Keys  q Quit  r Refresh  I setup",
+        ),
+        (
+            vec![press('4'), Step::Wait("tmux not found")],
+            "? Keys  ⏎ Details  q Quit  c Clear  r Refresh  p Plugins",
+        ),
+        (
+            vec![enter(), Step::Wait("q/Esc Back")],
+            "? Keys  q/Esc Back  ↑/↓ Scroll",
+        ),
+    ];
+    let mut steps = Vec::new();
+    let mut rows = Vec::new();
+    for (open, row) in screens {
+        steps.extend(open);
+        steps.push(Step::Snap);
+        rows.push(row);
+        for key in [']', '[', 'g', 'y'] {
+            // Each is dropped after the time a sequence may take.
+            steps.extend([
+                press(key),
+                Step::Snap,
+                Step::Pass(Duration::from_secs(2)),
+                Step::Snap,
+            ]);
+            rows.extend([row; 2]);
+        }
+    }
+    steps.push(Step::Key(ctrl('q')));
+    let ran = rig.run(steps);
+    ran.success();
+    assert_eq!(ran.seen.snaps.len(), rows.len());
+    for (screen, row) in ran.seen.snaps.iter().zip(rows) {
+        assert!(row.chars().count() <= ROOM, "{row}");
+        let rest = last_row(screen).strip_prefix(row).map(str::to_owned);
+        assert!(
+            rest.is_some_and(|rest| rest.is_empty() || rest.starts_with("   ")),
+            "{row}\n{screen}"
+        );
+    }
+}
+
+#[test]
+fn a_half_typed_key_is_dropped_in_silence_by_time_and_by_a_key_that_does_not_follow_it() {
+    let rig = served();
+    let ran = rig.run(vec![
+        Step::Wait(WORKSPACE),
+        press('g'),
+        Step::Pass(Duration::from_secs(2)),
+        press('s'),
+        press('g'),
+        press('x'),
+        press('s'),
+        Step::Snap,
+        press('g'),
+        press('s'),
+        Step::Wait("Select an environment to see its services"),
+        Step::Key(ctrl('q')),
+    ]);
+    ran.success();
+    assert!(!ran.seen.snaps[0].contains("Select an environment"));
+}

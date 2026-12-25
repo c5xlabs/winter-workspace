@@ -296,11 +296,10 @@ fn y_waits_for_yp_completes_on_p_fires_on_timeout_and_breaks_on_a_mismatch() {
 
     assert!(map.feed(screen, y, ms(0)).is_empty());
     assert_eq!(map.deadline(), Some(ms(1000)));
-    assert_eq!(map.plugin_footer(screen), [("y p".into(), PluginHandle(1))]);
     assert_eq!(map.feed(screen, p, ms(400)), [Fed::Plugin(PluginHandle(1))]);
     assert_eq!(map.deadline(), None);
     assert_eq!(
-        map.plugin_footer(screen),
+        map.plugin_bindings(screen),
         [
             ("y".into(), PluginHandle(0)),
             ("y p".into(), PluginHandle(1)),
@@ -331,7 +330,6 @@ fn y_waits_for_yp_completes_on_p_fires_on_timeout_and_breaks_on_a_mismatch() {
 
     // A plugin-only prefix with no exact match is dropped on a mismatch, and the new key is processed afresh.
     assert!(map.feed(screen, key("z"), ms(5000)).is_empty());
-    assert_eq!(map.plugin_footer(screen), [("z z".into(), PluginHandle(2))]);
     assert_eq!(
         map.feed(screen, y, ms(5100)),
         vec![Fed::Restart],

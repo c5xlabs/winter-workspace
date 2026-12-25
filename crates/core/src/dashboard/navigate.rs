@@ -43,6 +43,10 @@ impl Dashboard<'_, '_, '_> {
         };
         let done = match action.0 {
             _ if let Some(what) = What::of(action) => self.copy(what),
+            "app.help" => {
+                self.open_help();
+                Ok(())
+            }
             "jump.top" => return self.go_to_end(KeyCode::Home),
             "jump.bottom" => return self.go_to_end(KeyCode::End),
             "jump.services" => self.open_services(),
