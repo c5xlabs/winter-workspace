@@ -333,6 +333,8 @@ checker probes command, option and guide typos. The parser test `a_mistyped_choi
 suggestions for mistyped option values. The executable test
 `provision_suggests_only_close_scopes_and_preserves_the_handler_name` checks both provisioning commands, all three
 selector scopes, a dotted handler name and an unrelated scope.
+`repository_and_ref_typos_suggest_the_complete_argument_without_acting` checks both repository types, a reset ref and a
+checkout branch, then follows the corrected reset with `--dry-run`.
 
 For stream compatibility, `env destroy` and `reset` keep their released confirmation prompts on stdout. `--yes`
 suppresses the prompt. For confirmation compatibility, `--force` skips only the prompt in `env clean` and `prune`. In

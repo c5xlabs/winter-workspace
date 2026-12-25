@@ -36,10 +36,11 @@ pub fn selector(text: &str) -> Result<Selector, ProvisionCommandError> {
         return Err(ProvisionCommandError::SelectorScope {
             selector: text.to_owned(),
             token: token.to_owned(),
-            tip: crate::termination::suggestion_with_suffix(
+            tip: crate::termination::component_suggestion(
                 token,
                 SCOPE_TOKENS.iter().map(|&(scope, _)| scope),
-                &format!(".{name}"),
+                "",
+                &text[token.len()..],
             ),
         });
     };

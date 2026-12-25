@@ -400,13 +400,14 @@ pub enum KeySpecError {
 /// Rank local spellings by edit distance, counting a transposition as one edit. Only longer
 /// names admit two edits. Discard length mismatches before comparing unbounded user input.
 pub(crate) fn suggestion<'a>(input: &str, names: impl IntoIterator<Item = &'a str>) -> String {
-    suggestion_with_suffix(input, names, "")
+    component_suggestion(input, names, "", "")
 }
 
 /// Rank only the misspelled component, then restore the literal remainder in each correction.
-pub(crate) fn suggestion_with_suffix<'a>(
+pub(crate) fn component_suggestion<'a>(
     input: &str,
     names: impl IntoIterator<Item = &'a str>,
+    prefix: &str,
     suffix: &str,
 ) -> String {
     let mut close = Vec::new();
@@ -429,7 +430,7 @@ pub(crate) fn suggestion_with_suffix<'a>(
     let names = close
         .iter()
         .take(3)
-        .map(|(_, name)| repr(&format!("{name}{suffix}")))
+        .map(|(_, name)| repr(&format!("{prefix}{name}{suffix}")))
         .collect::<Vec<_>>();
     if names.is_empty() {
         String::new()
@@ -3549,6 +3550,7 @@ mod tests {
         let ending = Termination::Command(Box::new(CommandError::from(RefTokenError::Unknown {
             token: "mian".to_owned(),
             r#ref: "{mian}".to_owned(),
+            tip: String::new(),
         })));
 
         assert_eq!(ending.error_type(), Some("Command"));

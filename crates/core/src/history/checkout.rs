@@ -239,9 +239,10 @@ pub(crate) fn expanded_feature_ref(
     repo: &str,
     main_branch: &str,
 ) -> Result<String, CheckoutError> {
-    let typed = format!("origin/{feature_branch}");
-    let feature_ref =
-        ref_tokens::expand(&typed, repo, main_branch).map_err(CheckoutError::RefToken)?;
+    // Diagnose the branch as typed, before adding the remote used by Git.
+    let expanded =
+        ref_tokens::expand(feature_branch, repo, main_branch).map_err(CheckoutError::RefToken)?;
+    let feature_ref = format!("origin/{expanded}");
     let branch = tracked_branch(&feature_ref);
     if let Some(fault) = env_name::feature_branch_fault(branch) {
         let name = branch.to_owned();
