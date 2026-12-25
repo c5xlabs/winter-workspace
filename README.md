@@ -23,6 +23,8 @@ Everything the workspace does is a command an agent can run: creating and tearin
 repositories, starting and stopping services. You steer the agents, and a dashboard in the terminal shows you the whole
 workspace at once.
 
+📚 **Documentation:** <https://winter.c5xlabs.com/docs/workspace/>
+
 ## ✨ Features
 
 - **Dashboard**: `dashboard` shows the whole workspace live in your terminal, with the git state of every repository in
