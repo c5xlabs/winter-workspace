@@ -30,7 +30,10 @@ fn args(command: clap::Command) -> clap::Command {
     command
         .after_help(format!("Examples:\n  {path} --dry-run"))
         .about("Remove obsolete managed checkouts, links and agent files")
-        .before_help("--json needs --yes, --force or --dry-run.")
+        .before_help(
+            "--json needs --yes, --force or --dry-run.\n\
+             With --yes or --force, exclude refresh event lines may precede the JSON document.",
+        )
         .arg(
             Arg::new("dry-run")
                 .long("dry-run")

@@ -36,7 +36,7 @@ pub fn resolve(
     )))
 }
 
-fn check_kind(kind: &str) -> Result<(), SpaceError> {
+pub(crate) fn check_kind(kind: &str) -> Result<(), SpaceError> {
     let mut bytes = kind.bytes();
     if bytes.next().is_some_and(|b| b.is_ascii_alphanumeric())
         && bytes.all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))

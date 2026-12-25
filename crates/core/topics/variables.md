@@ -44,6 +44,9 @@ By default, `WINTER_WORKSPACE_PORT_BASE` is `base_port` (default 4000). A featur
 name. For example, set a literal in `[env.workspace.vars]` or `[env.feature.vars]`. Read
 `%program% context env/export` for band order and how to inspect a scope.
 
+- By default the dashboard uses the caller's Docker client. If the service launch environment sets any
+  `DOCKER_*` variable (including `DOCKER_HOST` for the daemon address), `PATH` or `HOME`, the dashboard treats
+  the Docker client as scoped. It shows status but disables actions, logs and resource sampling for that service.
 - `WSD_UP_POLL_INTERVAL` sets the seconds between Docker readiness checks during `service up`. The service launch
   environment takes precedence over the caller's value. The default is 2 seconds.
 - `XDG_RUNTIME_DIR` holds the fallback socket when the process-compose socket path is too long. If unset or empty,

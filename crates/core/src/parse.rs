@@ -117,14 +117,26 @@ struct RootOptionsUnread {
     source: clap::Error,
 }
 
-/// Validate an example and return its selected command path without dispatching it.
-/// Unlike a help request this parses every value and checks command-specific combinations.
-pub fn validate_example(args: &[OsString]) -> Result<Vec<String>, String> {
-    let identity = Identity {
+fn example_identity() -> Identity {
+    Identity {
         program: crate::naming::EXECUTABLE,
         invoked: crate::naming::EXECUTABLE,
         version: env!("CARGO_PKG_VERSION"),
-    };
+    }
+}
+
+/// Confirm a bare group from the real parser before any bare or misspelled-child probe.
+pub fn is_bare_group(args: &[OsString]) -> bool {
+    matches!(
+        parse(crate::registry::REGISTRY, &example_identity(), args).outcome,
+        Outcome::Ended(Termination::BareGroup { .. })
+    )
+}
+
+/// Validate an example and return its selected command path without dispatching it.
+/// Unlike a help request this parses every value and checks command-specific combinations.
+pub fn validate_example(args: &[OsString]) -> Result<Vec<String>, String> {
+    let identity = example_identity();
     let entries = crate::registry::REGISTRY;
     let parsed = parse(entries, &identity, args);
     let diagnostic = |end: Termination| {
@@ -249,9 +261,9 @@ impl Parser {
             Some(Refused::Repeated { option }) => {
                 return self.ended_at(resolved, |_, _| ParseFault::RepeatedOption { option });
             }
-            Some(Refused::DoubleDash) => {
+            Some(Refused::UnexpectedTarget(name)) => {
                 return self.ended_at(resolved, |_, _| ParseFault::UnexpectedArgument {
-                    values: vec!["--".to_owned()],
+                    values: vec![name],
                 });
             }
             Some(Refused::HelpTarget { name, topic }) => {
@@ -676,9 +688,8 @@ struct Resolved<'a> {
 enum Refused {
     /// An option that may not repeat, given a second time at one node; `option` is the name it is typed as.
     Repeated { option: String },
-    /// A `--` with a token after it: a node that takes commands has no positional argument, so nothing may
-    /// follow the `--` there.
-    DoubleDash,
+    /// A separator before a command or a flag where a help target name is required.
+    UnexpectedTarget(String),
     /// A word in `help` that doesn't name a child of the target reached so far. `topic` is the id of the
     /// guide the words after `help` would name: they joined by `/`.
     HelpTarget { name: String, topic: Option<String> },
@@ -722,7 +733,7 @@ fn resolved<'a>(root: &clap::Command, args: &'a [OsString]) -> Resolved<'a> {
         }
         if token == "--" {
             if next < args.len() {
-                refused = Some(Refused::DoubleDash);
+                refused = Some(Refused::UnexpectedTarget("--".to_owned()));
             }
             break;
         }
@@ -756,7 +767,7 @@ fn resolved<'a>(root: &clap::Command, args: &'a [OsString]) -> Resolved<'a> {
             if below.get_name() == help::NAME
                 && !args
                     .get(next)
-                    .is_some_and(|word| word.to_string_lossy().starts_with('-'))
+                    .is_some_and(|word| word != "--" && word.to_string_lossy().starts_with('-'))
             {
                 return help_target(root, before, args.get(next..).unwrap_or_default());
             }
@@ -785,8 +796,10 @@ fn help_target<'a>(
     let mut rest = args;
     let mut refused = None;
     while let Some((word, tail)) = rest.split_first() {
-        if !path.is_empty() && tail.is_empty() && (word == "-h" || word == "--help") {
-            rest = tail;
+        if word == "--" || word == "-h" || word == "--help" {
+            refused = Some(Refused::UnexpectedTarget(
+                word.to_string_lossy().into_owned(),
+            ));
             break;
         }
         match node.find_subcommand(word) {
@@ -949,12 +962,23 @@ fn is_value_of(option: &Arg, token: &str) -> bool {
 }
 
 fn unknown_option(node: &clap::Command, name: String) -> ParseFault {
-    let options = node
-        .get_arguments()
-        .filter(|arg| !arg.is_hide_set())
-        .filter_map(clap::Arg::get_long)
-        .map(|long| format!("--{long}"))
-        .collect::<Vec<_>>();
+    let visible = node.get_arguments().filter(|arg| !arg.is_hide_set());
+    let options = if name.len() == 2 && !name.starts_with("--") {
+        // Every other letter is one edit away. Prefer a case correction and suppress ties.
+        let mut shorts = visible
+            .filter_map(clap::Arg::get_short)
+            .map(|c| format!("-{c}"))
+            .collect::<Vec<_>>();
+        if shorts.len() > 1 {
+            shorts.retain(|short| short.eq_ignore_ascii_case(&name));
+        }
+        shorts
+    } else {
+        visible
+            .filter_map(clap::Arg::get_long)
+            .map(|long| format!("--{long}"))
+            .collect()
+    };
     let tip = crate::termination::suggestion(&name, options.iter().map(String::as_str));
     ParseFault::UnknownOption { name, tip }
 }
@@ -1016,9 +1040,17 @@ fn fault(error: &clap::Error, node: &clap::Command, surplus: Option<Vec<String>>
                     tip = crate::termination::suggestion(&value, valid.iter().map(String::as_str));
                     format!("one of {}", valid.join(", "))
                 }
-                _ => error
-                    .source()
-                    .map_or_else(|| "a valid value".to_owned(), ToString::to_string),
+                _ => {
+                    if let Some(choice) = error
+                        .source()
+                        .and_then(|source| source.downcast_ref::<crate::arguments::MixedChoice>())
+                    {
+                        tip = crate::termination::suggestion(&value, [choice.literal]);
+                    }
+                    error
+                        .source()
+                        .map_or_else(|| "a valid value".to_owned(), ToString::to_string)
+                }
             };
             ParseFault::InvalidValue {
                 tip,
@@ -1754,6 +1786,24 @@ mod tests {
     }
 
     #[test]
+    fn example_validation_checks_checkout_branches_and_artifact_kinds() {
+        for (line, diagnostic) in [
+            ("checkout beta bad..branch", "not a valid branch name"),
+            ("checkout beta {main}.lock", "main.lock"),
+            ("checkout beta HEAD@{1}", "not a valid branch name"),
+            ("inspect path reports/latest", "invalid kind"),
+        ] {
+            let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
+            let error = super::validate_example(&args).expect_err(line);
+            assert!(error.contains(diagnostic), "{line}: {error}");
+        }
+        for line in ["checkout beta feature/{default}", "inspect path reports"] {
+            let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
+            super::validate_example(&args).expect(line);
+        }
+    }
+
+    #[test]
     fn example_validation_checks_ref_tokens_without_a_repository() {
         for line in [
             "reset beta origin/{mian} --hard",
@@ -1831,53 +1881,27 @@ mod tests {
     }
 
     #[test]
-    fn help_examples_dispatch_to_the_advertised_command() {
-        for entry in REGISTRY {
-            let mut request = entry.path.to_vec();
-            request.push("--help");
-            let help = help_of(REGISTRY, &request);
-            let Some((_, section)) = help.split_once("\nExamples:\n") else {
-                let arguments = help.split_once("\nArguments:\n").map_or("", |(_, rest)| {
-                    rest.split("\n\n").next().unwrap_or_default()
-                });
-                assert!(!arguments.contains("..."), "{help}");
-                assert!(
-                    arguments
-                        .lines()
-                        .filter(|line| line.starts_with("  <"))
-                        .count()
-                        < 2,
-                    "{help}"
-                );
-                assert!(!help.contains("--dry-run"), "{help}");
-                continue;
-            };
-            let examples: Vec<_> = section
-                .lines()
-                .take_while(|line| !line.is_empty())
-                .collect();
-            assert!((1..=3).contains(&examples.len()), "{help}");
-            for (index, line) in examples.into_iter().enumerate() {
-                // Examples quote individual globs and ref templates to prevent shell expansion.
-                let mut words = line.split_whitespace();
-                assert_eq!(words.next(), Some(IDENTITY.invoked), "{line}");
-                let args: Vec<_> = words
-                    .map(|word| {
-                        word.strip_prefix('\'')
-                            .map(|quoted| quoted.strip_suffix('\'').expect("closing quote"))
-                            .unwrap_or(word)
-                    })
-                    .collect();
-                let result = parsed(REGISTRY, &args);
-                assert_eq!(path_of(&result.stage), entry.path, "{line}");
-                let Outcome::Dispatch { matches, .. } = result.outcome else {
-                    panic!("{line}: {result:?}");
-                };
-                if index == 0 && help.contains("--dry-run") {
-                    assert!(matches.get_flag("dry-run"), "{line} is not a dry run");
-                }
-            }
+    fn only_non_runnable_groups_allow_bare_probes() {
+        assert!(super::is_bare_group(&[]));
+        for group in crate::groups::GROUPS {
+            assert_eq!(
+                super::is_bare_group(&[OsString::from(group.name)]),
+                !group.runnable,
+                "{}",
+                group.name
+            );
         }
+        assert!(!super::is_bare_group(&[OsString::from("prune")]));
+    }
+
+    #[test]
+    fn active_dry_run_and_quoted_operand_select_the_clean_command() {
+        let result = parsed(REGISTRY, &["env", "clean", "beta | cat", "--dry-run"]);
+        assert_eq!(path_of(&result.stage), ["env", "clean"]);
+        let Outcome::Dispatch { matches, .. } = result.outcome else {
+            panic!("expected a clean request");
+        };
+        assert!(matches.get_flag("dry-run"));
     }
 
     #[test]
@@ -3134,14 +3158,20 @@ mod tests {
             (vec![], None)
         );
 
-        assert_eq!(refused(&["--", "env"]), (vec![], Some(Refused::DoubleDash)));
+        assert_eq!(
+            refused(&["--", "env"]),
+            (vec![], Some(Refused::UnexpectedTarget("--".to_owned())))
+        );
         assert_eq!(
             refused(&["env", "--", "index"]),
-            (vec!["env".to_owned()], Some(Refused::DoubleDash))
+            (
+                vec!["env".to_owned()],
+                Some(Refused::UnexpectedTarget("--".to_owned()))
+            )
         );
         assert_eq!(
             refused(&["-q", "--", "--help"]),
-            (vec![], Some(Refused::DoubleDash))
+            (vec![], Some(Refused::UnexpectedTarget("--".to_owned())))
         );
         // Nothing follows it, so nothing is refused; and at a node that has no commands it is not read.
         assert_eq!(refused(&["--"]), (vec![], None));

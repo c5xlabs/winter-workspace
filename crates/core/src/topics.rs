@@ -23,7 +23,7 @@ include!(concat!(env!("OUT_DIR"), "/topics.rs"));
 /// A request for a topic that the map does not hold.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ContextError {
-    #[error("unknown guide '{}'; `{program} context topics` lists every topic{}\n{usage}", .id.escape_debug(), crate::termination::suggestion(.id, TOPICS.iter().map(|topic| topic.id.0)))]
+    #[error("unknown guide '{}'; `{program} context topics` lists every guide{}\n{usage}", .id.escape_debug(), crate::termination::suggestion(.id, TOPICS.iter().map(|topic| topic.id.0)))]
     UnknownTopic {
         id: String,
         /// The name the program was invoked as.

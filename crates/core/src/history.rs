@@ -16,6 +16,7 @@ pub(crate) mod reset;
 
 pub(crate) use checkout::{
     CheckoutReport, CheckoutResult, Previous, RepoCheckout, Step, Stop, checkout,
+    expanded_feature_ref,
 };
 
 /// A rule of a history command that the invocation violates.

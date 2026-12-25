@@ -19,7 +19,9 @@ pub(crate) const REGISTRATION: Registration = Registration::Command {
     validate: Some(|matches, _| {
         let params = params(matches)?;
         arguments::validate_env(params.env)?;
-        arguments::validate_ref(params.feature_branch)
+        history::expanded_feature_ref(params.feature_branch, "", "main")
+            .map(drop)
+            .map_err(checkout_error)
     }),
     args,
     run,
@@ -82,6 +84,26 @@ fn params(matches: &ArgMatches) -> Result<Params<'_>, Termination> {
     })
 }
 
+fn checkout_error(error: HistoryCheckoutError) -> Termination {
+    match error {
+        HistoryCheckoutError::Config(error) => Termination::Config(error),
+        HistoryCheckoutError::EnvName(error) => {
+            Termination::Command(Box::new(CommandError::EnvName(error)))
+        }
+        HistoryCheckoutError::Selection(error) => {
+            Termination::Command(Box::new(CommandError::Selection(error)))
+        }
+        HistoryCheckoutError::RefToken(error) => {
+            Termination::Command(Box::new(CommandError::RefToken(error)))
+        }
+        HistoryCheckoutError::History(error) => {
+            Termination::Command(Box::new(CommandError::History(error)))
+        }
+        HistoryCheckoutError::Repo(error) => Termination::Repo(error),
+        HistoryCheckoutError::Internal(error) => Termination::Internal(error),
+    }
+}
+
 fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
     let params = match params(matches) {
         Ok(params) => params,
@@ -109,21 +131,7 @@ fn run(matches: &ArgMatches, cx: &mut Context<'_>) -> Termination {
     );
     let report = match adopted {
         Ok(report) => report,
-        Err(HistoryCheckoutError::Config(error)) => return Termination::Config(error),
-        Err(HistoryCheckoutError::EnvName(error)) => {
-            return Termination::Command(Box::new(CommandError::EnvName(error)));
-        }
-        Err(HistoryCheckoutError::Selection(error)) => {
-            return Termination::Command(Box::new(CommandError::Selection(error)));
-        }
-        Err(HistoryCheckoutError::RefToken(error)) => {
-            return Termination::Command(Box::new(CommandError::RefToken(error)));
-        }
-        Err(HistoryCheckoutError::History(error)) => {
-            return Termination::Command(Box::new(CommandError::History(error)));
-        }
-        Err(HistoryCheckoutError::Repo(error)) => return Termination::Repo(error),
-        Err(HistoryCheckoutError::Internal(error)) => return Termination::Internal(error),
+        Err(error) => return checkout_error(error),
     };
     let written = if params.json {
         output::document(cx.out, &document(&report))

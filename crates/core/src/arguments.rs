@@ -9,6 +9,14 @@ use clap::ArgMatches;
 
 use crate::termination::{CommandError, InternalError, Termination};
 
+/// A value parser that accepts a literal alongside an open range can suggest the literal.
+#[derive(Debug, thiserror::Error)]
+#[error("{range} or {literal}")]
+pub(crate) struct MixedChoice {
+    pub(crate) range: &'static str,
+    pub(crate) literal: &'static str,
+}
+
 pub(crate) fn validate_selection(patterns: &[String]) -> Result<(), Termination> {
     crate::pattern_match::bare_names(patterns)
         .map_err(|error| Termination::Command(Box::new(CommandError::Selection(error))))
