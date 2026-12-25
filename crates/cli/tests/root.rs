@@ -368,3 +368,56 @@ fn provision_suggests_only_close_scopes_and_preserves_the_handler_name() {
         }
     }
 }
+
+#[test]
+fn repository_and_ref_typos_suggest_the_complete_argument_without_acting() {
+    let tree = TempTree::new().expect("an isolated tree");
+    let workspace = WorkspaceBuilder::new(&tree)
+        .config("main_branch = 'main'\n[[project_repository]]\nname = 'api'\n")
+        .seeded_project("api", &["alpha"])
+        .build()
+        .expect("a project worktree");
+    let run = |args: &[&str]| {
+        let mut invocation = tree.invocation(Path::new(env!("CARGO_BIN_EXE_winter-workspace")));
+        invocation.cwd = workspace.root.clone();
+        invocation.args = args.iter().map(Into::into).collect();
+        invoke(invocation).expect("the binary runs")
+    };
+    for (args, typed, corrected) in [
+        (
+            &["repo", "remove", "proejct/api"][..],
+            "proejct/api",
+            "project/api",
+        ),
+        (
+            &["repo", "remove", "standlaone/tools"],
+            "standlaone/tools",
+            "standalone/tools",
+        ),
+        (
+            &["reset", "alpha", "{mian}", "--hard", "--dry-run"],
+            "{mian}",
+            "{main}",
+        ),
+        (
+            &["checkout", "alpha", "feature/{mian}"],
+            "feature/{mian}",
+            "feature/{main}",
+        ),
+    ] {
+        let observed = run(args);
+        assert_eq!(observed.exit, Exit::Code(1), "{observed:?}");
+        assert!(observed.stdout.is_empty(), "{observed:?}");
+        let error = String::from_utf8(observed.stderr).unwrap();
+        assert!(
+            error.starts_with("error: ") && error.contains(&format!("'{typed}'")),
+            "{error}"
+        );
+        assert_eq!(
+            error.lines().skip(1).collect::<Vec<_>>(),
+            [format!("tip: did you mean '{corrected}'?")]
+        );
+    }
+    let preview = run(&["reset", "alpha", "{main}", "--hard", "--dry-run"]);
+    assert_eq!(preview.exit, Exit::Code(0), "{preview:?}");
+}

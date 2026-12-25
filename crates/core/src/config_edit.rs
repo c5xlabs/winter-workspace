@@ -62,8 +62,12 @@ impl fmt::Display for StandaloneOption {
 pub enum CatalogError {
     #[error("{target}: a repository is named <type>/<name>")]
     TargetShape { target: String },
-    #[error("{kind}: the repository type is project or standalone")]
-    UnknownKind { kind: String },
+    #[error("{}: the repository type is project or standalone{tip}", crate::termination::repr(&format!("{}/{}", .kind, .name)))]
+    UnknownKind {
+        kind: String,
+        name: String,
+        tip: String,
+    },
     #[error("no {kind} repository named {name}")]
     NotFound { kind: RepositoryKind, name: String },
     #[error("the {kind} repositories of {} are not written as blocks", .path.display())]
@@ -889,6 +893,8 @@ url = \"https://fixture.invalid/docs.git\"
         };
         let unknown = CatalogError::UnknownKind {
             kind: "other".to_owned(),
+            name: "api".to_owned(),
+            tip: String::new(),
         };
         let not_found = CatalogError::NotFound {
             kind: RepositoryKind::Standalone,

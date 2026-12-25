@@ -1,7 +1,7 @@
 //! The ref tokens of a ref the user types: `{main}`, `{master}`, and `{default}`, each for the main branch of
 //! the repository the ref is expanded against.
 
-use crate::termination::repr;
+use crate::termination::{component_suggestion, repr};
 
 /// The names a token may hold. Each stands for the main branch of the repository.
 pub(crate) const ALIASES: [&str; 3] = ["main", "master", "default"];
@@ -26,6 +26,12 @@ pub fn expand(r#ref: &str, repo: &str, main_branch: &str) -> Result<String, RefT
                 let token = &r#ref[start + 1..at];
                 if !ALIASES.contains(&token) {
                     return Err(RefTokenError::Unknown {
+                        tip: component_suggestion(
+                            token,
+                            ALIASES,
+                            &r#ref[..start + 1],
+                            &r#ref[at..],
+                        ),
                         token: token.to_owned(),
                         r#ref: r#ref.to_owned(),
                     });
@@ -52,10 +58,14 @@ pub fn expand(r#ref: &str, repo: &str, main_branch: &str) -> Result<String, RefT
 #[derive(Debug, thiserror::Error)]
 pub enum RefTokenError {
     #[error(
-        "unknown ref token '{{{token}}}' in {}; accepted aliases: {{main}}, {{master}}, {{default}}",
-        repr(.r#ref)
+        "unknown ref token {} in {}; accepted aliases: {{main}}, {{master}}, {{default}}{tip}",
+        repr(&format!("{{{}}}", .token)), repr(.r#ref)
     )]
-    Unknown { token: String, r#ref: String },
+    Unknown {
+        token: String,
+        r#ref: String,
+        tip: String,
+    },
     #[error(
         "repository {} has no main_branch configured; cannot expand '{{{token}}}' in {}",
         repr(.repo),
@@ -134,7 +144,7 @@ mod tests {
             assert!(
                 matches!(
                     refused(r#ref, "trunk"),
-                    RefTokenError::Unknown { token, r#ref: typed }
+                    RefTokenError::Unknown { token, r#ref: typed, .. }
                         if token == name && typed == r#ref
                 ),
                 "{ref}"
@@ -169,15 +179,27 @@ mod tests {
 
     #[test]
     fn an_unknown_token_names_the_token_the_ref_and_the_aliases() {
-        let error = RefTokenError::Unknown {
-            token: "mian".to_owned(),
-            r#ref: "origin/{mian}".to_owned(),
-        };
-
+        let error = refused("origin/{mian}", "trunk");
         assert_eq!(
             error.to_string(),
-            "unknown ref token '{mian}' in 'origin/{mian}'; accepted aliases: {main}, {master}, {default}"
+            "unknown ref token '{mian}' in 'origin/{mian}'; accepted aliases: {main}, {master}, {default}\ntip: did you mean 'origin/{main}'?"
         );
+    }
+
+    #[test]
+    fn a_tip_corrects_only_the_offending_alias_in_the_original_ref() {
+        for (typed, corrected) in [
+            ("@{mian}/{mian}..{master}", "@{mian}/{main}..{master}"),
+            ("{main}..origin/{masetr}~1", "{main}..origin/{master}~1"),
+            ("release/é/{defualt}/tag", "release/é/{default}/tag"),
+        ] {
+            let message = refused(typed, "trunk").to_string();
+            assert!(
+                message.ends_with(&format!("\ntip: did you mean '{corrected}'?")),
+                "{message}"
+            );
+        }
+        assert!(!refused("{unrelated}", "trunk").to_string().contains("tip:"));
     }
 
     #[test]

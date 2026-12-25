@@ -148,15 +148,22 @@ fn split_target(target: &str) -> Result<(&str, &str), CatalogError> {
         })
 }
 
-fn target_kind(word: &str) -> Result<RepositoryKind, CatalogError> {
+fn target_kind(word: &str, name: &str) -> Result<RepositoryKind, CatalogError> {
     repository_kind(word).ok_or_else(|| CatalogError::UnknownKind {
         kind: word.to_owned(),
+        name: name.to_owned(),
+        tip: crate::termination::component_suggestion(
+            word,
+            KINDS.map(|(token, _)| token),
+            "",
+            &format!("/{name}"),
+        ),
     })
 }
 
 pub(crate) fn validate_remove(target: &str) -> Result<(), CatalogError> {
-    let (word, _) = split_target(target)?;
-    target_kind(word).map(drop)
+    let (word, name) = split_target(target)?;
+    target_kind(word, name).map(drop)
 }
 
 /// Removes the repository `target`, spelled `<type>/<name>`, from a configuration file of the workspace of
@@ -181,7 +188,7 @@ pub(crate) fn remove(
 ) -> Result<Removed, RemoveError> {
     let (word, name) = split_target(target)?;
     let root = config_load::load(files, start)?.root;
-    let kind = target_kind(word)?;
+    let kind = target_kind(word, name)?;
     let file = root.join(if local {
         LOCAL_CONFIG_FILE
     } else {
@@ -526,13 +533,16 @@ fn path_is_safe(path: &str) -> bool {
     !path.starts_with('/') && !path.split('/').any(|component| component == "..")
 }
 
+const KINDS: [(&str, RepositoryKind); 2] = [
+    ("project", RepositoryKind::Project),
+    ("standalone", RepositoryKind::Standalone),
+];
+
 /// The repository kind a type word of a target names.
 fn repository_kind(word: &str) -> Option<RepositoryKind> {
-    match word {
-        "project" => Some(RepositoryKind::Project),
-        "standalone" => Some(RepositoryKind::Standalone),
-        _ => None,
-    }
+    KINDS
+        .into_iter()
+        .find_map(|(token, kind)| (word == token).then_some(kind))
 }
 
 /// How an attempt to remove a block ended, when the file could be read.
@@ -1037,7 +1047,7 @@ name = \"web\"
         assert!(
             matches!(
                 &ended,
-                Err(RemoveError::Catalog(CatalogError::UnknownKind { kind })) if kind == "other"
+                Err(RemoveError::Catalog(CatalogError::UnknownKind { kind, .. })) if kind == "other"
             ),
             "{ended:?}"
         );

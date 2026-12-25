@@ -432,10 +432,13 @@ fn a_type_that_is_neither_project_nor_standalone_is_refused() {
     let (error, diagnostic) = catalog_error(&root, &["other/x"]);
 
     assert!(
-        matches!(&error, CatalogError::UnknownKind { kind } if kind == "other"),
+        matches!(&error, CatalogError::UnknownKind { kind, .. } if kind == "other"),
         "{error:?}"
     );
-    assert!(diagnostic.contains("other"), "{diagnostic}");
+    assert_eq!(
+        diagnostic,
+        "error: 'other/x': the repository type is project or standalone"
+    );
     assert_eq!(snapshot(&root), before);
 }
 
