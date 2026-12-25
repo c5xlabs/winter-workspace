@@ -273,6 +273,25 @@ fn a_pattern_that_matches_nothing_writes_its_one_line() {
 }
 
 #[test]
+fn yes_authorizes_json_clean_with_closed_stdin() {
+    let fixture = Fixture::littered();
+    let events = fixture
+        .answering(&["alpha/web", "--json", "--yes"], "")
+        .events(0, "explicit authorization");
+
+    assert_eq!(
+        events,
+        [
+            started(false),
+            repo("alpha", "web", &["web.txt"]),
+            completed(1)
+        ]
+    );
+    assert!(!fixture.holds("alpha/web/web.txt"));
+    assert!(fixture.holds("alpha/api/scratch.txt"));
+}
+
+#[test]
 fn json_writes_the_start_each_worktree_and_the_total() {
     let fixture = Fixture::littered();
 

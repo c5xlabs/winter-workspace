@@ -1810,6 +1810,27 @@ mod tests {
     }
 
     #[test]
+    fn example_validation_checks_literal_environment_halves_only() {
+        for line in [
+            "status bad..env/api",
+            "fetch bad..env/api",
+            "pull bad..env/api",
+            "push bad..env/api",
+            "diff bad..env/api",
+            "connect bad..env/api feature/search",
+            "disconnect bad..env/api",
+            "merge bad..env/api main",
+            "reset bad..env/api main --hard",
+        ] {
+            let args: Vec<_> = line.split_whitespace().map(OsString::from).collect();
+            let error = super::validate_example(&args).expect_err(line);
+            assert!(error.contains("not a valid branch name"), "{line}: {error}");
+        }
+        let args = ["status", "beta*/repo..name"].map(OsString::from);
+        super::validate_example(&args).expect("environment glob and literal repository");
+    }
+
+    #[test]
     fn example_validation_checks_ref_tokens_without_a_repository() {
         for line in [
             "reset beta origin/{mian} --hard",
@@ -1902,7 +1923,12 @@ mod tests {
 
     #[test]
     fn active_dry_run_and_quoted_operand_select_the_clean_command() {
-        let result = parsed(REGISTRY, &["env", "clean", "beta | cat", "--dry-run"]);
+        let words = ["env", "clean", "beta|cat", "--dry-run"];
+        super::validate_example(&words.map(OsString::from)).expect("literal pipe");
+        let invalid = ["env", "clean", "beta | cat", "--dry-run"].map(OsString::from);
+        let error = super::validate_example(&invalid).expect_err("spaces in literal environment");
+        assert!(error.contains("not a valid branch name"), "{error}");
+        let result = parsed(REGISTRY, &words);
         assert_eq!(path_of(&result.stage), ["env", "clean"]);
         let Outcome::Dispatch { matches, .. } = result.outcome else {
             panic!("expected a clean request");

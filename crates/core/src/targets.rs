@@ -144,6 +144,16 @@ pub(crate) fn parse_all(patterns: &[&String]) -> Result<Vec<Pattern>, SelectionE
     patterns.iter().map(|pattern| parse(pattern)).collect()
 }
 
+pub(crate) fn check_literals(
+    patterns: &[Pattern],
+    reserved: &Reserved,
+) -> Result<(), EnvNameError> {
+    for pattern in patterns.iter().filter(|pattern| !is_glob(&pattern.env)) {
+        env_name::check(&pattern.env, reserved)?;
+    }
+    Ok(())
+}
+
 /// Whether the worktree `env`/`repo` matches `pattern`, each half against its own name.
 pub fn matches(pattern: &Pattern, env: &str, repo: &str) -> bool {
     fnmatchcase(env, &pattern.env) && fnmatchcase(repo, &pattern.repo)
@@ -164,10 +174,7 @@ pub fn select(
     patterns: &[Pattern],
     rule: EnvRule,
 ) -> Result<Selection, SelectError> {
-    let reserved = Reserved::of(config);
-    for pattern in patterns.iter().filter(|pattern| !is_glob(&pattern.env)) {
-        env_name::check(&pattern.env, &reserved)?;
-    }
+    check_literals(patterns, &Reserved::of(config))?;
 
     let mut seen = BTreeSet::new();
     let halves: Vec<String> = patterns

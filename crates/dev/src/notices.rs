@@ -56,6 +56,7 @@ pub fn render_step(tool: &Path, root: &Path, manifest: &Path, out: &Path) -> Ste
     Step {
         name: "cargo-about",
         program: tool.to_path_buf(),
+        owns_scratch: false,
         args,
     }
 }
@@ -194,6 +195,7 @@ pub fn fixture(
     let lock = Step {
         name: "cargo generate-lockfile",
         program: cargo.to_path_buf(),
+        owns_scratch: false,
         args: ["generate-lockfile", "--offline", "--manifest-path"]
             .map(OsString::from)
             .into_iter()

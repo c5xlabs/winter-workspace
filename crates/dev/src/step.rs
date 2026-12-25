@@ -14,6 +14,8 @@ pub struct Step {
     /// The name the summary line spells the step with.
     pub name: &'static str,
     pub program: PathBuf,
+    /// The runner creates a private TMPDIR and removes it after the child exits.
+    pub owns_scratch: bool,
     pub args: Vec<OsString>,
 }
 
@@ -57,7 +59,7 @@ pub(crate) fn run_step(step: &Step, deadline: Duration, err: &mut dyn Write) -> 
     // The checker can kill its entire group on timeout. Keep ownership of its scratch
     // directory in the gate driver, which survives both timeout and interruption.
     let mut command = Command::new(&step.program);
-    let _scratch = if step.name == "cli-conformance" {
+    let _scratch = if step.owns_scratch {
         match tempfile::tempdir() {
             Ok(dir) => {
                 command.env("TMPDIR", dir.path());
@@ -261,6 +263,7 @@ mod tests {
         Step {
             name,
             program: "/bin/sh".into(),
+            owns_scratch: false,
             args: vec![
                 "-c".into(),
                 script.into(),
@@ -336,6 +339,7 @@ mod tests {
         let steps = [Step {
             name: "absent",
             program: scratch.path().join("no-such-program"),
+            owns_scratch: false,
             args: Vec::new(),
         }];
         let mut err = Vec::new();
@@ -351,11 +355,12 @@ mod tests {
     fn probe_scratch_is_removed_even_when_the_checker_kills_its_group() {
         let scratch = Scratch::new("probe-timeout");
         let recorded = scratch.path().join("path");
-        let step = shell(
-            "cli-conformance",
-            r#"mkdir "$TMPDIR/cli-conformance-test" && echo "$TMPDIR" > "$1" && kill -KILL -$$"#,
+        let mut step = shell(
+            "renamed-probe",
+            r#"mkdir "$TMPDIR/probe-test" && echo "$TMPDIR" > "$1" && kill -KILL -$$"#,
             &recorded,
         );
+        step.owns_scratch = true;
         assert_eq!(
             run_step(&step, STEP_DEADLINE, &mut Vec::new()),
             Outcome::Failed

@@ -32,6 +32,7 @@ const FIXED: &[(&str, &[&str])] = &[
         &[
             "Print the result as one JSON document",
             "Print each event as one line of JSON",
+            "Print the result as JSON after any event lines",
         ],
     ),
 ];
@@ -116,14 +117,21 @@ fn destructive_commands_explain_exceptions_in_help() {
         "{clean}"
     );
     let destroy = help_of(&["env".into(), "destroy".into()]);
-    assert!(
-        destroy.contains("One literal environment name never prompts"),
-        "{destroy}"
-    );
+    for effect in [
+        "irreversible",
+        "destroys provisioned data and resources",
+        "stops services",
+        "removes worktrees",
+        "--force can discard uncommitted work, including in nested workspaces",
+        "One literal environment name never prompts",
+        "winter-workspace context env/destroy",
+    ] {
+        assert!(destroy.contains(effect), "missing {effect}: {destroy}");
+    }
     let prune = help_of(&["prune".into()]);
     assert!(
         prune.contains("event lines may precede the JSON document")
-            && prune.contains("Print each event as one line of JSON"),
+            && prune.contains("Print the result as JSON after any event lines"),
         "{prune}"
     );
 }

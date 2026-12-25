@@ -37,7 +37,9 @@ def proxy(binary, selector, *args):
     if selector in ('adjacent', 'blank'):
         gap = b'\n' if selector == 'blank' else b''
         data = data.replace(b"env clean 'beta/*' --dry-run", b"env clean 'beta/*' \\\n" + gap + b'    --dry-run')
-    pattern = b"'beta | cat'" if selector == 'feature.db' else b'beta | cat'
+    pattern = b'beta | cat' if selector == 'no-scope' else b"'beta|cat'"
+    if selector == 'invalid-literal':
+        pattern = b"'beta | cat'"
     data = data.replace(b"env clean 'beta/*' --dry-run", b'env clean ' + pattern + b' --dry-run')
     if selector == 'no-scope':
         # A backslash in a comment does not continue the line. The parser must see the second argv.
@@ -52,15 +54,18 @@ def proxy(binary, selector, *args):
     sys.exit(result.returncode)
 
 
-def examples(data, binaries):
+def examples(data, binaries, invocation):
     for selector in ('feature.db', 'no-scope', 'adjacent', 'blank', 'variable', 'literal', 'escaped',
-                     'history', 'quoted-history', 'missing-repo-example'):
-        result = subprocess.run(
-            [PYTHON, '-', '--skip', 'bare-help', '--skip', 'topic-exit', '--example-parser',
-             binaries['validate-example'], '--', PYTHON, HERE, 'proxy', binaries['winter-workspace'], selector],
-            input=data, stdout=subprocess.PIPE)
+                     'history', 'quoted-history', 'missing-repo-example', 'invalid-literal'):
+        command = [PYTHON, HERE, 'proxy', binaries['winter-workspace'], selector]
+        args = invocation(binaries['validate-example'], command)
+        assert [args[i + 1] for i, arg in enumerate(args) if arg == '--skip'] == ['bare-help', 'topic-exit']
+        result = subprocess.run(args, input=data, stdout=subprocess.PIPE)
         lines = result.stdout.decode().splitlines()
-        if selector == 'missing-repo-example':
+        if selector == 'invalid-literal':
+            assert result.returncode == 1 and any('env clean: examples:' in line and 'not a valid branch name' in line
+                                                  for line in lines), lines
+        elif selector == 'missing-repo-example':
             assert result.returncode == 1 and len(lines) == 1, lines
             assert 'repo add: examples: has no example' in lines[0], lines
         elif selector in ('variable', 'history'):
@@ -117,7 +122,7 @@ def cancellation(data, root, interrupt):
 def exercise():
     gate = runpy.run_path(str(HERE.with_name('check-cli.py')))
     data = gate['checker']()
-    examples(data, gate['build_cli']('cargo'))
+    examples(data, gate['build_cli']('cargo'), gate['invocation'])
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         nested = root / 'workspace'

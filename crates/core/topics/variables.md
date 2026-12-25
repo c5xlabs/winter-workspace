@@ -36,6 +36,20 @@ title: Environment variables and their defaults
   `PATH`. If unset, no directory is dropped. Nested calls also clear inherited `WINTER_*` names except
   `WINTER_LOG_LEVEL` and `WINTER_OTEL_*`, then set their own chain.
 
+## Git checkout isolation
+
+When unset, the following variables need no Workspace defaults. Git discovers the checkout from the working
+directory and uses its normal configuration, index, refs and object storage.
+
+- `env show` and `env reset` remove `GIT_CONFIG` from checkout queries so an inherited file cannot replace the
+  checkout's configuration.
+- Repository-local safety checks, including clone checks before `prune`, ignore inherited repository locators:
+  `GIT_DIR`, `GIT_WORK_TREE`, `GIT_IMPLICIT_WORK_TREE`, `GIT_COMMON_DIR`, `GIT_INDEX_FILE`, `GIT_OBJECT_DIRECTORY`,
+  `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_NAMESPACE`, `GIT_GRAFT_FILE`, `GIT_SHALLOW_FILE`, `GIT_REPLACE_REF_BASE`
+  and `GIT_PREFIX`. A hook's environment must not redirect a removal decision to another repository.
+- Read-only Git status probes set `GIT_OPTIONAL_LOCKS` to `0` to avoid optional writes. The dashboard sets
+  `GIT_TERMINAL_PROMPT` to `0` to disable terminal questions. Otherwise Git's own defaults apply when unset.
+
 ## Services
 
 Docker `status` reads `WINTER_PORT_BASE` for feature ports and `WINTER_WORKSPACE_PORT_BASE` for workspace ports
