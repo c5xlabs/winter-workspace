@@ -4,8 +4,8 @@ title: Workspace guidance
 ---
 
 Use `%program% -h` for command syntax, or `%program% help env reset` for a specific command. Help
-accepts a group name alone too, as in `%program% help env`. Read `%program% context topics` for all
-guidance or `%program% context context` for how to read and cite topics.
+accepts a group name alone too, as in `%program% help env`. The plain `%program% context topics` index lists
+every topic except itself. Read `%program% context context` for how to read and cite topics.
 
 ## Set up and run a workspace
 
