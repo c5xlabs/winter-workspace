@@ -9,7 +9,7 @@ use crate::scope_env::WORKSPACE_SCOPE;
 use crate::termination::{ProvisionCommandError, TokenFault};
 
 /// The scope token each selector begins with.
-const SCOPE_TOKENS: [(&str, HandlerScope); 3] = [
+pub(crate) const SCOPE_TOKENS: [(&str, HandlerScope); 3] = [
     ("workspace", HandlerScope::Workspace),
     ("feature", HandlerScope::Environment),
     ("worktree", HandlerScope::Worktree),
@@ -36,12 +36,6 @@ pub fn selector(text: &str) -> Result<Selector, ProvisionCommandError> {
         return Err(ProvisionCommandError::SelectorScope {
             selector: text.to_owned(),
             token: token.to_owned(),
-            tip: crate::termination::component_suggestion(
-                token,
-                SCOPE_TOKENS.iter().map(|&(scope, _)| scope),
-                "",
-                &text[token.len()..],
-            ),
         });
     };
     Ok(Selector {
@@ -530,6 +524,18 @@ mod tests {
     }
 
     #[test]
+    fn the_selector_tip_preserves_the_entire_name() {
+        let Err(error) = selector("featre.featre.é") else {
+            panic!("misspelling accepted");
+        };
+        assert!(
+            error
+                .to_string()
+                .ends_with("\ntip: did you mean 'feature.featre.é'?")
+        );
+    }
+
+    #[test]
     fn a_selector_without_two_parts_is_refused() {
         for text in ["db", "workspace.", ".db", ""] {
             assert_eq!(
@@ -548,7 +554,6 @@ mod tests {
             Err(ProvisionCommandError::SelectorScope {
                 selector: "infra.db".to_owned(),
                 token: "infra".to_owned(),
-                tip: String::new(),
             })
         );
     }

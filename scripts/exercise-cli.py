@@ -22,6 +22,9 @@ def proxy(binary, selector, *args):
     result = subprocess.run([binary, *args], stdout=subprocess.PIPE,
                             stderr=subprocess.DEVNULL if silent else None)
     data = result.stdout
+    if selector == 'topic-success':
+        sys.stdout.buffer.write(data)
+        sys.exit(0 if args[:1] == ('context',) and result.returncode == 1 else result.returncode)
     if selector in ('duplicate-chain', 'duplicate-cut'):
         replacement = b'beta beta main' if selector == 'duplicate-chain' else b'beta main --cut beta'
         data = data.replace(b"restack gamma beta 'origin/{main}' --dry-run", b'restack ' + replacement + b' --dry-run')
@@ -60,14 +63,17 @@ def proxy(binary, selector, *args):
 
 
 def examples(data, binaries, invocation):
-    for selector in ('feature.db', 'no-scope', 'adjacent', 'blank', 'variable', 'literal', 'escaped',
+    for selector in ('topic-success', 'feature.db', 'no-scope', 'adjacent', 'blank', 'variable', 'literal', 'escaped',
                      'history', 'quoted-history', 'missing-repo-example', 'invalid-literal', 'duplicate-chain', 'duplicate-cut'):
         command = [PYTHON, HERE, 'proxy', binaries['winter-workspace'], selector]
         args = invocation(binaries['validate-example'], command)
         assert [args[i + 1] for i, arg in enumerate(args) if arg == '--skip'] == ['bare-help', 'topic-exit']
         result = subprocess.run(args, input=data, stdout=subprocess.PIPE)
         lines = result.stdout.decode().splitlines()
-        if selector in ('duplicate-chain', 'duplicate-cut'):
+        if selector == 'topic-success':
+            assert result.returncode == 1 and len(lines) == 1, lines
+            assert 'context: topic-exit:' in lines[0] and 'not exit 1' in lines[0], lines
+        elif selector in ('duplicate-chain', 'duplicate-cut'):
             assert result.returncode == 1 and len(lines) == 1, lines
             diagnostic = "Invalid --cut 'beta'" if selector == 'duplicate-cut' else "Repeated restack chain element 'beta'"
             assert 'restack: examples:' in lines[0] and diagnostic in lines[0], lines

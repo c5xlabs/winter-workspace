@@ -362,8 +362,7 @@ pub fn compile(
     topics.sort_by(|a, b| a.id.cmp(&b.id));
     let listing: String = topics
         .iter()
-        .filter(|topic| topic.id != TOPICS)
-        .map(|topic| format!("{REQUEST} {}  {}\n", topic.id, topic.title))
+        .map(|topic| format!("- `{REQUEST} {}` — {}\n", topic.id, topic.title))
         .collect();
     let others: Vec<String> = topics
         .iter()
@@ -847,10 +846,11 @@ mod tests {
         assert_eq!(
             listing.text,
             concat!(
-                "%program% context env-x  Title of env-x\n",
-                "%program% context env/show  Title of env/show\n",
-                "%program% context root  Title of root\n",
-                "%program% context safety  Title of safety\n",
+                "- `%program% context env-x` — Title of env-x\n",
+                "- `%program% context env/show` — Title of env/show\n",
+                "- `%program% context root` — Title of root\n",
+                "- `%program% context safety` — Title of safety\n",
+                "- `%program% context topics` — Workspace topics\n",
             )
         );
         assert_eq!(listing.next, ["env-x", "env/show", "root", "safety"]);

@@ -117,9 +117,14 @@ up` passes them to the services it starts.
 
 Services are declared per provider, and a provider is switched on by creating its configuration file. For containers,
 `.winter/config/service-docker/config.toml` names a compose file for the feature environments and one for the workspace,
-and lists the services Winter should start and wait on. Each environment runs as its own compose project, and each of
-its services gets its port as `WSD_PORT_<NAME>`, counted from the environment's port base in the order the services are
-declared.
+and lists the services Winter should start and wait on. Winter sets `COMPOSE_PROJECT_NAME` for each Compose project and
+generates `WSD_PORT_<NAME>` for Compose interpolation by adding the service's zero-based position in its scope to the
+port base.
+
+For feature environments, `up`, `down`, and `status` use `WINTER_PORT_BASE`. For the workspace, `up` and `down` generate
+`WSD_PORT_*` only if you explicitly set a decimal `WINTER_PORT_BASE`, while `status` always uses
+`WINTER_WORKSPACE_PORT_BASE`. Use `WINTER_WORKSPACE_PORT_BASE` directly in the workspace Compose file by default. See
+[service orchestration](./crates/core/topics/guide/service-orchestration.md#ports).
 
 For processes on the host, `.winter/config/service-process-compose/config.toml` declares each service with its command,
 working directory, environment, port, health check, and the services it depends on. Each environment's services run

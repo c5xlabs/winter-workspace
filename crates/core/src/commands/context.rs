@@ -95,7 +95,14 @@ impl Params {
 /// Print the index as plain rows and each guide as Markdown.
 fn text(topic: &Topic, program: &str) -> String {
     if topic.id.0 == "topics" {
-        return naming::render(topic.text, program).into_owned();
+        return topics::TOPICS
+            .iter()
+            .filter(|guide| guide.id != topic.id)
+            .map(|guide| {
+                let title = naming::render(guide.title, program);
+                format!("{program} context {}  {title}\n", guide.id.0)
+            })
+            .collect();
     }
     let mut printed = format!(
         "# {}\n\n{}",
