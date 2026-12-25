@@ -14,8 +14,15 @@ pub(crate) fn validate_selection(patterns: &[String]) -> Result<(), Termination>
         .map_err(|error| Termination::Command(Box::new(CommandError::Selection(error))))
 }
 
+/// Examples have no repository. A nonempty branch lets expansion check every token.
+pub(crate) fn validate_ref(value: &str) -> Result<(), Termination> {
+    crate::ref_tokens::expand(value, "", "main")
+        .map(drop)
+        .map_err(|error| Termination::Command(Box::new(CommandError::RefToken(error))))
+}
+
 pub(crate) fn validate_env(name: &str) -> Result<(), Termination> {
-    crate::env_name::check_shape(name)
+    crate::env_name::check(name, &crate::env_name::Reserved::default())
         .map_err(|error| Termination::Command(Box::new(CommandError::EnvName(error))))
 }
 

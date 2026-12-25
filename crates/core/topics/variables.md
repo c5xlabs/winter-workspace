@@ -60,7 +60,9 @@ name. For example, set a literal in `[env.workspace.vars]` or `[env.feature.vars
 
 - On Linux, `SSL_CERT_FILE` names a PEM file of trusted certificates and `SSL_CERT_DIR` lists certificate
   directories separated by colons. HTTPS requests, including trace exports, use the platform trust store by
-  default. Setting either variable replaces that store with the specified file, directories or both.
+  default. Setting `SSL_CERT_FILE` or listing at least one nonempty directory replaces that store with the
+  specified file, directories or both. Empty directory entries are ignored: `SSL_CERT_DIR=:` alone keeps the
+  platform store.
 - `HTTP_PROXY` and `HTTPS_PROXY` route requests through a proxy, `ALL_PROXY` supplies a fallback for trace export,
   and `NO_PROXY` lists destinations to bypass. Lowercase `http_proxy`, `https_proxy`, `all_proxy` and `no_proxy`
   also work. By default there is no configured proxy or bypass list.

@@ -347,13 +347,18 @@ checksum mismatch and names only `cli-conformance`. Remove the checker and repea
 fetch command. Repeat the [checker bootstrap](../tooling/development.md#bootstrap); the full gate passes again. Remove
 the copy when done.
 
-In a scratch directory, create `.winter/config.toml` and set `TMPDIR` to the directory for a checker run with a stand-in
-executable that records its PID and waits. The checker exits 2 before the executable records anything. Repeat outside
-the workspace with a dedicated process-group leader launching the checker with `--gate-group`. The recorded PID belongs
-to the leader’s group. Kill the group with `SIGKILL` as the gate does on interruption; the probe must exit too. Repeat
-with `--timeout 1` instead of interrupting: no probe survives the timeout. For both cases run the leader through
-`run_step` as `cli-conformance` and record the probe’s working directory alongside its PID. After the step returns,
-verify the directory and its `cli-conformance-*` parent are gone. The gate driver owns the temporary root.
+After the checker bootstrap, run these commands from the checkout root:
+
+```bash
+python3 scripts/exercise-cli.py
+cargo test --locked --offline -p winter-workspace-dev probe_scratch_is_removed_even_when_the_checker_kills_its_group
+```
+
+The first command exits 0. It checks the real parser and checker together: a scoped provisioning selector passes, while
+a malformed selector fails for both provisioning commands. A temporary workspace ancestor stops the checker before any
+probe runs. Outside it, the blocking probe shares the dedicated group and exits on both group cancellation and checker
+timeout. This exercise owns its own temporary directory. The second command tests the gate driver separately: one
+passing test confirms it removes the entire probe directory after the checker group kills itself.
 
 ### `workspace:manual-release-preparation`
 

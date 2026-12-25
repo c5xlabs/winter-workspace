@@ -13,7 +13,14 @@ use crate::restack::{self, Chain, Link, LinkRepo, Refusal, RestackError, Restack
 use crate::termination::{CommandError, Termination};
 
 pub(crate) const REGISTRATION: Registration = Registration::Command {
-    validate: Some(|matches, _| params(matches).map(drop)),
+    validate: Some(|matches, _| {
+        let chain = params(matches)?.chain;
+        arguments::validate_ref(&chain.base)?;
+        if let Some(cut) = chain.cut {
+            arguments::validate_ref(&cut)?;
+        }
+        Ok(())
+    }),
     args,
     run,
     hidden: false,

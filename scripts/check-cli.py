@@ -11,8 +11,8 @@ import tempfile
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
-COMMIT = "e8afce3c302e73438f154900f53e8bbe557cdf46"
-SHA256 = "3e2794a64dbbdcae5c7b5a6d9850e5e91d3c473869429e9f3e32f02c43ae7e50"
+COMMIT = "5a517158a6c71c57a7b9b9641f14f469590444d6"
+SHA256 = "3d7166d2a879ca52f47b5092aa3f7d4e75307e2c3d398c40dc574203d4bc12f1"
 CHECK = ROOT / '.tools' / 'cli-conformance.py'
 
 
@@ -33,11 +33,15 @@ def fetch():
         script.replace(CHECK)
 
 
-def check(cargo):
+def checker():
     if not CHECK.is_file():
         sys.exit('cli-conformance: run python3 scripts/check-cli.py --fetch first')
     data = CHECK.read_bytes()
     verify(data)
+    return data
+
+
+def build_cli(cargo):
     build = subprocess.run(
         [cargo, 'build', '--locked', '--offline', '-p', 'winter-workspace',
          '--bin', 'winter-workspace', '--example', 'validate-example',
@@ -49,6 +53,12 @@ def check(cargo):
             binaries[event['target']['name']] = event['executable']
     if not {'winter-workspace', 'validate-example'} <= binaries.keys():
         sys.exit('cli-conformance: cargo did not report both executables')
+    return binaries
+
+
+def check(cargo):
+    data = checker()
+    binaries = build_cli(cargo)
     # The gate owns this step's process group. Keep every probe inside it for cancellation.
     group = ['--gate-group'] if os.getpgrp() == os.getpid() else []
     return subprocess.run([sys.executable, '-', *group, '--skip', 'bare-help', '--skip', 'topic-exit',
