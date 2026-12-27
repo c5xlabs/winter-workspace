@@ -102,6 +102,10 @@ candidate's apart from those two. For the first stable release, and after a chan
 published or installed, what both releases must show is `workspace:manual-release-promotion` in the
 [verification matrix](../verification/matrix.md).
 
+Once the stable release is published and verified, publish its documentation the same day, by
+[Documenting a release](https://github.com/c5xlabs/sites/blob/master/context/documentation.md#documenting-a-release).
+The release is not finished before that.
+
 ## Recover
 
 The split is `announce`, the job that creates the release.
