@@ -84,9 +84,14 @@ gh run list --repo <owner/repo> --workflow check.yml --event push --commit <full
 gh run view <run-id> --repo <owner/repo> --json jobs --jq '.jobs[]|select(.name=="dist")|.conclusion'
 ```
 
-Every such run must report `success`. No run, or any other conclusion, means no tag. A `pull_request` run does not
-count: it checks out a merge commit while reporting the branch head's SHA. Any later change to the commit starts the
-check again.
+Every such push run must report `success` for `dist`. A manual run cannot replace the push.
+
+Also require `macos` to succeed on the same full SHA in the same repository. A push to `release/**` runs it. On
+`master`, open **Actions → check → Run workflow**, select `master` and click **Run workflow**. Open the release push or
+manual run, follow its commit link to compare the full SHA, and confirm the `macos` job itself reports `success`.
+
+Stop if either required result is missing, skipped, pending or unsuccessful. A `pull_request` run does not count: it
+checks out a merge commit while reporting the branch head's SHA. Repeat both checks if the commit changes.
 
 ## Tag
 

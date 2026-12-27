@@ -1,5 +1,9 @@
 name: check
-on: [push, pull_request]
+on:
+  push:
+    branches: [master, 'release/**']
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -81,6 +85,7 @@ jobs:
   # service down, restart, and a whole down through the provider against such a server, and the provider's macOS
   # tests. Its other tests script `pgrep` and `ps`, which macOS does not read, so run on Linux.
   macos:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/release/')
     runs-on: macos-15
     timeout-minutes: 30
     steps:
