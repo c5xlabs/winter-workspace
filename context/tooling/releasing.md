@@ -9,7 +9,8 @@ An agent stops before the tag. Pushing a tag is the maintainer's act, and nothin
 ## Release branch
 
 Release from a branch of its own when `master` must take work that the release leaves out. Without one, prepare the
-candidates on `master` and skip this section. The checks and the release workflow run the same for either.
+candidates on `master` and skip this section. Both branches require the same [pre-tag results](#check-before-the-tag),
+but on `master` you start the Mac check by hand.
 
 1. **Cut.** Branch `release/X.Y.0` from the `master` commit that holds everything the release needs, and push it.
    Prepare every candidate and the stable version there, as below, and push those commits to it directly: a merged pull
