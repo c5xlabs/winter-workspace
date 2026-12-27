@@ -59,11 +59,18 @@ Every step runs even when an earlier one failed, so one run reports everything t
 minutes has its process group killed and fails. A gate changes no tracked file and is designed to run offline. The CLI
 checker inherits only `PATH` for probes and uses an isolated home and a bound, non-listening loopback endpoint for
 proxies and service addresses. Set `TMPDIR` outside trees containing `.winterrc` or `.winter/config.toml`. This is not a
-network sandbox: a program can ignore those settings. CI, `.github/workflows/check.yml`, runs the bootstrap, full gate
-and read-only [change note check](../../changes/README.md) on pushes and pull requests. A separate job runs the
-[notices check](#third-party-notices), and another the [release assets](#release-assets). A pull-request-only job runs
-`cargo dev notes owed "$BASE" "$HEAD"` over the full history; a push has no range, so it validates the tree alone. To
-check notes locally:
+network sandbox: a program can ignore those settings.
+
+CI (`.github/workflows/check.yml`) runs on pull requests, pushes to `master` or `release/**`, and manual starts on any
+branch. Each run checks the full gate, [change notes](../../changes/README.md), formatting,
+[notices](#third-party-notices) and [release assets](#release-assets) on Linux. Only pull requests run `cargo dev notes
+owed "$BASE" "$HEAD"` over the full history.
+
+Only release branch pushes and manual runs include `macos`. Linux cannot exercise the tmux provider's native libproc
+stop path. For changes to macOS code, use **Actions → check → Run workflow** on the topic branch and confirm `macos`
+passes on the changed commit.
+
+To check notes locally:
 
 ```bash
 cargo dev notes check

@@ -33,8 +33,10 @@ while deleting, moving or reclassifying the note fails. A cut in a scratch repos
 stable version and writes its changelog section, upgrade steps first and breaking ones leading. A second cut adds new
 notes once and keeps the other releases; an empty one records no user-visible change. The result passes the validator
 with no new commit or tag. Invalid notes, a prerelease version and unreadable history are refused with the tree
-unchanged. The workflow check requires both the full gate and note validation on pushes and pull requests with read-only
-permissions and no publishing credentials, and that only the pull-request job supplies the range.
+unchanged. The workflow check pins the full gate, notes, notices, format and `dist` to pull requests, pushes to `master`
+or `release/**`, and manual runs, with read-only permissions and no publishing credentials. Only pull requests supply
+the notes range. Only `release/**` pushes and manual runs exercise `macos`: for macOS changes, start `check` by hand on
+the branch and confirm `macos` passes. Ordinary Linux checks miss native libproc stops against real tmux.
 
 `workspace:architecture` runs the release tag check, as each of the two release check workflows calls it, on scratch
 checkouts with fixture push events and a stand-in `gh` that records its calls. Candidates of the official non-fork and
@@ -429,7 +431,9 @@ tools and read-only `gh` access.
 3. Each stop case ends before a tag. With prerelease publishing disabled, the workflow regenerated and the gate passing,
    `cargo dev dist check` fails and names `publish_prereleases`. For the unpushed scratch commit the lookup finds no
    run. Neither the successful run of its parent nor the same SHA asked of another repository is accepted. A saved
-   answer with `dist` changed to `skipped`, then to `failure`, is not accepted either.
+   answer with `dist` changed to `skipped`, then to `failure`, is not accepted either. With successful push `dist`,
+   reject missing, skipped, failed, wrong-repository or wrong-commit `macos` evidence. Accept `macos` success on the
+   exact commit from a release branch push or a manual run, including on `master`.
 4. From `releasing.md` alone, the reader names the recovery for a failure before `announce` and for one after it, for a
    candidate and for a stable release.
 5. The copy still has no tag and no remote. Remove it.
@@ -452,6 +456,7 @@ launcher that `dev-tools.env` pins.
 **Success.**
 
 1. Before the tag, the `dist` job of every `check.yml` push run in the fork succeeded at the commit the tag peels to.
+   The fork's `macos` job also succeeded on that commit before tagging.
 2. The fork alone has the release, as a prerelease. In its run, every native smoke job and every Homebrew job, which
    installs, upgrades, runs and uninstalls, passed before `announce`. `release-verify` then passed, so the downloads,
    formula links and attestations belong to that fork, tag and run.
@@ -477,7 +482,8 @@ none is made by hand.
 **Success.**
 
 1. For each tag, the full gate passed on the commit the tag peels to, and the `dist` job of every `check.yml` push run
-   in the official repository had succeeded there before the tag was pushed.
+   in the official repository had succeeded there before the tag was pushed. The official `macos` job also succeeded on
+   that commit before tagging.
 2. The candidate is published as a prerelease. The stable release follows, prepared from the highest official candidate
    once its release run had succeeded, and the two trees differ only in the versions of the workspace's own packages in
    `Cargo.toml` and `Cargo.lock`.
