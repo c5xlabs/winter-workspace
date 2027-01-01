@@ -2,6 +2,114 @@
 
 See the [Workspace installation instructions](README.md#-installation).
 
+## 0.1.1
+
+### Added
+
+- `winter workspace` suggests close matches for mistyped commands, options, values and guides and includes more examples
+  and a `context variables` guide. Use `--yes` on `env clean`, `env destroy`, `prune`, `reset` and `provision clean` to
+  skip confirmation without overriding safety checks. `context topics` prints plain rows without the index itself.
+- In the dashboard, `yy` copies the path of what is under the cursor, `yb` its branch, `yc` its latest commit id, `ye` the
+  environment's name, `yr` the repository's web address, `yu` a service's local address, and `yl` the visible log lines.
+  Copying works with the desktop's clipboard, in tmux, and over SSH in a terminal that accepts it. `[keybindings]` can
+  rebind each.
+- In the dashboard, `gg` and `G` go to the first and last row of the list or text that has the focus. `[keybindings]` can
+  rebind them.
+- In the dashboard, `?` lists every key that works on the current screen, with those of your plugins.
+- In the dashboard, `[c` and `]c` go to the previous and next repository with changes, and `[f` and `]f` to the previous
+  and next failed service. `gs` opens the services of the environment under the cursor, and `ge` returns from a service to
+  its environment. `[keybindings]` can rebind each, and a plugin action's key takes precedence over them.
+- On the Services page of the dashboard, `U` starts every service of the selected service's environment.
+- On the Services page of the dashboard, `X` stops every service of the selected service's environment, once you confirm
+  it with `y`.
+- On macOS 15 or newer, `service down`, `service restart`, and the startup retry of `service up` now stop tmux services as
+  on Linux. Each process is signalled by the pid version read while walking down from its pane, so a reused pid is never
+  reached. `uptime` health probes and the doctor's `process inspection` check work there too.
+
+### Changed
+
+- The bottom row of the dashboard names a few main keys of each screen and stays the same while you type a longer key. The
+  other keys, those of plugins included, are in the list that `?` opens.
+- `winter workspace --help` lists `help` and `context` under `Help:` and leaves out the tracing and log-level variables,
+  which `context tracing` and `context logging` cover. `-V` prints the version beside `--version`. Every command's help
+  puts its description before `Usage:`, lists and describes each argument and option, groups the options that choose where
+  it acts under `Target options:`, ends with a pointer to the `context` guide that covers it, and fits 100 columns. `help
+  <topic>` for a guide names the `context` command that prints it.
+
+### Installing
+
+See [Installation](https://github.com/c5xlabs/winter-workspace#-installation).
+
+<details><summary>Commits</summary>
+
+<!-- dprint-ignore -->
+- `docs: distinguish manual and automatic Mac checks at branch selection` (666cd5d6)
+- `ci: check topic branches through PRs and reserve Macs for releases and manual runs` (fd16a949)
+- `docs(release): publish the documentation with each release` (b02205d8)
+- `docs(readme): link the documentation at winter.c5xlabs.com` (ea6cde08)
+- `docs(cli): document dashboard clipboard environment variables` (53c76b59)
+- `fix(cli): preserve repository selectors in environment typo corrections` (a5c0007d)
+- `fix(cli): suggest eligible reset directories and pin stricter usage checks` (7ffa4a00)
+- `fix(setup): preserve released safety block bytes and clarify the index in root help` (bd73f8ad)
+- `fix(cli): suggest eligible lookup values and preserve typed example failures` (67b8911f)
+- `fix(cli): suggest registered scopes and removable repository targets` (fbb008b1)
+- `fix(cli): preserve Markdown topic payloads and pin strict compatibility checks` (69026e8e)
+- `fix(cli): suggest complete repository targets and refs for mistyped components` (d76cdee1)
+- `fix(cli): suggest complete provisioning selectors for mistyped scopes` (ff6a2338)
+- `fix(cli): pin safe typo probes and document managed scope inputs` (2dd8d8c7)
+- `fix(cli): validate restack chains and report confirmation retries as tips` (04f7d1e0)
+- `fix(cli): share literal target validation and exercise the pinned gate path` (f7120dd7)
+- `fix(cli): restrict help corrections to isolated flags and expose repo exclude patterns` (159f3cdb)
+- `fix(cli): pin history-safe examples and suppress unrelated short option tips` (22530650)
+- `fix(cli): give usable named-help advice and pin expansion-safe example checks` (f63201fc)
+- `fix(cli): validate named help targets before interpreting help flags` (0e88dcaf)
+- `test(cli): pin comment-aware checker and verify the following example reaches checkout validation` (a1579498)
+- `fix(cli): verify bare groups and operand grammar and restore named help errors` (be91b4fc)
+- `fix(cli): validate repository examples against catalog rules before dispatch` (32746d7f)
+- `fix(cli): validate selector, reference and name grammar before accepting examples` (40a21691)
+- `fix(cli): report the selected command path to the pinned example checker` (1e47db06)
+- `fix(cli): validate operand shapes and named help without dispatch` (a0c00d9b)
+- `fix(cli): share prune and lint request validation with the example checker` (3315e4c4)
+- `fix(cli): validate complete examples without dispatch and clarify confirmation and help errors` (93f78973)
+- `test(cli): check merge examples against scope rules and pin selector validation` (9054629c)
+- `test(cli): enforce active dry runs and pin whole-line example checks` (03fd8da1)
+- `docs(cli): cover tls trust and terminal settings and pin stricter example checks` (91c1a6b0)
+- `feat(cli): suggest close names and separate confirmation from safety overrides` (d937a81f)
+- `feat(dashboard): list the keys of the current screen` (5aa27589)
+- `feat(dashboard): stop every service of an environment` (6740bc19)
+- `feat(dashboard): go to the ends of a list with gg and G` (f1ff9b98)
+- `feat(dashboard): start every service of an environment` (b62bd2a7)
+- `feat(dashboard): copy what is under the cursor` (3441f4a2)
+- `feat(dashboard): jump between changes, failures, and services` (ae885f40)
+- `fix(tmux): prove another user's process with two identifier reads, and probe the versioned signal` (7194c008)
+- `fix(tmux): read another user's process by version on macOS, and restart running services in the real test` (08e1fc08)
+- `test(tmux): lay out the second pane and record each service's own pid` (cb304c6d)
+- `test(tmux): service down, restart, and whole down against a real tmux on macOS` (a03fd17e)
+- `ci(macos): run only the macOS tests on the Mac` (e37767cb)
+- `fix(tmux): warn for another user's process and refuse a failed listing on macOS` (2126e578)
+- `docs(tmux): tmux services stop on macOS 15 or newer` (f5dba12c)
+- `docs(tmux): tmux services stop on macOS 15 or newer` (bbc0550e)
+- `fix(ci): quote-free test filters in the macos job` (e0b464ad)
+- `feat(tmux): stop and restart tmux services on macOS by pid version` (6743ce28)
+- `test(tmux): probe the versioned macOS signal on macos-15` (3b33e6ba)
+- `docs(release): allow a rerun of the release page job` (21ae6800)
+- `chore(release): bring back 0.1.0` (777f479d)
+- `docs(release): allow a rerun of jobs that never started before publication` (ddea7466)
+- `docs(release): rerun the job from the run's page` (99510d97)
+- `docs(release): allow a rerun of an install job that never started` (d4bde4ad)
+- `style(changes): wrap the help layout note as dprint formats it` (0809970c)
+- `fix(help): list every argument, add guide pointers and target options` (b6485723)
+- `feat(help): bring the workspace help to the shared layout` (affcd34f)
+- `fix(tmux): end a slow dependency status read when service down stops the scope` (f519e1fa)
+- `fix(tmux): end a waiting service up when service down stops its scope` (4678e6d1)
+- `docs(testing): wrap the real-tmux exception as dprint does` (6db84a9d)
+- `test(tmux): kill the real tmux server the test starts` (308b3c13)
+- `fix(tmux): start a service whatever the length of its command` (790c29f3)
+- `fix(tmux): end the walk of a process tree that holds a cycle` (375dcf13)
+- `fix(tmux): launch a service once when service up is repeated` (5053d187)
+
+</details>
+
 ## 0.1.0
 
 ### Upgrade notes
